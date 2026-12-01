@@ -65,8 +65,9 @@ public enum OnDeviceAI {
     static func blocking<T>(timeout: TimeInterval, _ operation: @escaping () async throws -> T) -> Result<T, HarnessFailure> {
         let semaphore = DispatchSemaphore(value: 0)
         let box = ResultBox<Result<T, HarnessFailure>>()
-        Task.detached {
+        let task = Task.detached {
             do {
+                try Task.checkCancellation()
                 box.value = .success(try await operation())
             } catch let failure as HarnessFailure {
                 box.value = .failure(failure)
@@ -76,6 +77,7 @@ public enum OnDeviceAI {
             semaphore.signal()
         }
         guard semaphore.wait(timeout: .now() + timeout) == .success, let value = box.value else {
+            task.cancel()
             return .failure(HarnessFailure("timed out"))
         }
         return value
@@ -181,12 +183,14 @@ public enum OnDeviceAI {
             if let request = try await AssetInventory.assetInstallationRequest(supporting: [transcriber]) {
                 try await request.downloadAndInstall()
             }
+            try Task.checkCancellation()
             let audioURL = try await audioFile(for: url)
             defer {
                 if audioURL != url {
                     try? FileManager.default.removeItem(at: audioURL)
                 }
             }
+            try Task.checkCancellation()
             let file = try AVAudioFile(forReading: audioURL)
             let analyzer = SpeechAnalyzer(modules: [transcriber])
             let collector = Task { () -> [(Double, String)] in
@@ -224,8 +228,13 @@ public enum OnDeviceAI {
         guard let export = AVAssetExportSession(asset: asset, presetName: AVAssetExportPresetAppleM4A) else {
             throw HarnessFailure("couldn't extract the audio")
         }
-        try await export.export(to: output, as: .m4a)
-        return output
+        do {
+            try await export.export(to: output, as: .m4a)
+            return output
+        } catch {
+            try? FileManager.default.removeItem(at: output)
+            throw error
+        }
     }
 
     public static var modelStatus: String {

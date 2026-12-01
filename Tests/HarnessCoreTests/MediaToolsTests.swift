@@ -4,6 +4,30 @@ import CoreImage
 import XCTest
 @testable import HarnessCore
 
+final class OnDeviceTimeoutTests: XCTestCase {
+    func testTimeoutCancelsTheOperationAndLetsItCleanUp() {
+        let finished = expectation(description: "operation cleaned up")
+        let cancelled = expectation(description: "operation saw cancellation")
+        let result = OnDeviceAI.blocking(timeout: 0.5) { () async throws -> String in
+            defer { finished.fulfill() }
+            do {
+                try await Task.sleep(nanoseconds: 2_000_000_000)
+                return "finished normally"
+            } catch is CancellationError {
+                cancelled.fulfill()
+                throw CancellationError()
+            }
+        }
+        guard case let .failure(error) = result else { return XCTFail("expected timeout") }
+        XCTAssertEqual(error.message, "timed out")
+        wait(for: [cancelled, finished], timeout: 1)
+    }
+
+    func testCompletedOperationReturnsItsValue() throws {
+        XCTAssertEqual(try OnDeviceAI.blocking(timeout: 2) { "done" }.get(), "done")
+    }
+}
+
 final class MediaToolsTests: XCTestCase {
     static func textImage(_ lines: [String], size: NSSize = NSSize(width: 900, height: 400)) -> Data {
         let image = NSImage(size: size)
