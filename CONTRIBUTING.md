@@ -14,6 +14,10 @@ Dictator is the submodule `tools/agent-harness` of Telegram for macOS and builds
 Install says how to check it out, build it and land a change. Only guides live in this repository. Reports, audits,
 plans, coverage maps and speed notes stay outside it, and `.gitignore` keeps the old ones out.
 
+From the Telegram checkout, `tools/tgdocs/tgdocs search "<words>"` searches these guides together with Telegram's, and
+`tools/tgdocs/tgdocs module <Name>` describes any Telegram package this table names (`LocalAgent`, `AIAssistantUI`,
+`AssistantStudio`, …): its screens, libraries, hooks, dependents and the command that runs its tests.
+
 ## Where things live
 
 | You want to add | Edit | Test in |
