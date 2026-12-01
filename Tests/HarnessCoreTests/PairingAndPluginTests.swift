@@ -11,6 +11,15 @@ final class ProviderTests: XCTestCase {
         }
     }
 
+    func testAPISessionDisablesCookiesCredentialStorageAndCaching() {
+        let configuration = LLMKeyValidator.apiSession.configuration
+        XCTAssertFalse(configuration.httpShouldSetCookies)
+        XCTAssertNil(configuration.httpCookieStorage)
+        XCTAssertNil(configuration.urlCredentialStorage)
+        XCTAssertNil(configuration.urlCache)
+        XCTAssertEqual(configuration.requestCachePolicy, .reloadIgnoringLocalCacheData)
+    }
+
     func testCatalogCoversCloudAndLocalProviders() {
         XCTAssertEqual(LLMProviders.all.map(\.id), ["openrouter", "anthropic", "openai", "chatgpt", "xai", "ollama-cloud", "ollama", "lmstudio"])
         for provider in LLMProviders.all {

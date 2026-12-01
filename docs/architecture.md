@@ -129,6 +129,9 @@ To add a plugin, a tool, a chat control or a Telegram action, see [CONTRIBUTING.
 - Either way, the host's channels are vsock ports only: the proxy (8080) for model calls, logs, tools and actions, and
   the agent API (8642) that only the host can open. The real model key never enters the VM, even with internet on.
 - The VM holds a placeholder model key. The host adds the real OpenRouter key from the Keychain.
+- Provider key checks and other host API calls that use the same transport, including Gmail requests, use a dedicated
+  ephemeral HTTP session. Callers supply credentials explicitly. The session disables automatic cookies, credential
+  storage and response caching.
 - The proxy allows only `chat/completions`, `models`, `generation` and `key`. It rewrites any model outside
   `model` + `allowedModels` to `model`, caps `max_tokens` and enforces a daily request limit.
 - The Hermes API server needs a key that is random on every boot and known only to the host.

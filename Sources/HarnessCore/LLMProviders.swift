@@ -405,11 +405,21 @@ public struct LLMKeyValidator {
         return min(max(request.timeoutInterval, 1), 60) + 5
     }
 
+    static let apiSession: URLSession = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.httpShouldSetCookies = false
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        configuration.urlCache = nil
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: configuration)
+    }()
+
     static func urlSessionFetch(_ request: URLRequest) -> (status: Int, body: Data)? {
         let done = DispatchSemaphore(value: 0)
         let lock = NSLock()
         var result: (Int, Data)?
-        let task = URLSession.shared.dataTask(with: request) { data, response, _ in
+        let task = apiSession.dataTask(with: request) { data, response, _ in
             if let response = response as? HTTPURLResponse {
                 lock.lock()
                 result = (response.statusCode, data ?? Data())
