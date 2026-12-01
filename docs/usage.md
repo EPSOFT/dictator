@@ -90,6 +90,9 @@ reasons across all of them. The Mac stays the source of truth (`deep-memory.json
 is reset, the bank is rebuilt from `memory.json`. The Memory page turns it off and on, shows what it learned and
 answers questions about it.
 
+The local app-usage log keeps 30 days of chat and feature openings. Reopening the log, reading its count or building
+a digest also removes expired openings, even when Telegram has sent no new activity.
+
 Files live in `~/Library/Application Support/AgentHarness` (`AGENT_HARNESS_HOME` overrides it for the tools and the
 client):
 

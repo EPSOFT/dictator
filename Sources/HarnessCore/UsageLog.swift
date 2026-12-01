@@ -46,6 +46,7 @@ public final class UsageLog {
         self.now = now
         if let value = StateFile.load(Stored.self, from: url, dates: true, journal: journal) {
             stored = value
+            expireEvents(asOf: now())
         }
     }
 
@@ -58,6 +59,7 @@ public final class UsageLog {
     public var count: Int {
         lock.lock()
         defer { lock.unlock() }
+        expireEvents(asOf: now())
         return stored.events.count
     }
 
@@ -102,6 +104,7 @@ public final class UsageLog {
             added += 1
         }
         guard added > 0 else {
+            expireEvents(asOf: current)
             return 0
         }
         let cutoff = current.addingTimeInterval(-Double(UsageLog.keepDays) * 86400)
@@ -148,9 +151,11 @@ public final class UsageLog {
 
     public func digests(after day: String?) -> [(day: String, digest: String)] {
         lock.lock()
+        let current = now()
+        expireEvents(asOf: current)
         let events = stored.events
         lock.unlock()
-        let today = dayKey(now())
+        let today = dayKey(current)
         var byDay: [String: [UsageEvent]] = [:]
         for event in events {
             byDay[dayKey(event.date), default: []].append(event)
@@ -165,7 +170,14 @@ public final class UsageLog {
         return recent.isEmpty ? nil : recent.map(\.digest).joined(separator: "\n\n")
     }
 
-    private func saveLocked() {
+    private func expireEvents(asOf date: Date) {
+        let cutoff = date.addingTimeInterval(-Double(UsageLog.keepDays) * 86400)
+        guard let oldest = stored.events.first, oldest.date < cutoff else { return }
+        stored.events.removeAll { $0.date < cutoff }
+        saveLocked(notify: false)
+    }
+
+    private func saveLocked(notify: Bool = true) {
         guard let url else {
             return
         }
@@ -173,6 +185,6 @@ public final class UsageLog {
         encoder.dateEncodingStrategy = .iso8601
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? encoder.encode(stored).write(to: url, options: .atomic)
-        onChange?()
+        if notify { onChange?() }
     }
 }

@@ -482,6 +482,36 @@ final class UsageLogTests: XCTestCase {
         XCTAssertEqual(log.count, 0)
     }
 
+    func testIdleUsageLogExpiresEventsBeforeBuildingDigests() {
+        let log = makeLog()
+        log.setEnabled(true)
+        let day: TimeInterval = 86400
+        log.record([UsageEvent(kind: .chat, name: "Old", date: clock.addingTimeInterval(-29 * day)),
+                    UsageEvent(kind: .feature, name: "Recent", date: clock.addingTimeInterval(-day))])
+        clock = clock.addingTimeInterval(2 * day)
+
+        let digests = log.digests(after: nil)
+        XCTAssertEqual(digests.count, 1)
+        XCTAssertTrue(digests.first?.digest.contains("Recent") == true)
+        XCTAssertEqual(log.count, 1)
+    }
+
+    func testReopeningUsageLogPersistsExpiryWithoutAnotherEvent() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let file = directory.appendingPathComponent("usage.json")
+        let journal = Journal(url: nil)
+        let log = UsageLog(url: file, journal: journal, now: { self.clock })
+        log.setEnabled(true)
+        log.record([UsageEvent(kind: .chat, name: "Old", date: clock)])
+        clock = clock.addingTimeInterval(Double(UsageLog.keepDays + 1) * 86400)
+
+        let reopened = UsageLog(url: file, journal: journal, now: { self.clock })
+        let saved = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        XCTAssertEqual((saved["events"] as? [[String: Any]])?.count, 0)
+        XCTAssertTrue(reopened.isEnabled)
+    }
+
     func testDigestSummarisesCompletedDays() {
         clock = ISO8601DateFormatter().date(from: "2026-10-29T20:00:00Z")!
         let log = makeLog()
