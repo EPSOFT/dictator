@@ -1810,7 +1810,7 @@
 "diagnostic.ChatTimers.seconds.must.be.from.1.to.use.schedule.task.for.longer" = "seconds must be from 1 to %1$@; use schedule_task for longer";
 "diagnostic.ChatTimers.message.is.required.the.text.posted.when.the.timer.rings" = "message is required: the text posted when the timer rings";
 "diagnostic.ChatTimers.too.many.timers.are.pending.cancel.some.first" = "too many timers are pending; cancel some first";
-"diagnostic.ClaudeCode.no.folder.given.and.no.project.is.open.in.xcode.ask.the.user.which.project.folder.on.the.mac.to.work.in.then.pass.folder" = "No folder given and no project is open in Xcode. Ask the user which project folder on the Mac to work in, then pass folder.";
+"diagnostic.ClaudeCode.workspaceUnavailable" = "No folder given and the workspace couldn't be read from Xcode. Ask the user which project folder on the Mac to work in, then pass folder.";
 "diagnostic.ClaudeCode.isn.t.a.folder.on.the.mac" = "%1$@ isn't a folder on the Mac";
 "diagnostic.ClaudeCode.claude.code.works.in.a.project.folder.not.ask.the.user.for.the.project.s.folder" = "Claude Code works in a project folder, not %1$@; ask the user for the project's folder";
 "diagnostic.ClaudeCode.task.is.empty.describe.what.claude.code.should.do" = "task is empty; describe what Claude Code should do";

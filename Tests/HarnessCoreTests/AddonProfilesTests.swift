@@ -58,6 +58,34 @@ final class AddonProfilesTests: XCTestCase {
     }
 }
 
+final class XcodeWorkspaceLookupTests: XCTestCase {
+    func testReadsThePathFromASuccessfulHelper() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/printf")
+        process.arguments = ["%s\\n", "/fixture/Sample.xcworkspace"]
+        XCTAssertEqual(XcodeAutopilot.workspacePath(from: process, timeout: 2), "/fixture/Sample.xcworkspace")
+    }
+
+    func testIgnoresOutputFromAFailedHelper() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "echo /fixture/Sample.xcworkspace; exit 1"]
+        XCTAssertNil(XcodeAutopilot.workspacePath(from: process, timeout: 2))
+    }
+
+    func testStopsASlowHelperWhenTheDeadlineExpires() {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/sleep")
+        process.arguments = ["3"]
+        let started = DispatchTime.now().uptimeNanoseconds
+        XCTAssertNil(XcodeAutopilot.workspacePath(from: process, timeout: 0.2))
+        let elapsed = Double(DispatchTime.now().uptimeNanoseconds - started) / 1_000_000_000
+        XCTAssertLessThan(elapsed, 2)
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationReason, .uncaughtSignal)
+    }
+}
+
 final class MacRuntimeResolutionTests: XCTestCase {
     func testAProgramOnThePathIsUsedAsIsAndNothingIsInstalled() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("runtimes-\(UUID().uuidString)", isDirectory: true)

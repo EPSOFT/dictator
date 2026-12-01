@@ -1801,7 +1801,7 @@
 "diagnostic.ChatTimers.seconds.must.be.from.1.to.use.schedule.task.for.longer" = "seconds: від 1 до %1$@. Для довшого терміну використайте schedule_task";
 "diagnostic.ChatTimers.message.is.required.the.text.posted.when.the.timer.rings" = "Укажіть message: текст повідомлення після завершення таймера";
 "diagnostic.ChatTimers.too.many.timers.are.pending.cancel.some.first" = "Забагато таймерів. Спершу скасуйте кілька";
-"diagnostic.ClaudeCode.no.folder.given.and.no.project.is.open.in.xcode.ask.the.user.which.project.folder.on.the.mac.to.work.in.then.pass.folder" = "Папку не вказано, і в Xcode не відкрито проєкт. Запитайте користувача, у якій папці проєкту на Mac працювати, і передайте folder.";
+"diagnostic.ClaudeCode.workspaceUnavailable" = "Папку не вказано, і не вдалося отримати робочу область з Xcode. Запитайте користувача, у якій папці проєкту на Mac працювати, і передайте folder.";
 "diagnostic.ClaudeCode.isn.t.a.folder.on.the.mac" = "%1$@ — не папка на Mac";
 "diagnostic.ClaudeCode.claude.code.works.in.a.project.folder.not.ask.the.user.for.the.project.s.folder" = "Claude Code працює в папці проєкту, а не в %1$@. Запитайте користувача про папку проєкту";
 "diagnostic.ClaudeCode.task.is.empty.describe.what.claude.code.should.do" = "Завдання порожнє. Опишіть, що має зробити Claude Code";

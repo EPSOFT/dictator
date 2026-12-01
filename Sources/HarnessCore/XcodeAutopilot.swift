@@ -15,7 +15,7 @@ enum XcodeAutopilot {
         return text.contains("timed out waiting for hasResolvedInitialRunDestination")
     }
 
-    static let notOpen = "Xcode needs a project open before the agent can use it. Open the project in Xcode (or tell me its path) and ask again; Xcode will ask once to allow the agent."
+    static let notOpen = "I couldn't get the open workspace from Xcode. Open your project and respond to the macOS Automation prompt if it appears, then ask again. You can also tell me the workspace path. Xcode may ask separately to allow the agent."
 
     static func openWorkspacePath() -> String? {
         let script = """
@@ -34,14 +34,27 @@ enum XcodeAutopilot {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
         process.arguments = ["-e", script]
+        return workspacePath(from: process)
+    }
+
+    static func workspacePath(from process: Process, timeout: TimeInterval = 60) -> String? {
         let output = Pipe()
         process.standardOutput = output
-        process.standardError = Pipe()
+        process.standardError = FileHandle.nullDevice
+        process.standardInput = FileHandle.nullDevice
+        let finished = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in finished.signal() }
         guard (try? process.run()) != nil else {
             return nil
         }
-        let data = output.fileHandleForReading.readDataToEndOfFile()
-        process.waitUntilExit()
+        guard finished.wait(timeout: .now() + timeout) == .success else {
+            ChildProcesses.finish([process], grace: 0.2)
+            return nil
+        }
+        guard process.terminationStatus == 0,
+              let data = try? output.fileHandleForReading.readToEnd() else {
+            return nil
+        }
         let path = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         return path.isEmpty ? nil : path
     }

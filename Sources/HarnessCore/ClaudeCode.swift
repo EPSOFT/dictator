@@ -169,7 +169,7 @@ public final class ClaudeCodeRunner {
         var folder = requested.trimmingCharacters(in: .whitespacesAndNewlines)
         if folder.isEmpty {
             guard let open = projectFolder() else {
-                return .failure(HarnessFailure("No folder given and no project is open in Xcode. Ask the user which project folder on the Mac to work in, then pass folder."))
+                return .failure(HarnessFailure("No folder given and the workspace couldn't be read from Xcode. Ask the user which project folder on the Mac to work in, then pass folder."))
             }
             folder = open
         }

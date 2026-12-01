@@ -957,7 +957,7 @@ public final class MacMCPServers {
             return first
         }
         guard let workspace = XcodeAutopilot.openWorkspacePath() else {
-            journal.log("mcp", "xcode needs approval but no project is open in Xcode")
+            journal.log("mcp", "xcode needs approval but the open workspace could not be read")
             return (XcodeAutopilot.notOpen, true)
         }
         journal.log("mcp", "xcode isn't approved yet; opening \(workspace) so Xcode asks the user")
