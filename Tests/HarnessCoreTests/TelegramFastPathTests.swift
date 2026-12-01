@@ -96,6 +96,34 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertFalse(AgentLink.asksQuestion("Is it late? It's moved to Friday.\nAll set."))
     }
 
+    func testMessageTimesAndDayFilteringUseTheRequestTimeZone() throws {
+        let messages: [[String: Any]] = [
+            ["id": 1, "date": "2026-03-10T21:59:00Z", "from": "Fixture", "text": "first"],
+            ["id": 2, "date": "invalid", "from": "Fixture", "text": "undated"],
+            ["id": 3, "date": "2026-03-10T22:01:00Z", "from": "Fixture", "text": "last"]
+        ]
+        let data = try JSONSerialization.data(withJSONObject: ["chat": ["id": 1, "title": "Fixture"], "messages": messages])
+        let call: TelegramFastPath.Call = { _, _ in .success(data) }
+        let zone = try XCTUnwrap(TimeZone(secondsFromGMT: 7200))
+        let listing = TelegramFastPath.run(.lastMessages(chat: "Fixture", count: 3), call: call, timeZone: zone)
+        guard case let .answered(list) = listing else { return XCTFail("Expected message list") }
+        XCTAssertTrue(list.text.contains("""
+        __Tue 10 Mar 2026__
+        `23:59` **Fixture**: first
+        **Fixture**: undated
+
+        __Wed 11 Mar 2026__
+        `00:01` **Fixture**: last
+        """))
+
+        let day = TelegramFastPath.run(.day(chat: "Fixture", date: "2026-03-11"), call: call, timeZone: zone)
+        guard case let .answered(filtered) = day else { return XCTFail("Expected messages for the requested day") }
+        XCTAssertEqual(filtered.actions, 1)
+        XCTAssertTrue(filtered.text.contains("`00:01` **Fixture**: last"))
+        XCTAssertFalse(filtered.text.contains("**Fixture**: first"))
+        XCTAssertFalse(filtered.text.contains("**Fixture**: undated"))
+    }
+
     func testAReadThatStopsEarlyDoesNotClaimItIsEverything() {
         var reads = 0
         let outcome = TelegramFastPath.run(.lastMessages(chat: "Work", count: 100), call: { _, params in

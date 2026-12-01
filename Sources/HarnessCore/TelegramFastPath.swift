@@ -298,14 +298,12 @@ public enum TelegramFastPath {
     static func day(chat: String, date: String, call: Call, timeZone: TimeZone) -> TelegramFastPathOutcome {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let format = DateFormatter()
-        format.timeZone = timeZone
-        format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = "yyyy-MM-dd"
+        let format = dateFormat("yyyy-MM-dd", timeZone: timeZone)
         guard let start = format.date(from: date) else {
             return .declined("not a day")
         }
-        var collected: [[String: Any]] = []
+        let timestamps = Timestamps(timeZone: timeZone)
+        var collected: [(message: [String: Any], date: Date)] = []
         var seen = Set<Int>()
         var before: Int?
         var title = chat
@@ -340,25 +338,29 @@ public enum TelegramFastPath {
                 complete = true
                 break
             }
-            let onDay = fresh.filter { message in self.date(message).map { calendar.isDate($0, inSameDayAs: start) } ?? false }
-            collected += onDay
+            var passedStart = false
+            for message in fresh {
+                guard let date = timestamps.date(message) else { continue }
+                if calendar.isDate(date, inSameDayAs: start) {
+                    collected.append((message, date))
+                }
+                passedStart = passedStart || date < start
+            }
             before = fresh.compactMap { ($0["id"] as? NSNumber)?.intValue }.min()
-            if fresh.contains(where: { message in self.date(message).map { $0 < start } ?? false }) {
+            if passedStart {
                 complete = true
                 break
             }
         }
-        let ordered = collected.sorted { (($0["id"] as? NSNumber)?.intValue ?? 0) < (($1["id"] as? NSNumber)?.intValue ?? 0) }
-        let shownDay = DateFormatter()
-        shownDay.timeZone = timeZone
-        shownDay.locale = Locale(identifier: "en_US_POSIX")
-        shownDay.dateFormat = "EEE d MMM yyyy"
+        let ordered = collected.sorted { (($0.message["id"] as? NSNumber)?.intValue ?? 0) < (($1.message["id"] as? NSNumber)?.intValue ?? 0) }
+        let shownDay = dateFormat("EEE d MMM yyyy", timeZone: timeZone)
         let label = shownDay.string(from: start)
         guard !ordered.isEmpty else {
             return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.messages.in.on", CoreL10n.argument(escape(title)), CoreL10n.argument(label)) + footer, note: "The user asked for the messages in “\(title)” on \(date); there were none.", actions: actions))
         }
         let more = complete ? "" : CoreL10n.tr("telegramReply.the.latest.of.that.day", CoreL10n.argument(ordered.count))
-        let reply = "**“\(escape(title))” on \(label): \(ordered.count) message\(ordered.count == 1 ? "" : "s")**\(more)\n\n" + render(ordered, timeZone: timeZone, days: false) + footer //TODOLANG
+        let lines = ordered.map { line($0.message, time: timestamps.time($0.date)) }
+        let reply = "**“\(escape(title))” on \(label): \(ordered.count) message\(ordered.count == 1 ? "" : "s")**\(more)\n\n" + lines.joined(separator: "\n") + footer //TODOLANG
         return .answered(TelegramFastReply(text: reply, note: "The user asked for the messages in “\(title)” on \(date); Dictator showed them \(ordered.count) straight from Telegram, without you.", actions: actions))
     }
 
@@ -377,7 +379,8 @@ public enum TelegramFastPath {
             guard resembles(found, chat) else {
                 return .declined("Telegram found a chat with another title")
             }
-            let lines = results.map { line($0, timeZone: timeZone, withDay: true) }
+            let timestamps = Timestamps(timeZone: timeZone, withDay: true)
+            let lines = results.map { line($0, time: timestamps.time(timestamps.date($0))) }
             let reply = "**“\(escape(found))”, \(escape(what)): \(results.count)**\n\n" + lines.joined(separator: "\n") + footer //TODOLANG
             return .answered(TelegramFastReply(text: reply, note: "The user asked for \(what) in “\(found)”; Dictator showed them \(results.count) straight from Telegram, without you.", actions: 1))
         }
@@ -420,13 +423,14 @@ public enum TelegramFastPath {
             guard !chats.isEmpty else {
                 return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.nothing.unread") + footer, note: "The user asked for their unread chats; Dictator found none.", actions: 1))
             }
+            let timestamps = Timestamps(timeZone: timeZone)
             var parts: [String] = []
             for chat in chats {
                 let unread = (chat["unread"] as? NSNumber)?.intValue ?? 0
                 var block = CoreL10n.tr("telegramReply.chat.unread", CoreL10n.argument(escape(chat["title"] as? String ?? CoreL10n.tr("telegramReply.chat"))), CoreL10n.argument(unread))
                 let messages = (chat["messages"] as? [[String: Any]] ?? []).sorted { (($0["id"] as? NSNumber)?.intValue ?? 0) < (($1["id"] as? NSNumber)?.intValue ?? 0) }
                 if !messages.isEmpty {
-                    block += "\n" + render(messages, timeZone: timeZone, days: false)
+                    block += "\n" + messages.map { line($0, time: timestamps.time(timestamps.date($0))) }.joined(separator: "\n")
                 }
                 parts.append(block)
             }
@@ -449,43 +453,64 @@ public enum TelegramFastPath {
             guard !results.isEmpty else {
                 return .declined("the search found nothing")
             }
+            let timestamps = Timestamps(timeZone: timeZone, withDay: true)
             let lines = results.map { result -> String in
                 let where_ = chat == nil ? ((result["chat"] as? [String: Any])?["title"] as? String).map { "\(escape($0)) › " } ?? "" : ""
-                return where_ + line(result, timeZone: timeZone, withDay: true)
+                return where_ + line(result, time: timestamps.time(timestamps.date(result)))
             }
             let note = "The user searched their messages for “\(query)”\(chat.map { " in “\($0)”" } ?? ""); Dictator showed \(results.count) results straight from Telegram, without you."
             return .answered(TelegramFastReply(text: "**\(results.count) result\(results.count == 1 ? "" : "s") for “\(escape(query))”\(scope)**\n\n" + lines.joined(separator: "\n") + footer, note: note, actions: 1)) //TODOLANG
         }
     }
 
-    static func render(_ messages: [[String: Any]], timeZone: TimeZone, days: Bool = true) -> String {
+    static func render(_ messages: [[String: Any]], timeZone: TimeZone) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        let dayFormat = DateFormatter()
-        dayFormat.timeZone = timeZone
-        dayFormat.locale = Locale(identifier: "en_US_POSIX")
-        dayFormat.dateFormat = "EEE d MMM yyyy"
+        let timestamps = Timestamps(timeZone: timeZone)
+        let dayFormat = dateFormat("EEE d MMM yyyy", timeZone: timeZone)
         var lines: [String] = []
         var lastDay: DateComponents?
         for message in messages {
-            if days, let date = date(message) {
+            let date = timestamps.date(message)
+            if let date {
                 let day = calendar.dateComponents([.year, .month, .day], from: date)
                 if day != lastDay {
                     lines.append((lines.isEmpty ? "" : "\n") + "__\(dayFormat.string(from: date))__")
                     lastDay = day
                 }
             }
-            lines.append(line(message, timeZone: timeZone, withDay: false))
+            lines.append(line(message, time: timestamps.time(date)))
         }
         return lines.joined(separator: "\n")
     }
 
-    static func line(_ message: [String: Any], timeZone: TimeZone, withDay: Bool) -> String {
+    private static func dateFormat(_ pattern: String, timeZone: TimeZone) -> DateFormatter {
         let format = DateFormatter()
         format.timeZone = timeZone
         format.locale = Locale(identifier: "en_US_POSIX")
-        format.dateFormat = withDay ? "d MMM HH:mm" : "HH:mm"
-        let time = date(message).map { "`\(format.string(from: $0))` " } ?? ""
+        format.dateFormat = pattern
+        return format
+    }
+
+    private struct Timestamps {
+        private let parser = ISO8601DateFormatter()
+        private let format: DateFormatter
+
+        init(timeZone: TimeZone, withDay: Bool = false) {
+            format = TelegramFastPath.dateFormat(withDay ? "d MMM HH:mm" : "HH:mm", timeZone: timeZone)
+        }
+
+        func date(_ message: [String: Any]) -> Date? {
+            guard let raw = message["date"] as? String else { return nil }
+            return parser.date(from: raw)
+        }
+
+        func time(_ date: Date?) -> String {
+            return date.map { "`\(format.string(from: $0))` " } ?? ""
+        }
+    }
+
+    private static func line(_ message: [String: Any], time: String) -> String {
         let outgoing = message["outgoing"] as? Bool == true
         let from = outgoing ? CoreL10n.tr("telegramReply.you") : (message["from"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? CoreL10n.tr("telegramReply.someone")
         var text = (message["text"] as? String ?? "").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
@@ -497,11 +522,6 @@ public enum TelegramFastPath {
         }
         let forwarded = (message["forwarded_from"] as? String).map { " ↪︎ \(escape($0))" } ?? ""
         return "\(time)**\(escape(from))**\(forwarded): \(escape(text))"
-    }
-
-    static func date(_ message: [String: Any]) -> Date? {
-        guard let raw = message["date"] as? String else { return nil }
-        return ISO8601DateFormatter().date(from: raw)
     }
 
     static func json(_ data: Data) -> Any? {
