@@ -11,6 +11,8 @@ weeks, `config.json` and `dictation.json` with keys, tokens and passwords remove
 chip, RAM, free disk, status, provider and model, VM settings, plugins, incidents, dictation status). Queued messages and
 background task results are only counted; nothing comes from the Keychain. Chat titles and agent activity in the journal
 are included. `POST /v1/diagnostics/bundle` on the agent socket makes the same archive and returns its path.
+Each export is assembled in a private working directory (mode `0700`). Dictator sets the ZIP's permissions to
+`0600` (owner read/write) before moving it into place.
 
 ## Crash reports
 

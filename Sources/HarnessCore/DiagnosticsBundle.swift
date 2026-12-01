@@ -124,12 +124,16 @@ public struct DiagnosticsBundle {
     public func write(to directory: URL) throws -> URL {
         let manager = FileManager.default
         let name = DiagnosticsBundle.fileName(now: now)
-        let staging = directory.appendingPathComponent((name as NSString).deletingPathExtension, isDirectory: true)
-        try? manager.removeItem(at: staging)
-        try manager.createDirectory(at: staging.appendingPathComponent("reports", isDirectory: true), withIntermediateDirectories: true)
-        defer {
-            try? manager.removeItem(at: staging)
+        try manager.createDirectory(at: directory, withIntermediateDirectories: true)
+        let workspace = directory.appendingPathComponent(".dictator-\(UUID().uuidString)", isDirectory: true)
+        guard mkdir(workspace.path, 0o700) == 0 else {
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(errno))
         }
+        defer {
+            try? manager.removeItem(at: workspace)
+        }
+        let staging = workspace.appendingPathComponent((name as NSString).deletingPathExtension, isDirectory: true)
+        try manager.createDirectory(at: staging.appendingPathComponent("reports", isDirectory: true), withIntermediateDirectories: true)
         var included: [String] = []
         for (source, relative) in copiedFiles {
             if (try? manager.copyItem(at: source, to: staging.appendingPathComponent(relative))) != nil {
@@ -153,16 +157,18 @@ public struct DiagnosticsBundle {
         summary["included"] = included + ["summary.json"]
         let data = try JSONSerialization.data(withJSONObject: DiagnosticsBundle.redacted(summary), options: [.prettyPrinted, .sortedKeys])
         try data.write(to: staging.appendingPathComponent("summary.json"))
-        let archive = directory.appendingPathComponent(name)
-        try? manager.removeItem(at: archive)
+        let stagedArchive = workspace.appendingPathComponent(name)
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
-        process.arguments = ["-c", "-k", "--norsrc", "--noextattr", "--keepParent", staging.path, archive.path]
+        process.arguments = ["-c", "-k", "--norsrc", "--noextattr", "--keepParent", staging.path, stagedArchive.path]
         try process.run()
         process.waitUntilExit()
         guard process.terminationStatus == 0 else {
             throw HarnessFailure("couldn't make the diagnostics archive (ditto exited with \(process.terminationStatus))")
         }
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stagedArchive.path)
+        let archive = directory.appendingPathComponent(name)
+        try Harness.replace(archive, with: stagedArchive)
         return archive
     }
 

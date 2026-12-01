@@ -95,6 +95,8 @@ final class DiagnosticsBundleTests: XCTestCase {
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
         let archive = try bundle.write(to: out)
         XCTAssertEqual(archive.lastPathComponent, DiagnosticsBundle.fileName(now: now))
+        let attributes = try FileManager.default.attributesOfItem(atPath: archive.path)
+        XCTAssertEqual(attributes[.posixPermissions] as? NSNumber, 0o600)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: out.path), [archive.lastPathComponent], "the staging folder is gone")
         let unpacked = root.appendingPathComponent("unpacked", isDirectory: true)
         let process = Process()
@@ -117,6 +119,20 @@ final class DiagnosticsBundleTests: XCTestCase {
         XCTAssertEqual(counts["backgroundTasks"], 1)
         XCTAssertEqual(counts["pendingRequests"], 2)
         XCTAssertEqual((summary["included"] as? [String])?.last, "summary.json")
+    }
+
+    func testRepeatedExportsPreserveTheUnpackedFolderInTheDestination() throws {
+        let paths = HarnessPaths(root: root.appendingPathComponent("home", isDirectory: true))
+        let bundle = DiagnosticsBundle(paths: paths, summary: [:], reportDirectories: [], now: now)
+        let out = root.appendingPathComponent("out", isDirectory: true)
+        let archive = try bundle.write(to: out)
+        let unpacked = archive.deletingPathExtension()
+        let note = unpacked.appendingPathComponent("notes.txt")
+        try file(note, "Keep this copy")
+
+        XCTAssertEqual(try bundle.write(to: out), archive)
+        XCTAssertEqual(try String(contentsOf: note, encoding: .utf8), "Keep this copy")
+        XCTAssertEqual(Set(try FileManager.default.contentsOfDirectory(atPath: out.path)), [archive.lastPathComponent, unpacked.lastPathComponent])
     }
 
     func testTheSummaryDescribesThisMacWithoutSecrets() throws {
