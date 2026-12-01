@@ -86,6 +86,30 @@ public final class UserMemory {
     }
 
     static func normalized(_ text: String) -> String {
+        let input = text.utf8
+        if input.allSatisfy({ $0 < 128 }) {
+            var output: [UInt8] = []
+            output.reserveCapacity(input.count)
+            var needsSpace = false
+            for byte in input {
+                let letterOrDigit: UInt8
+                switch byte {
+                case 65 ... 90:
+                    letterOrDigit = byte + 32
+                case 97 ... 122, 48 ... 57:
+                    letterOrDigit = byte
+                default:
+                    needsSpace = !output.isEmpty
+                    continue
+                }
+                if needsSpace {
+                    output.append(32)
+                    needsSpace = false
+                }
+                output.append(letterOrDigit)
+            }
+            return String(decoding: output, as: UTF8.self)
+        }
         return String(text.lowercased().map { $0.isLetter || $0.isNumber ? $0 : " " }).split(separator: " ").joined(separator: " ")
     }
 

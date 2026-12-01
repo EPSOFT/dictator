@@ -109,6 +109,13 @@ final class UserMemoryTests: XCTestCase {
         XCTAssertEqual(UserMemory.normalized("Prefers answers in Russian!"), UserMemory.normalized("prefers answers in russian"))
     }
 
+    func testNormalizationPreservesASCIIAndUnicodeMatching() {
+        XCTAssertEqual(UserMemory.normalized("  PART-42\r\n\tNext... "), "part 42 next")
+        XCTAssertEqual(UserMemory.normalized("\u{00}\t---"), "")
+        XCTAssertEqual(UserMemory.normalized("CAFÉ, Ημέρα ٢!"), "café ημέρα ٢")
+        XCTAssertEqual(UserMemory.normalized("Cafe\u{301}—中文👩\u{200D}💻"), "cafe\u{301} 中文")
+    }
+
     func testRememberDeduplicatesAndRefusesSecrets() throws {
         let memory = make()
         let first = try memory.remember("Prefers answers in Russian", kind: .preference, source: "chat").get()
