@@ -332,11 +332,23 @@ print("HARNESS_DONE", flush=True)
         if let error = job.error {
             return .failure(HarnessFailure(error))
         }
-        guard let output = job.output, let data = try? Data(contentsOf: output) else {
+        guard let output = job.output, let handle = try? FileHandle(forReadingFrom: output) else {
+            return .failure(HarnessFailure("the render finished but its image is missing"))
+        }
+        let data: Data
+        do {
+            defer { try? handle.close() }
+            let size = try handle.seekToEnd()
+            guard size <= MacFileGate.sizeLimit else {
+                return .failure(MacRenderer.oversizedImage(size))
+            }
+            try handle.seek(toOffset: 0)
+            data = try handle.read(upToCount: MacFileGate.sizeLimit + 1) ?? Data()
+        } catch {
             return .failure(HarnessFailure("the render finished but its image is missing"))
         }
         guard data.count <= MacFileGate.sizeLimit else {
-            return .failure(HarnessFailure("the image is \(data.count / 1_048_576) MB, over the 40 MB limit; render a jpg or a smaller size"))
+            return .failure(MacRenderer.oversizedImage(UInt64(data.count)))
         }
         result["status"] = "done"
         result["name"] = job.name.replacingOccurrences(of: ".blend", with: "").replacingOccurrences(of: ".py", with: "") + "." + output.pathExtension
@@ -345,6 +357,10 @@ print("HARNESS_DONE", flush=True)
         result["bytes"] = data.count
         result["data"] = data.base64EncodedString()
         return .success(result)
+    }
+
+    private static func oversizedImage(_ size: UInt64) -> HarnessFailure {
+        return HarnessFailure("the image is \(size / 1_048_576) MB, over the 40 MB limit; render a jpg or a smaller size")
     }
 
     public func job(_ id: Int) -> Job? {

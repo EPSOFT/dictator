@@ -92,6 +92,27 @@ final class MacRenderTests: XCTestCase {
     }
 }
 
+final class MacRenderResultTests: XCTestCase {
+    func testRendererRejectsAnOversizedResultAndReturnsSmallFilesIntact() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("render-result-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let bytes = Data([0x89, 0x50, 0x4e, 0x47])
+        try bytes.write(to: file)
+        let renderer = MacRenderer(journal: Journal(url: nil))
+        let job = MacRenderer.Job(id: 1, name: "fixture.blend", options: MacRenderOptions(), started: Date(), finished: Date(), output: file)
+
+        let small = try renderer.result(job).get()
+        XCTAssertEqual(small["status"] as? String, "done")
+        XCTAssertEqual(small["data"] as? String, bytes.base64EncodedString())
+        XCTAssertEqual(small["bytes"] as? Int, bytes.count)
+
+        let handle = try FileHandle(forWritingTo: file)
+        defer { try? handle.close() }
+        try handle.truncate(atOffset: 64 * 1024 * 1024)
+        XCTAssertEqual(renderer.result(job).failureValue?.message, "the image is 64 MB, over the 40 MB limit; render a jpg or a smaller size")
+    }
+}
+
 private extension Result {
     var failureValue: Failure? {
         if case let .failure(error) = self {

@@ -139,6 +139,11 @@ On every boot `hermes-gateway.service` fetches `/harness/bootstrap.sh` from the 
 endpoint, the placeholder key, the per-boot API key, the toolsets and the two MCP servers (`telegram` and `mac`, both
 `harness_mcp.py`, which loads its tool list from the proxy). Config changes don't need a new image.
 
+## Blender renders
+
+For Blender renders on the Mac, Dictator checks the 40 MiB attachment limit before loading the finished image.
+For larger images, reduce the render size or choose JPEG output.
+
 ## Loom widgets
 
 The agent writes simple widgets as one `.loom` file and games or multi-file tools as `addon_new` bubble projects. Dictator and Telegram use the same sandboxed widget compiler, game profile and Loom renderer.
