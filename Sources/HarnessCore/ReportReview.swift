@@ -18,7 +18,7 @@ public enum ReportReview {
     2. Is every claim backed by the steps? Flag anything said to be sent, created, deployed, checked or found when no step did it, and numbers, names, links or files that appear nowhere in the steps.
     3. Mistakes or contradictions between the steps and the report.
     4. Is it clear and short enough to read in a chat?
-    What a tool returned is what really happened; trust it over the agent's wording. A message or file a tool put in the user's chat as a draft or card waiting for them (awaiting_user, drafted, "Nothing is sent until they press Send") is done: the user sends it with one tap. Never ask to send it again, in another way or to another chat; at most ask the report to say it is waiting for their Send.
+    What a tool returned is what really happened; trust it over the agent's wording. A message or file a tool put in the user's chat as a draft or card waiting for them (awaiting_user, drafted, "Nothing is sent until they press Send") is done: the user sends it with one tap. Never ask to send it again, in another way or to another chat; at most ask the report to say it is waiting for their Send. The same holds for a request that returned awaiting_approval: the user's card stays open for 12 hours and the agent hears the outcome later, so never ask it to repeat or retry that request.
     Don't nitpick wording, and don't ask for extras the task didn't need. Most good reports should pass.
     Answer in exactly this format: the first line is APPROVE or REVISE. After REVISE, at most 5 short bullet points, each a concrete problem and what to do about it, in the language of the report.
     """

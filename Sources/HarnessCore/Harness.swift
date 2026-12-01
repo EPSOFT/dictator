@@ -925,7 +925,7 @@ public final class Harness {
         }
         hooks.confirmDesk = TelegramBotConfirmDesk { [weak self] ask, onAnswer, onUnposted in
             guard let self, !self.isLockdown else { return nil }
-            return self.telegramBot?.ask(ask, onAnswer: onAnswer, onUnposted: onUnposted)
+            return self.telegramBot?.ask(ask, timeout: ask.lifetime ?? TelegramBotConfirm.timeout, onAnswer: onAnswer, onUnposted: onUnposted)
         }
         hooks.telegramBot = { [weak self] in
             self?.telegramBot?.identity

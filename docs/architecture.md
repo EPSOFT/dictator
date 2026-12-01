@@ -93,7 +93,10 @@ To add a plugin, a tool, a chat control or a Telegram action, see [CONTRIBUTING.
     Telegram message, file or edit as you (`POST /v1/confirm` from Telegram), a Gmail send and giving the agent a
     file from the Mac. Everything else (deleting, money, Lockdown asks, auto-approve, VM internet, Claude Code, MCP
     tools, Blender, scripts) and every "Always" answer is given only on the Mac; for those the bot just says one
-    is waiting there.
+    is waiting there. A Telegram send that can wait (the app sends `lifetime`) keeps its bot buttons for up to 12
+    hours: after 170 s the desk answers `waiting` instead of `expired`, Telegram asks again with `resume: true` (same
+    question, never posted twice), and a tap made in between is handed to the next poll. The agent's tool call has
+    already returned `awaiting_approval` by then; Telegram runs the request and tells the agent when the user answers.
   - Every Mac confirmation except the Accessibility prompt and a combined guard card has an **Always** checkbox. Allow
     with it ticked answers yes from then on, Don't Allow answers no (`RememberedAnswers`, `remembered-answers.json`;
     MCP tools and Claude Code keep their own allow rule). The answer is keyed by the confirmation's kind and title, or by

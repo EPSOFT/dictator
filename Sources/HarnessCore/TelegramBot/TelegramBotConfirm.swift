@@ -5,6 +5,7 @@ public struct TelegramBotAsk: Equatable {
     public var title: String
     public var text: String
     public var action: String
+    public var lifetime: TimeInterval?
 
     public init(kind: String, title: String, text: String, action: String) {
         self.kind = kind
@@ -40,6 +41,7 @@ public struct TelegramBotCallback: Equatable {
 
 public enum TelegramBotConfirm {
     public static let timeout: TimeInterval = 170
+    public static let longest: TimeInterval = 12 * 60 * 60
     public static let keep: TimeInterval = 600
     public static let earlyLimit = 256
     public static let remoteKinds: Set<String> = ["send_message", "edit_message", "send_file", "gmail-send", "macfile"]
@@ -171,13 +173,15 @@ public final class TelegramBotConfirmDesk {
         var handle: TelegramBotRemoteAsk?
         var mac: TelegramBotConfirm.Outcome?
         var answer = "expired"
+        var until: Date?
+        var polling = true
     }
 
     private let ask: (TelegramBotAsk, @escaping (Bool) -> Bool, @escaping () -> Void) -> TelegramBotRemoteAsk?
     private let now: () -> Date
     private let lock = NSLock()
     private var waiting: [String: Waiting] = [:]
-    private var finished: [String: (handle: TelegramBotRemoteAsk?, at: Date)] = [:]
+    private var finished: [String: (handle: TelegramBotRemoteAsk?, at: Date, answer: String)] = [:]
     private var early: [String: (report: TelegramBotConfirm.Outcome, at: Date)] = [:]
 
     public init(now: @escaping () -> Date = Date.init, ask: @escaping (TelegramBotAsk, @escaping (Bool) -> Bool, @escaping () -> Void) -> TelegramBotRemoteAsk?) {
@@ -192,10 +196,69 @@ public final class TelegramBotConfirmDesk {
         return id
     }
 
-    private func pruneLocked() {
+    @discardableResult
+    private func pruneLocked() -> [TelegramBotRemoteAsk] {
         let moment = now()
         finished = finished.filter { moment.timeIntervalSince($0.value.at) < TelegramBotConfirm.timeout + TelegramBotConfirm.keep }
         early = early.filter { moment.timeIntervalSince($0.value.at) < TelegramBotConfirm.timeout }
+        var lapsed: [TelegramBotRemoteAsk] = []
+        for (id, entry) in waiting where !entry.polling {
+            guard let until = entry.until, moment >= until else {
+                continue
+            }
+            waiting.removeValue(forKey: id)
+            guard entry.first.claim() else {
+                finished[id] = (entry.handle, moment, entry.answer)
+                continue
+            }
+            entry.answer = "expired"
+            finished[id] = (entry.handle, moment, "expired")
+            if let handle = entry.handle {
+                lapsed.append(handle)
+            }
+        }
+        return lapsed
+    }
+
+    private func prune() {
+        lock.lock()
+        let lapsed = pruneLocked()
+        lock.unlock()
+        lapsed.forEach { $0.expired() }
+    }
+
+    public var waitingCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return waiting.count
+    }
+
+    private func settle(_ id: String, _ entry: Waiting, answer: String) {
+        lock.lock()
+        if waiting[id] === entry {
+            waiting.removeValue(forKey: id)
+        }
+        finished[id] = (entry.handle, now(), answer)
+        lock.unlock()
+    }
+
+    private func collect(_ id: String, _ entry: Waiting, window: TimeInterval) -> (Int, [String: Any]) {
+        if entry.done.wait(timeout: .now() + window) == .timedOut {
+            lock.lock()
+            if let until = entry.until, now() < until {
+                entry.polling = false
+                lock.unlock()
+                return (200, ["answer": "waiting"])
+            }
+            lock.unlock()
+            if entry.first.claim() {
+                entry.handle?.expired()
+                settle(id, entry, answer: "expired")
+                return (200, ["answer": "expired"])
+            }
+        }
+        settle(id, entry, answer: entry.answer)
+        return (200, ["answer": entry.answer])
     }
 
     public func confirm(_ object: [String: Any], timeout: TimeInterval = TelegramBotConfirm.timeout) -> (Int, [String: Any]) {
@@ -205,32 +268,53 @@ public final class TelegramBotConfirmDesk {
         guard object["lockdown"] as? Bool != true else {
             return (200, ["answer": "none"])
         }
+        let wait = min(max(timeout, 1), TelegramBotConfirm.timeout)
+        let lifetime = min(max((object["lifetime"] as? NSNumber)?.doubleValue ?? 0, 0), TelegramBotConfirm.longest)
         let entry = Waiting()
         lock.lock()
-        pruneLocked()
+        let lapsed = pruneLocked()
+        if object["resume"] as? Bool == true {
+            if let existing = waiting[id] {
+                guard !existing.polling else {
+                    lock.unlock()
+                    lapsed.forEach { $0.expired() }
+                    return (409, ["error": "this id is already waiting"])
+                }
+                existing.polling = true
+                lock.unlock()
+                lapsed.forEach { $0.expired() }
+                return collect(id, existing, window: wait)
+            }
+            if let done = finished[id] {
+                lock.unlock()
+                lapsed.forEach { $0.expired() }
+                return (200, ["answer": done.answer])
+            }
+        }
         if early.removeValue(forKey: id) != nil {
-            finished[id] = (nil, now())
+            finished[id] = (nil, now(), "mac")
             lock.unlock()
+            lapsed.forEach { $0.expired() }
             return (200, ["answer": "mac"])
         }
         guard waiting[id] == nil, finished[id] == nil else {
             lock.unlock()
+            lapsed.forEach { $0.expired() }
             return (409, ["error": "this id is already waiting"])
+        }
+        if lifetime > wait {
+            entry.until = now().addingTimeInterval(lifetime)
         }
         waiting[id] = entry
         lock.unlock()
-        defer {
-            lock.lock()
-            waiting.removeValue(forKey: id)
-            finished[id] = (entry.handle, now())
-            lock.unlock()
-        }
-        let request = TelegramBotAsk(kind: kind, title: title, text: object["text"] as? String ?? "", action: object["action"] as? String ?? "")
-        let wait = min(max(timeout, 1), TelegramBotConfirm.timeout)
+        lapsed.forEach { $0.expired() }
+        var request = TelegramBotAsk(kind: kind, title: title, text: object["text"] as? String ?? "", action: object["action"] as? String ?? "")
+        request.lifetime = entry.until == nil ? nil : lifetime
         lock.lock()
         let answered = entry.mac != nil
         lock.unlock()
         if answered {
+            settle(id, entry, answer: "mac")
             return (200, ["answer": "mac"])
         }
         let handle = ask(request, { approved in
@@ -248,16 +332,14 @@ public final class TelegramBotConfirmDesk {
         let mac = entry.mac
         lock.unlock()
         guard let handle else {
-            return (200, ["answer": mac == nil ? "none" : "mac"])
+            let answer = mac == nil ? "none" : "mac"
+            settle(id, entry, answer: answer)
+            return (200, ["answer": answer])
         }
         if let mac {
             handle.report(mac)
         }
-        if entry.done.wait(timeout: .now() + wait) == .timedOut, entry.first.claim() {
-            handle.expired()
-            return (200, ["answer": "expired"])
-        }
-        return (200, ["answer": entry.answer])
+        return collect(id, entry, window: wait)
     }
 
     public func resolve(_ object: [String: Any]) -> (Int, [String: Any]) {
@@ -265,16 +347,20 @@ public final class TelegramBotConfirmDesk {
             return (400, ["error": "expected {\"id\", \"approved\": true|false, \"outcome\"?}"])
         }
         let report: TelegramBotConfirm.Outcome = object["outcome"] as? String == "expired" ? .expired : (approved ? .approvedOnMac : .declinedOnMac)
+        prune()
         lock.lock()
-        pruneLocked()
         if let entry = waiting[id] {
             entry.mac = entry.mac ?? report
             let handle = entry.handle
+            let polling = entry.polling
             lock.unlock()
             handle?.report(report)
             if entry.first.claim() {
                 entry.answer = "mac"
                 entry.done.signal()
+                if !polling {
+                    settle(id, entry, answer: "mac")
+                }
             }
             return (200, ["ok": true])
         }
