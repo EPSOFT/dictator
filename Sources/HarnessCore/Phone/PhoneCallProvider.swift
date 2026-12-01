@@ -76,7 +76,7 @@ public struct BlandProvider: PhoneCallProvider {
     public let title = "Bland AI"
     public let keyPage = "https://app.bland.ai/dashboard/settings"
     public let numbersPage = "https://app.bland.ai/dashboard/phone-numbers"
-    public var priceNote: String { CoreL10n.tr("phone.price") } //TODOLANG
+    public var priceNote: String { CoreL10n.tr("phone.price") }
 
     static let base = "https://api.bland.ai/v1"
 
@@ -126,14 +126,14 @@ public struct BlandProvider: PhoneCallProvider {
             return .failure(HarnessFailure("bad Bland request"))
         }
         guard let response = fetch(request) else {
-            return .failure(HarnessFailure(CoreL10n.message("phone.unreachable"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("phone.unreachable")))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
         guard response.status == 200 || response.status == 201 else {
             if response.status == 401 || response.status == 403 {
-                return .failure(HarnessFailure(CoreL10n.message("phone.keyRejected"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("phone.keyRejected")))
             }
-            return .failure(HarnessFailure(CoreL10n.message("phone.response", response.status, BlandProvider.errorText(object)))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("phone.response", response.status, BlandProvider.errorText(object))))
         }
         if (object["status"] as? String)?.lowercased() == "error" {
             return .failure(HarnessFailure("Bland AI: \(BlandProvider.errorText(object))"))
@@ -162,7 +162,7 @@ public struct BlandProvider: PhoneCallProvider {
     public func validate(key: String) -> Result<String, HarnessFailure> {
         return send(request("GET", "/me", key: key)).map { object in
             let balance = ((object["billing"] as? [String: Any])?["current_balance"] as? NSNumber)?.doubleValue
-            return balance.map { CoreL10n.tr("phone.balance", $0) } ?? CoreL10n.tr("phone.active") //TODOLANG
+            return balance.map { CoreL10n.tr("phone.balance", $0) } ?? CoreL10n.tr("phone.active")
         }
     }
 
@@ -191,7 +191,7 @@ public struct BlandProvider: PhoneCallProvider {
             guard user != "agent-action" && user != "robot" else {
                 return nil
             }
-            return PhoneCallLine(speaker: user == "assistant" ? CoreL10n.tr("phone.speaker.ai") : CoreL10n.tr("phone.speaker.other"), text: text) //TODOLANG
+            return PhoneCallLine(speaker: user == "assistant" ? CoreL10n.tr("phone.speaker.ai") : CoreL10n.tr("phone.speaker.other"), text: text)
         }
         let transcript = (object["concatenated_transcript"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return PhoneCallState(

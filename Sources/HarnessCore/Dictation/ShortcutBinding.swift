@@ -387,10 +387,10 @@ public struct ShortcutCapture: Sendable {
         keyed = !modifiers.isEmpty
         peak = ShortcutModifiers()
         guard let label = ShortcutKeys.label(code: code, characters: characters) else {
-            return .rejected(CoreL10n.tr("shortcutBinding.unsupported.key"))//TODOLANG
+            return .rejected(CoreL10n.tr("shortcutBinding.unsupported.key"))
         }
         if modifiers.isEmpty && !ShortcutKeys.isFunctionKey(code) {
-            return .rejected(CoreL10n.tr("shortcutBinding.add.a.modifier"))//TODOLANG
+            return .rejected(CoreL10n.tr("shortcutBinding.add.a.modifier"))
         }
         return .captured(ShortcutBinding(modifiers: modifiers, keyCode: code, keyLabel: label))
     }
@@ -431,10 +431,10 @@ public enum ShortcutValidation {
 
     public static func error(for binding: ShortcutBinding, role: ShortcutRole, others: [ShortcutBinding]) -> String? {
         if role == .cancel && binding.keyCode == nil {
-            return CoreL10n.tr("shortcutBinding.add.a.key")//TODOLANG
+            return CoreL10n.tr("shortcutBinding.add.a.key")
         }
         if others.contains(where: { $0.overlaps(binding) }) {
-            return CoreL10n.tr("shortcutBinding.already.in.use")//TODOLANG
+            return CoreL10n.tr("shortcutBinding.already.in.use")
         }
         return nil
     }
@@ -445,10 +445,10 @@ public enum ShortcutValidation {
             system.keyCode != nil && system.keyCode == binding.keyCode && system.modifiers.mask == binding.modifiers.mask
         }
         if taken {
-            warnings.append(CoreL10n.tr("shortcutBinding.macos.uses.this.shortcut"))//TODOLANG
+            warnings.append(CoreL10n.tr("shortcutBinding.macos.uses.this.shortcut"))
         }
         if binding.modifiers.fn {
-            warnings.append(CoreL10n.tr("shortcutBinding.press.key.to.do.nothing"))//TODOLANG
+            warnings.append(CoreL10n.tr("shortcutBinding.press.key.to.do.nothing"))
         }
         return warnings
     }

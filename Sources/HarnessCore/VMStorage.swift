@@ -137,7 +137,7 @@ public enum VMStorage {
     }
 
     public static func missingMessage(volume: String, language: String? = nil) -> String {
-        return CoreL10n.string("vmStorage.drive.missing", language: language, arguments: [volume]) //TODOLANG
+        return CoreL10n.string("vmStorage.drive.missing", language: language, arguments: [volume])
     }
 
     public static func message(_ problem: Problem) -> String {
@@ -147,15 +147,15 @@ public enum VMStorage {
     public static func message(_ problem: Problem, language: String?) -> String {
         switch problem {
         case .insideDefault:
-            return CoreL10n.string("vmStorage.folder.outside", language: language) //TODOLANG
+            return CoreL10n.string("vmStorage.folder.outside", language: language)
         case .sameLocation:
-            return CoreL10n.string("vmStorage.same", language: language) //TODOLANG
+            return CoreL10n.string("vmStorage.same", language: language)
         case .nestedLocation:
-            return CoreL10n.string("vmStorage.nested", language: language) //TODOLANG
+            return CoreL10n.string("vmStorage.nested", language: language)
         case .notWritable:
-            return CoreL10n.string("vmStorage.notWritable", language: language) //TODOLANG
+            return CoreL10n.string("vmStorage.notWritable", language: language)
         case let .notEnoughSpace(needed, free):
-            return CoreL10n.string("vmStorage.space", language: language, arguments: [bytes(free), bytes(needed)]) //TODOLANG
+            return CoreL10n.string("vmStorage.space", language: language, arguments: [bytes(free), bytes(needed)])
         }
     }
 
@@ -166,7 +166,7 @@ public enum VMStorage {
     public static func message(_ warning: Warning, language: String?) -> String {
         switch warning {
         case let .noSparseFiles(kind):
-            return CoreL10n.string("vmStorage.sparse", language: language, arguments: [kind.uppercased()]) //TODOLANG
+            return CoreL10n.string("vmStorage.sparse", language: language, arguments: [kind.uppercased()])
         }
     }
 

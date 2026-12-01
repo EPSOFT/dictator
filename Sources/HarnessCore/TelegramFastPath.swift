@@ -130,7 +130,7 @@ public enum TelegramFastPath {
                 }
                 let messages = (object["messages"] as? NSNumber)?.intValue ?? 0
                 let chats = (object["chats"] as? NSNumber)?.intValue ?? 0
-                let text = messages == 0 ? CoreL10n.tr("telegramReply.no.unread.messages") : CoreL10n.tr("telegramReply.unreadSummary", CoreL10n.tr("telegramReply.unreadMessages", messages), CoreL10n.tr("telegramReply.inChats", chats)) //TODOLANG
+                let text = messages == 0 ? CoreL10n.tr("telegramReply.no.unread.messages") : CoreL10n.tr("telegramReply.unreadSummary", CoreL10n.tr("telegramReply.unreadMessages", messages), CoreL10n.tr("telegramReply.inChats", chats))
                 return .answered(TelegramFastReply(text: text + footer, note: "The user asked how many unread messages they have; Dictator answered from Telegram directly: \(messages) in \(chats) chats.", actions: 1))
             }
         case let .search(query, chat):
@@ -150,24 +150,24 @@ public enum TelegramFastPath {
             case let .success(data):
                 let chats = json(data) as? [[String: Any]] ?? []
                 guard !chats.isEmpty else {
-                    return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.chats.found") + footer, note: "The user asked for their chats; Dictator found none.", actions: 1)) //TODOLANG
+                    return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.chats.found") + footer, note: "The user asked for their chats; Dictator found none.", actions: 1))
                 }
                 let lines = chats.map { chat -> String in
                     let unread = (chat["unread"] as? NSNumber)?.intValue ?? 0
                     return "• **\(escape(chat["title"] as? String ?? CoreL10n.tr("telegramReply.chat")))**" + (unread > 0 ? " · \(unread) unread" : "") //TODOLANG
                 }
-                return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.your.recent.chats") + lines.joined(separator: "\n") + footer, note: "The user asked for their recent chats; Dictator listed \(chats.count) from Telegram directly.", actions: 1)) //TODOLANG
+                return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.your.recent.chats") + lines.joined(separator: "\n") + footer, note: "The user asked for their recent chats; Dictator listed \(chats.count) from Telegram directly.", actions: 1))
             }
         }
     }
 
-    static let footer = CoreL10n.tr("telegramReply.read.straight.from.telegram.ask.me.to.summarize") //TODOLANG
+    static let footer = CoreL10n.tr("telegramReply.read.straight.from.telegram.ask.me.to.summarize")
 
     static func failed(_ message: String, actions: Int) -> TelegramFastPathOutcome {
         guard message.hasPrefix("The user declined") else {
             return .declined(message)
         }
-        return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.not.read.you.declined.it.in.telegram"), note: "The user asked to read their Telegram and declined the request in Telegram, so nothing was read.", actions: actions)) //TODOLANG
+        return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.not.read.you.declined.it.in.telegram"), note: "The user asked to read their Telegram and declined the request in Telegram, so nothing was read.", actions: actions))
     }
 
     struct Collected {
@@ -251,7 +251,7 @@ public enum TelegramFastPath {
         let endReached = read.endReached
         let actions = read.actions
         let ordered = read.messages
-        let body = ordered.isEmpty ? CoreL10n.tr("telegramReply.no.messages") : render(ordered, timeZone: timeZone) //TODOLANG
+        let body = ordered.isEmpty ? CoreL10n.tr("telegramReply.no.messages") : render(ordered, timeZone: timeZone)
         let shown = ordered.count
         let first = (ordered.first?["id"] as? NSNumber)?.intValue
         let last = (ordered.last?["id"] as? NSNumber)?.intValue
@@ -260,7 +260,7 @@ public enum TelegramFastPath {
         return .answered(TelegramFastReply(text: header(title: title, shown: shown, wanted: count, partial: false, endReached: endReached) + "\n\n" + body + footer, note: note, actions: actions))
     }
 
-    static let mediaNames = ["photo": "photos", "video": "videos", "file": "files", "link": "links", "voice": CoreL10n.tr("telegramReply.voice.messages"), "music": "music", "gif": CoreL10n.tr("telegramReply.gifs"), "poll": "polls", "pinned": CoreL10n.tr("telegramReply.pinned.messages")] //TODOLANG
+    static let mediaNames = ["photo": "photos", "video": "videos", "file": "files", "link": "links", "voice": CoreL10n.tr("telegramReply.voice.messages"), "music": "music", "gif": CoreL10n.tr("telegramReply.gifs"), "poll": "polls", "pinned": CoreL10n.tr("telegramReply.pinned.messages")]
 
     static func unreadIn(chat: String, call: Call, timeZone: TimeZone, page: (String) -> Void) -> TelegramFastPathOutcome {
         switch call("read_messages", ["chat": chat, "limit": 30]) {
@@ -276,7 +276,7 @@ public enum TelegramFastPath {
             }
             let unread = (found["unread"] as? NSNumber)?.intValue ?? 0
             guard unread > 0 else {
-                return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.unread.messages.in", CoreL10n.argument(escape(title))) + footer, note: "The user asked for the unread messages in “\(title)”; there were none.", actions: 1)) //TODOLANG
+                return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.unread.messages.in", CoreL10n.argument(escape(title))) + footer, note: "The user asked for the unread messages in “\(title)”; there were none.", actions: 1))
             }
             let wanted = min(unread, maximumMessages)
             if wanted <= messages.count {
@@ -288,7 +288,7 @@ public enum TelegramFastPath {
             case let .failed(outcome):
                 return outcome
             case let .read(read):
-                let more = unread > read.messages.count ? CoreL10n.tr("telegramReply.the.latest", CoreL10n.argument(read.messages.count)) : "" //TODOLANG
+                let more = unread > read.messages.count ? CoreL10n.tr("telegramReply.the.latest", CoreL10n.argument(read.messages.count)) : ""
                 let reply = "**“\(escape(title))”: \(unread) unread**\(more)\n\n" + render(read.messages, timeZone: timeZone) + footer //TODOLANG
                 return .answered(TelegramFastReply(text: reply, note: "The user asked for the unread messages in “\(title)”; Dictator showed them \(read.messages.count) straight from Telegram, without you.", actions: read.actions + 1))
             }
@@ -355,9 +355,9 @@ public enum TelegramFastPath {
         shownDay.dateFormat = "EEE d MMM yyyy"
         let label = shownDay.string(from: start)
         guard !ordered.isEmpty else {
-            return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.messages.in.on", CoreL10n.argument(escape(title)), CoreL10n.argument(label)) + footer, note: "The user asked for the messages in “\(title)” on \(date); there were none.", actions: actions)) //TODOLANG
+            return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.messages.in.on", CoreL10n.argument(escape(title)), CoreL10n.argument(label)) + footer, note: "The user asked for the messages in “\(title)” on \(date); there were none.", actions: actions))
         }
-        let more = complete ? "" : CoreL10n.tr("telegramReply.the.latest.of.that.day", CoreL10n.argument(ordered.count)) //TODOLANG
+        let more = complete ? "" : CoreL10n.tr("telegramReply.the.latest.of.that.day", CoreL10n.argument(ordered.count))
         let reply = "**“\(escape(title))” on \(label): \(ordered.count) message\(ordered.count == 1 ? "" : "s")**\(more)\n\n" + render(ordered, timeZone: timeZone, days: false) + footer //TODOLANG
         return .answered(TelegramFastReply(text: reply, note: "The user asked for the messages in “\(title)” on \(date); Dictator showed them \(ordered.count) straight from Telegram, without you.", actions: actions))
     }
@@ -385,11 +385,11 @@ public enum TelegramFastPath {
 
     static func header(title: String, shown: Int, wanted: Int, partial: Bool, endReached: Bool = false) -> String {
         if partial {
-            return CoreL10n.tr("telegramReply.reading.of", CoreL10n.argument(title), CoreL10n.argument(shown), CoreL10n.argument(wanted)) //TODOLANG
+            return CoreL10n.tr("telegramReply.reading.of", CoreL10n.argument(title), CoreL10n.argument(shown), CoreL10n.argument(wanted))
         }
-        let lead = CoreL10n.tr("telegramReply.lastMessages", shown, escape(title)) //TODOLANG
+        let lead = CoreL10n.tr("telegramReply.lastMessages", shown, escape(title))
         if shown < wanted {
-            return lead + (endReached ? CoreL10n.tr("telegramReply.that.s.all.there.is") : CoreL10n.tr("telegramReply.of.the.asked.ask.me.for.the.rest", CoreL10n.argument(shown), CoreL10n.argument(wanted))) //TODOLANG
+            return lead + (endReached ? CoreL10n.tr("telegramReply.that.s.all.there.is") : CoreL10n.tr("telegramReply.of.the.asked.ask.me.for.the.rest", CoreL10n.argument(shown), CoreL10n.argument(wanted)))
         }
         return lead
     }
@@ -418,12 +418,12 @@ public enum TelegramFastPath {
             }
             let chats = object["chats"] as? [[String: Any]] ?? []
             guard !chats.isEmpty else {
-                return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.nothing.unread") + footer, note: "The user asked for their unread chats; Dictator found none.", actions: 1)) //TODOLANG
+                return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.nothing.unread") + footer, note: "The user asked for their unread chats; Dictator found none.", actions: 1))
             }
             var parts: [String] = []
             for chat in chats {
                 let unread = (chat["unread"] as? NSNumber)?.intValue ?? 0
-                var block = CoreL10n.tr("telegramReply.chat.unread", CoreL10n.argument(escape(chat["title"] as? String ?? CoreL10n.tr("telegramReply.chat"))), CoreL10n.argument(unread)) //TODOLANG
+                var block = CoreL10n.tr("telegramReply.chat.unread", CoreL10n.argument(escape(chat["title"] as? String ?? CoreL10n.tr("telegramReply.chat"))), CoreL10n.argument(unread))
                 let messages = (chat["messages"] as? [[String: Any]] ?? []).sorted { (($0["id"] as? NSNumber)?.intValue ?? 0) < (($1["id"] as? NSNumber)?.intValue ?? 0) }
                 if !messages.isEmpty {
                     block += "\n" + render(messages, timeZone: timeZone, days: false)
@@ -431,7 +431,7 @@ public enum TelegramFastPath {
                 parts.append(block)
             }
             let note = "The user asked what's unread; Dictator showed \(chats.count) unread chats with their latest messages straight from Telegram, without you."
-            return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.unread.heading") + parts.joined(separator: "\n\n") + footer, note: note, actions: 1)) //TODOLANG
+            return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.unread.heading") + parts.joined(separator: "\n\n") + footer, note: note, actions: 1))
         }
     }
 
@@ -487,7 +487,7 @@ public enum TelegramFastPath {
         format.dateFormat = withDay ? "d MMM HH:mm" : "HH:mm"
         let time = date(message).map { "`\(format.string(from: $0))` " } ?? ""
         let outgoing = message["outgoing"] as? Bool == true
-        let from = outgoing ? CoreL10n.tr("telegramReply.you") : (message["from"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? CoreL10n.tr("telegramReply.someone") //TODOLANG
+        let from = outgoing ? CoreL10n.tr("telegramReply.you") : (message["from"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? CoreL10n.tr("telegramReply.someone")
         var text = (message["text"] as? String ?? "").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)
         if text.isEmpty {
             text = message["has_media"] as? Bool == true ? "[media]" : "[empty]" //TODOLANG

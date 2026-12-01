@@ -1,8 +1,8 @@
 import Foundation
 
 extension ClientServer {
-    static let interruptedReply = CoreL10n.tr("clientServer.the.agent.couldn.t.take.this.message.just") //TODOLANG
-    static let updatingReply = CoreL10n.tr("clientServer.updating.the.agent") //TODOLANG
+    static let interruptedReply = CoreL10n.tr("clientServer.the.agent.couldn.t.take.this.message.just")
+    static let updatingReply = CoreL10n.tr("clientServer.updating.the.agent")
 
     static func modelWaitReply(_ health: LocalModelHealth) -> String {
         return CoreL10n.tr("clientServer.the.agent.couldn.t.take.this.message.it", CoreL10n.argument(health.message ?? "the model isn't ready."), CoreL10n.argument(LocalModelHealth.name(health.provider))) //TODOLANG
@@ -1172,7 +1172,7 @@ public final class ClientServer {
         switch outcome {
         case let .declined(reason) where headWritten:
             journal.log("client", "chat \(chat): reading from Telegram directly stopped (\(reason)) after \(milliseconds) ms")
-            writer.writeLine(["reply": CoreL10n.tr("clientServer.couldn.t.finish.reading.from.telegram", CoreL10n.argument(reason)), "direct": true]) //TODOLANG
+            writer.writeLine(["reply": CoreL10n.tr("clientServer.couldn.t.finish.reading.from.telegram", CoreL10n.argument(reason)), "direct": true])
             return true
         case let .declined(reason):
             journal.log("client", "chat \(chat): answering from Telegram directly didn't work (\(reason)) after \(milliseconds) ms; the agent answers")

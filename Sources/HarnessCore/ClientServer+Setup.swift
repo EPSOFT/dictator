@@ -96,11 +96,11 @@ public enum SetupTargets {
     public static func humanAction(for target: String) -> String {
         if let pane = pane(target) {
             if pane.id == "login_items" {
-                return "In System Settings → General → Login Items, allow Dictator." //TODOLANG
+                return "In System Settings → General → Login Items, allow Dictator."
             }
-            return "In System Settings → Privacy & Security → \(pane.name), turn on Dictator." //TODOLANG
+            return "In System Settings → Privacy & Security → \(pane.name), turn on Dictator."
         }
-        return "Dictator shows its \(target) page; follow what it asks there." //TODOLANG
+        return "Dictator shows its \(target) page; follow what it asks there."
     }
 }
 

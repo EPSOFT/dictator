@@ -226,9 +226,9 @@ struct DictationSpeechStep: View {
     private var status: String {
         if case .unavailable = store.status.engine, let progress = harness.installProgress(for: "whisper"), progress.isActive {
             if let fraction = progress.fraction {
-                return L10n.tr("dictationOnboardingView.installing.whisper", L10n.argument(Int((fraction * 100).rounded()))) //TODOLANG
+                return L10n.tr("dictationOnboardingView.installing.whisper", L10n.argument(Int((fraction * 100).rounded())))
             }
-            return L10n.tr("dictationOnboardingView.installing.whisper.49") //TODOLANG
+            return L10n.tr("dictationOnboardingView.installing.whisper.49")
         }
         switch store.status.engine {
         case .checking: return L10n.tr("dictationOnboardingView.checking")
@@ -378,7 +378,7 @@ private struct DictationWhisperRow: View {
                     HStack(spacing: 8) {
                         Text(progress.label).font(.caption).foregroundStyle(progress.stage == .failed ? Palette.rose : .secondary).lineLimit(2)
                         Spacer(minLength: 4)
-                        Button(L10n.tr("dictationOnboardingView.retry")) { store.providers.installWhisper() }.controlSize(.small) //TODOLANG
+                        Button(L10n.tr("dictationOnboardingView.retry")) { store.providers.installWhisper() }.controlSize(.small)
                     }
                 }
             }
@@ -387,19 +387,19 @@ private struct DictationWhisperRow: View {
 
     private var subtitle: String {
         if installing {
-            return L10n.tr("dictationOnboardingView.installing.whisper.in.the.agent.s.vm") //TODOLANG
+            return L10n.tr("dictationOnboardingView.installing.whisper.in.the.agent.s.vm")
         }
         if starting {
-            return L10n.tr("dictationOnboardingView.installed.starting.the.agent") //TODOLANG
+            return L10n.tr("dictationOnboardingView.installed.starting.the.agent")
         }
         switch store.status.whisper {
         case .installed: return L10n.tr("dictationOnboardingView.installed")
         case .notInstalled:
             if !harness.isProvisioned {
-                return L10n.tr("dictationOnboardingView.set.up.the.agent.s.vm.in.computer") //TODOLANG
+                return L10n.tr("dictationOnboardingView.set.up.the.agent.s.vm.in.computer")
             }
             if let other = harness.installingPlugin ?? harness.waitingToInstall, other != "whisper" {
-                return L10n.tr("dictationOnboardingView.waiting.for.another.plugin.to.finish.installing") //TODOLANG
+                return L10n.tr("dictationOnboardingView.waiting.for.another.plugin.to.finish.installing")
             }
             return L10n.tr("dictationOnboardingView.transcribes.languages.this.mac.can.t.in.the")
         case .agentStopped: return L10n.tr("dictationOnboardingView.start.the.agent.to.use.whisper")

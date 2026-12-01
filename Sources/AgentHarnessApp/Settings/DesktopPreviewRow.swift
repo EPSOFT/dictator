@@ -15,8 +15,8 @@ final class SettingsDesktopItem: TableRowItem {
         self.id = id
         self.machine = machine
         self.open = open
-        self.title = TextViewLayout(L10n.directionalText(.initialize(string: machine == nil ? L10n.tr("desktopPreviewRow.the.agent.s.desktop.is.open") : L10n.tr("desktopPreviewRow.the.agent.s.desktop.live"), color: presentation.colors.text, font: .medium(14))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment) //TODOLANG
-        self.subtitle = TextViewLayout(L10n.directionalText(.initialize(string: machine == nil ? L10n.tr("desktopPreviewRow.it.is.showing.in.its.own.window.click") : L10n.tr("desktopPreviewRow.watch.what.the.agent.does.on.its.own"), color: presentation.colors.grayText, font: .normal(11.5))), alignment: SettingsTheme.textAlignment) //TODOLANG
+        self.title = TextViewLayout(L10n.directionalText(.initialize(string: machine == nil ? L10n.tr("desktopPreviewRow.the.agent.s.desktop.is.open") : L10n.tr("desktopPreviewRow.the.agent.s.desktop.live"), color: presentation.colors.text, font: .medium(14))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment)
+        self.subtitle = TextViewLayout(L10n.directionalText(.initialize(string: machine == nil ? L10n.tr("desktopPreviewRow.it.is.showing.in.its.own.window.click") : L10n.tr("desktopPreviewRow.watch.what.the.agent.does.on.its.own"), color: presentation.colors.grayText, font: .normal(11.5))), alignment: SettingsTheme.textAlignment)
         super.init(size)
     }
 

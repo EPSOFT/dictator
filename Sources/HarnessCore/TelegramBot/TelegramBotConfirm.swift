@@ -45,9 +45,9 @@ public enum TelegramBotConfirm {
     public static let keep: TimeInterval = 600
     public static let earlyLimit = 256
     public static let remoteKinds: Set<String> = ["send_message", "edit_message", "send_file", "gmail-send", "macfile"]
-    public static let footer = CoreL10n.tr("telegramBotConfirm.answer.here.or.on.the.mac.the.first") //TODOLANG
-    public static let cancel = CoreL10n.tr("telegramBotConfirm.cancel") //TODOLANG
-    public static let expiredAnswer = CoreL10n.tr("telegramBotConfirm.this.request.isn.t.waiting.any.more") //TODOLANG
+    public static let footer = CoreL10n.tr("telegramBotConfirm.answer.here.or.on.the.mac.the.first")
+    public static let cancel = CoreL10n.tr("telegramBotConfirm.cancel")
+    public static let expiredAnswer = CoreL10n.tr("telegramBotConfirm.this.request.isn.t.waiting.any.more")
 
     public enum Outcome: Equatable {
         case approvedHere
@@ -58,11 +58,11 @@ public enum TelegramBotConfirm {
 
         var line: String {
             switch self {
-            case .approvedHere: return CoreL10n.tr("telegramBotConfirm.approved.here") //TODOLANG
-            case .declinedHere: return CoreL10n.tr("telegramBotConfirm.declined.here") //TODOLANG
-            case .approvedOnMac: return CoreL10n.tr("telegramBotConfirm.approved.on.the.mac") //TODOLANG
-            case .declinedOnMac: return CoreL10n.tr("telegramBotConfirm.declined.on.the.mac") //TODOLANG
-            case .expired: return CoreL10n.tr("telegramBotConfirm.no.answer.in.time.nothing.was.done") //TODOLANG
+            case .approvedHere: return CoreL10n.tr("telegramBotConfirm.approved.here")
+            case .declinedHere: return CoreL10n.tr("telegramBotConfirm.declined.here")
+            case .approvedOnMac: return CoreL10n.tr("telegramBotConfirm.approved.on.the.mac")
+            case .declinedOnMac: return CoreL10n.tr("telegramBotConfirm.declined.on.the.mac")
+            case .expired: return CoreL10n.tr("telegramBotConfirm.no.answer.in.time.nothing.was.done")
             }
         }
 
@@ -117,7 +117,7 @@ public enum TelegramBotConfirm {
     static func keyboard(_ ask: TelegramBotAsk, token: String) -> [String: Any] {
         let action = ask.action.trimmingCharacters(in: .whitespacesAndNewlines)
         return ["inline_keyboard": [[
-            ["text": "✅ " + String((action.isEmpty ? CoreL10n.tr("telegramBotConfirm.allow") : action).prefix(40)), "callback_data": "y:" + token, "style": "success"], //TODOLANG
+            ["text": "✅ " + String((action.isEmpty ? CoreL10n.tr("telegramBotConfirm.allow") : action).prefix(40)), "callback_data": "y:" + token, "style": "success"],
             ["text": cancel, "callback_data": "n:" + token, "style": "danger"],
         ]]]
     }

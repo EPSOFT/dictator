@@ -3,25 +3,25 @@ import Foundation
 extension ClientServer {
     func loopCommand(_ input: CommandInput) -> String {
         guard let loops else {
-            return CoreL10n.tr("loopCommands.loops.aren.t.available.in.this.mode") //TODOLANG
+            return CoreL10n.tr("loopCommands.loops.aren.t.available.in.this.mode")
         }
         guard let chat = input.chat else {
-            return CoreL10n.tr("loopCommands.loop.works.in.an.ai.chat.in.telegram") //TODOLANG
+            return CoreL10n.tr("loopCommands.loop.works.in.an.ai.chat.in.telegram")
         }
         let agent = input.agent.flatMap { agents?.find($0) }
         if input.agent != nil, agent == nil {
-            return CoreL10n.tr("loopCommands.this.agent.was.removed") //TODOLANG
+            return CoreL10n.tr("loopCommands.this.agent.was.removed")
         }
         switch LoopCommand.parse(input.rest) {
         case let .start(prompt, interval, note):
             switch loops.start(chat: chat, agent: agent?.id, session: agent?.chatKey ?? chat, prompt: prompt, interval: interval) {
             case let .success(loop):
-                var lines = [CoreL10n.tr("loopCommands.loop.started", CoreL10n.argument(loop.id), CoreL10n.argument(loop.paceText), CoreL10n.argument(loop.title))] //TODOLANG
+                var lines = [CoreL10n.tr("loopCommands.loop.started", CoreL10n.argument(loop.id), CoreL10n.argument(loop.paceText), CoreL10n.argument(loop.title))]
                 if let note {
                     lines.append(note)
                 }
-                lines.append(loop.pace == .selfPaced ? CoreL10n.tr("loopCommands.the.first.run.starts.now.and.after.each") : CoreL10n.tr("loopCommands.the.first.run.starts.now.only.news.is")) //TODOLANG
-                lines.append(CoreL10n.tr("loopCommands.stop.it.with.loop.stop.it.ends.by", CoreL10n.argument(loop.id))) //TODOLANG
+                lines.append(loop.pace == .selfPaced ? CoreL10n.tr("loopCommands.the.first.run.starts.now.and.after.each") : CoreL10n.tr("loopCommands.the.first.run.starts.now.only.news.is"))
+                lines.append(CoreL10n.tr("loopCommands.stop.it.with.loop.stop.it.ends.by", CoreL10n.argument(loop.id)))
                 return lines.joined(separator: "\n")
             case let .failure(error):
                 return error.localizedMessage
@@ -32,18 +32,18 @@ extension ClientServer {
             let current = loops.loops(chat: chat)
             if let id {
                 guard let stopped = loops.stop(chat: chat, id: id) else {
-                    return CoreL10n.tr("loopCommands.there.is.no.loop.in.this.chat", CoreL10n.argument(id)) + ClientServer.loopList(current, running: loops.isRunning, now: Date()) //TODOLANG
+                    return CoreL10n.tr("loopCommands.there.is.no.loop.in.this.chat", CoreL10n.argument(id)) + ClientServer.loopList(current, running: loops.isRunning, now: Date())
                 }
-                return CoreL10n.tr("loopCommands.loop.stopped", CoreL10n.argument(stopped.id), CoreL10n.argument(stopped.title)) //TODOLANG
+                return CoreL10n.tr("loopCommands.loop.stopped", CoreL10n.argument(stopped.id), CoreL10n.argument(stopped.title))
             }
             guard current.count == 1, let only = current.first else {
-                return current.isEmpty ? CoreL10n.tr("loopCommands.no.loops.run.in.this.chat") : CoreL10n.tr("loopCommands.which.one") + ClientServer.loopList(current, running: loops.isRunning, now: Date()) + CoreL10n.tr("loopCommands.use.loop.stop.id.or.loop.stop.all") //TODOLANG
+                return current.isEmpty ? CoreL10n.tr("loopCommands.no.loops.run.in.this.chat") : CoreL10n.tr("loopCommands.which.one") + ClientServer.loopList(current, running: loops.isRunning, now: Date()) + CoreL10n.tr("loopCommands.use.loop.stop.id.or.loop.stop.all")
             }
             loops.stop(chat: chat, id: only.id)
-            return CoreL10n.tr("loopCommands.loop.stopped", CoreL10n.argument(only.id), CoreL10n.argument(only.title)) //TODOLANG
+            return CoreL10n.tr("loopCommands.loop.stopped", CoreL10n.argument(only.id), CoreL10n.argument(only.title))
         case .stopAll:
             let stopped = loops.stopAll(chat: chat)
-            return stopped.isEmpty ? CoreL10n.tr("loopCommands.no.loops.run.in.this.chat") : CoreL10n.tr("loopCommands.stopped", stopped.count) //TODOLANG
+            return stopped.isEmpty ? CoreL10n.tr("loopCommands.no.loops.run.in.this.chat") : CoreL10n.tr("loopCommands.stopped", stopped.count)
         case let .invalid(message):
             return message + "\n\n" + LoopCommand.usage
         }
@@ -51,20 +51,20 @@ extension ClientServer {
 
     static func loopList(_ loops: [ChatLoop], running: (Int) -> Bool, now: Date) -> String {
         guard !loops.isEmpty else {
-            return CoreL10n.tr("loopCommands.no.loops.run.in.this.chat.prefix") + LoopCommand.usage //TODOLANG
+            return CoreL10n.tr("loopCommands.no.loops.run.in.this.chat.prefix") + LoopCommand.usage
         }
         let lines = loops.map { loop -> String in
-            let next = running(loop.id) ? CoreL10n.tr("loopCommands.running.now") : "next " + ClientServer.relative(loop.nextRun, now: now) //TODOLANG
-            let checked = loop.quiet > 0 ? CoreL10n.tr("loopCommands.nothing.new", CoreL10n.argument(loop.quiet)) : "" //TODOLANG
-            return CoreL10n.tr("loopCommands.ran", CoreL10n.argument(loop.id), CoreL10n.argument(loop.paceText), CoreL10n.argument(loop.title), CoreL10n.argument(next), CoreL10n.argument(loop.runs), CoreL10n.argument(checked)) //TODOLANG
+            let next = running(loop.id) ? CoreL10n.tr("loopCommands.running.now") : "next " + ClientServer.relative(loop.nextRun, now: now)
+            let checked = loop.quiet > 0 ? CoreL10n.tr("loopCommands.nothing.new", CoreL10n.argument(loop.quiet)) : ""
+            return CoreL10n.tr("loopCommands.ran", CoreL10n.argument(loop.id), CoreL10n.argument(loop.paceText), CoreL10n.argument(loop.title), CoreL10n.argument(next), CoreL10n.argument(loop.runs), CoreL10n.argument(checked))
         }
-        return ([CoreL10n.tr("loopCommands.loops.in.this.chat")] + lines).joined(separator: "\n") //TODOLANG
+        return ([CoreL10n.tr("loopCommands.loops.in.this.chat")] + lines).joined(separator: "\n")
     }
 
     static func relative(_ date: Date, now: Date) -> String {
         let seconds = Int(date.timeIntervalSince(now).rounded())
         if seconds <= 0 {
-            return CoreL10n.tr("loopCommands.any.moment") //TODOLANG
+            return CoreL10n.tr("loopCommands.any.moment")
         }
         if seconds < 60 {
             return "in \(seconds) s" //TODOLANG

@@ -195,13 +195,13 @@ extension Harness {
         let preset = id == LLMProviders.omniRouteId ? LLMProviders.omniRouteTemplate : nil
         let existing = preset == nil ? config.customEndpoint(id) : nil
         if id != LLMProviders.customId, preset == nil, existing == nil {
-            return (400, ["error": "This custom endpoint was removed. Add it again."]) //TODOLANG
+            return (400, ["error": "This custom endpoint was removed. Add it again."])
         }
         func text(_ name: String) -> String? {
             return (object[name] as? String).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.flatMap { $0.isEmpty ? nil : $0 }
         }
         guard let baseURL = LLMProviders.customAddress(text("baseURL") ?? existing?.baseURL ?? preset?.baseURL ?? "") else {
-            return (400, ["error": "Enter the endpoint's address, like https://api.example.com/v1. Plain http works only on this Mac or your local network."]) //TODOLANG
+            return (400, ["error": "Enter the endpoint's address, like https://api.example.com/v1. Plain http works only on this Mac or your local network."])
         }
         let typedKey = text("apiKey")
         let key = typedKey ?? existing.flatMap { $0.hasKey ? providerKey($0.id) : nil }
@@ -219,7 +219,7 @@ extension Harness {
                 endpointId = try changeConfig { config in
                     if let existing {
                         guard config.customEndpoint(existing.id) != nil else {
-                            throw HarnessFailure("This custom endpoint was removed. Add it again.") //TODOLANG
+                            throw HarnessFailure("This custom endpoint was removed. Add it again.")
                         }
                         return existing.id
                     }
@@ -248,7 +248,7 @@ extension Harness {
             do {
                 config = try changeConfig { config in
                     guard config.customEndpoint(endpointId) != nil else {
-                        throw HarnessFailure("This custom endpoint was removed. Add it again.") //TODOLANG
+                        throw HarnessFailure("This custom endpoint was removed. Add it again.")
                     }
                     config.store(endpoint)
                     config.use(LLMProviders.custom(endpoint), model: model, baseURL: baseURL)
@@ -420,7 +420,7 @@ extension Harness {
         do {
             try changeConfig { config in
                 guard config.provider != id else {
-                    throw HarnessFailure("\(name) is in use. Switch to another account first.") //TODOLANG
+                    throw HarnessFailure("\(name) is in use. Switch to another account first.")
                 }
                 config.customProviders.removeAll { $0.id == id }
                 config.providerModels[id] = nil

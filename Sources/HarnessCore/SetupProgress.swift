@@ -14,15 +14,15 @@ public struct SetupProgress: Equatable {
 
         public var title: String {
             switch self {
-            case .download: return CoreL10n.tr("setupProgress.download.linux") //TODOLANG
-            case .unpack: return CoreL10n.tr("setupProgress.unpack.the.disk") //TODOLANG
-            case .boot: return CoreL10n.tr("setupProgress.start.linux.and.system.packages") //TODOLANG
-            case .agent: return CoreL10n.tr("setupProgress.install.the.agent") //TODOLANG
-            case .tools: return CoreL10n.tr("setupProgress.install.coding.tools") //TODOLANG
-            case .toolbox: return CoreL10n.tr("setupProgress.toolbox") //TODOLANG
-            case .memory: return CoreL10n.tr("setupProgress.deep.memory") //TODOLANG
-            case .warmup: return CoreL10n.tr("setupProgress.warm.up.the.agent") //TODOLANG
-            case .start: return CoreL10n.tr("setupProgress.start.the.agent") //TODOLANG
+            case .download: return CoreL10n.tr("setupProgress.download.linux")
+            case .unpack: return CoreL10n.tr("setupProgress.unpack.the.disk")
+            case .boot: return CoreL10n.tr("setupProgress.start.linux.and.system.packages")
+            case .agent: return CoreL10n.tr("setupProgress.install.the.agent")
+            case .tools: return CoreL10n.tr("setupProgress.install.coding.tools")
+            case .toolbox: return CoreL10n.tr("setupProgress.toolbox")
+            case .memory: return CoreL10n.tr("setupProgress.deep.memory")
+            case .warmup: return CoreL10n.tr("setupProgress.warm.up.the.agent")
+            case .start: return CoreL10n.tr("setupProgress.start.the.agent")
             }
         }
 
@@ -112,7 +112,7 @@ public struct SetupProgress: Equatable {
         items = Step.allCases.map { Item(step: $0) }
         for step in [Step.toolbox, .memory] where !plugins.contains(step.pluginId ?? "") {
             self[step].state = .skipped
-            self[step].detail = CoreL10n.tr("setupProgress.already.installed") //TODOLANG
+            self[step].detail = CoreL10n.tr("setupProgress.already.installed")
         }
     }
 
@@ -199,9 +199,9 @@ public struct SetupProgress: Equatable {
         formatter.countStyle = .file
         formatter.zeroPadsFractionDigits = true
         formatter.allowsNonnumericFormatting = false
-        var text = total > 0 ? CoreL10n.tr("setupProgress.of", CoreL10n.argument(formatter.string(fromByteCount: bytes)), CoreL10n.argument(formatter.string(fromByteCount: total))) : formatter.string(fromByteCount: bytes) //TODOLANG
+        var text = total > 0 ? CoreL10n.tr("setupProgress.of", CoreL10n.argument(formatter.string(fromByteCount: bytes)), CoreL10n.argument(formatter.string(fromByteCount: total))) : formatter.string(fromByteCount: bytes)
         if perSecond > 0 {
-            text += CoreL10n.tr("setupProgress.s", CoreL10n.argument(formatter.string(fromByteCount: Int64(perSecond)))) //TODOLANG
+            text += CoreL10n.tr("setupProgress.s", CoreL10n.argument(formatter.string(fromByteCount: Int64(perSecond))))
         }
         return text
     }
@@ -228,7 +228,7 @@ public struct SetupProgress: Equatable {
     public mutating func complete(at now: Date = Date()) {
         for item in items where item.state == .pending || item.state == .active {
             if item.step == .start {
-                finish(.start, CoreL10n.tr("setupProgress.ready"), at: now) //TODOLANG
+                finish(.start, CoreL10n.tr("setupProgress.ready"), at: now)
             } else {
                 skip(item.step, "")
             }
@@ -245,9 +245,9 @@ public struct SetupProgress: Equatable {
             guard let id = step.pluginId, line.hasPrefix("plugin \(id): ") else { continue }
             let text = String(line.dropFirst("plugin \(id): ".count))
             if text == "installed" {
-                finish(step, CoreL10n.tr("setupProgress.installed"), at: now) //TODOLANG
+                finish(step, CoreL10n.tr("setupProgress.installed"), at: now)
             } else if text.hasPrefix("failed: ") {
-                fail(step, CoreL10n.tr("setupProgress.installs.later", CoreL10n.argument(text.dropFirst("failed: ".count))), at: now) //TODOLANG
+                fail(step, CoreL10n.tr("setupProgress.installs.later", CoreL10n.argument(text.dropFirst("failed: ".count))), at: now)
             } else if !text.contains(PluginInstallProgress.marker) {
                 begin(step, SetupProgress.sentence(text), at: now)
             }
@@ -258,9 +258,9 @@ public struct SetupProgress: Equatable {
                 finish(step, at: now)
             }
             for step in [Step.toolbox, .memory] {
-                skip(step, CoreL10n.tr("setupProgress.installs.before.the.agent.starts")) //TODOLANG
+                skip(step, CoreL10n.tr("setupProgress.installs.before.the.agent.starts"))
             }
-            begin(.start, CoreL10n.tr("setupProgress.saving.the.clean.snapshot"), at: now) //TODOLANG
+            begin(.start, CoreL10n.tr("setupProgress.saving.the.clean.snapshot"), at: now)
             return true
         }
         return false
@@ -273,12 +273,12 @@ public struct SetupProgress: Equatable {
         }
         if text.hasPrefix("installing the agent") {
             finish(.boot, at: now)
-            begin(.agent, CoreL10n.tr("setupProgress.downloading.the.installer"), at: now) //TODOLANG
+            begin(.agent, CoreL10n.tr("setupProgress.downloading.the.installer"), at: now)
             return true
         }
         if text.hasPrefix("agent: ") {
             let detail = String(text.dropFirst("agent: ".count))
-            begin(.agent, detail.contains(" ") ? SetupProgress.sentence(detail) : CoreL10n.tr("setup.installNamed", CoreL10n.argument(detail)), at: now) //TODOLANG
+            begin(.agent, detail.contains(" ") ? SetupProgress.sentence(detail) : CoreL10n.tr("setup.installNamed", CoreL10n.argument(detail)), at: now)
             if let milestone = SetupProgress.agentMilestones.last(where: { detail.hasPrefix($0.prefix) }) {
                 setFraction(.agent, milestone.fraction)
             }
@@ -289,7 +289,7 @@ public struct SetupProgress: Equatable {
             return true
         }
         if text.hasPrefix("installing opencode") {
-            begin(.tools, CoreL10n.tr("setupProgress.installing.opencode"), at: now) //TODOLANG
+            begin(.tools, CoreL10n.tr("setupProgress.installing.opencode"), at: now)
             return true
         }
         if text.hasPrefix("opencode reaches the host proxy") || text.hasPrefix("opencode did not reach the host proxy") {
@@ -304,7 +304,7 @@ public struct SetupProgress: Equatable {
         }
         if text.hasPrefix("warming up the API server") {
             finish(.agent, at: now)
-            begin(.warmup, CoreL10n.tr("setupProgress.starting.the.api.server.once"), at: now) //TODOLANG
+            begin(.warmup, CoreL10n.tr("setupProgress.starting.the.api.server.once"), at: now)
             return true
         }
         if text.hasPrefix("API server ready") {
@@ -317,7 +317,7 @@ public struct SetupProgress: Equatable {
         return false
     }
 
-    static let checking = CoreL10n.tr("setupProgress.checking") //TODOLANG
+    static let checking = CoreL10n.tr("setupProgress.checking")
 
     static func sentence(_ text: String) -> String {
         guard !text.isEmpty else { return text }

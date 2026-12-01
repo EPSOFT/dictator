@@ -65,12 +65,12 @@ public enum DictationEngineSurvey {
         }
         let names = DictationLanguageCandidates.title(plan.locales, in: display)
         if primary == .tinyasr {
-            return CoreL10n.tr("dictation.survey.tiny", CoreL10n.argument(names))//TODOLANG
+            return CoreL10n.tr("dictation.survey.tiny", CoreL10n.argument(names))
         }
         if explicit?.isEmpty == false {
             return names
         }
-        return CoreL10n.tr("dictation.survey.automatic", CoreL10n.argument(names))//TODOLANG
+        return CoreL10n.tr("dictation.survey.automatic", CoreL10n.argument(names))
     }
 
     public static func downloadKey(_ kind: DictationEngineKind, locale: String) -> String {
@@ -120,39 +120,39 @@ public enum DictationEngineSurvey {
 public enum DictationMenuStatus {
     public static func line(readiness: DictationReadiness, settings: DictationSettings, recording: Bool) -> String {
         if recording {
-            return CoreL10n.tr("dictationControllerRules.dictation.listening")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.listening")
         }
         switch readiness {
         case .off:
-            return CoreL10n.tr("dictationControllerRules.dictation.off")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.off")
         case .needsSetup(let items):
             switch items.first {
             case .microphone?:
-                return CoreL10n.tr("dictationControllerRules.dictation.needs.microphone.access")//TODOLANG
+                return CoreL10n.tr("dictationControllerRules.dictation.needs.microphone.access")
             case .accessibility?:
-                return CoreL10n.tr("dictationControllerRules.dictation.needs.accessibility.access")//TODOLANG
+                return CoreL10n.tr("dictationControllerRules.dictation.needs.accessibility.access")
             case .speechRecognition?:
-                return CoreL10n.tr("dictationControllerRules.dictation.needs.speech.recognition")//TODOLANG
+                return CoreL10n.tr("dictationControllerRules.dictation.needs.speech.recognition")
             case .engine?, nil:
-                return CoreL10n.tr("dictationControllerRules.dictation.needs.a.speech.engine")//TODOLANG
+                return CoreL10n.tr("dictationControllerRules.dictation.needs.a.speech.engine")
             }
         case .degraded(.tapFailure):
-            return CoreL10n.tr("dictationControllerRules.dictation.the.shortcut.didn.t.start")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.the.shortcut.didn.t.start")
         case .degraded(.secureInput):
-            return CoreL10n.tr("dictationControllerRules.dictation.a.password.field.is.blocking.the.shortcut")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.a.password.field.is.blocking.the.shortcut")
         case .ready:
-            return CoreL10n.tr("dictationControllerRules.dictation.to.talk", CoreL10n.argument(verb(settings.effectiveMode)), CoreL10n.argument(settings.shortcut.display))//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.to.talk", CoreL10n.argument(verb(settings.effectiveMode)), CoreL10n.argument(settings.shortcut.display))
         }
     }
 
     public static func verb(_ mode: DictationShortcutMode) -> String {
         switch mode {
         case .holdOrDoubleTap, .hold:
-            return CoreL10n.tr("dictation.verb.hold")//TODOLANG
+            return CoreL10n.tr("dictation.verb.hold")
         case .tap:
-            return CoreL10n.tr("dictation.verb.tap")//TODOLANG
+            return CoreL10n.tr("dictation.verb.tap")
         case .doubleTap:
-            return CoreL10n.tr("dictation.verb.doubleTap")//TODOLANG
+            return CoreL10n.tr("dictation.verb.doubleTap")
         }
     }
 }
@@ -221,15 +221,15 @@ public enum DictationTryHint: Equatable, Sendable {
     public var text: String {
         switch self {
         case .holdLonger:
-            return CoreL10n.tr("dictationControllerRules.hold.the.shortcut.a.little.longer.while.you")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.hold.the.shortcut.a.little.longer.while.you")
         case .louder:
-            return CoreL10n.tr("dictationControllerRules.dictator.didn.t.hear.any.words.try.again")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictator.didn.t.hear.any.words.try.again")
         case .failed:
-            return CoreL10n.tr("dictationControllerRules.that.didn.t.work.try.again")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.that.didn.t.work.try.again")
         case .typing:
-            return CoreL10n.tr("dictationControllerRules.typing.what.you.said")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.typing.what.you.said")
         case .success:
-            return CoreL10n.tr("dictationControllerRules.it.types.wherever.your.cursor.is.in.any")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.it.types.wherever.your.cursor.is.in.any")
         }
     }
 }

@@ -393,7 +393,7 @@ extension Harness {
             return
         }
         journal.log("vm", "the VM disk returned I/O errors; restarting the VM")
-        incidents.report(CoreL10n.tr("notice.the.agent.s.disk.hit.an.error"), CoreL10n.tr("notice.the.vm.disk.returned.i.o.errors.dictator.restarted.the")) //TODOLANG
+        incidents.report(CoreL10n.tr("notice.the.agent.s.disk.hit.an.error"), CoreL10n.tr("notice.the.vm.disk.returned.i.o.errors.dictator.restarted.the"))
         notify(onUnresponsive)
     }
 }

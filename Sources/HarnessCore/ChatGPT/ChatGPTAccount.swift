@@ -271,10 +271,10 @@ public final class ChatGPTAccount {
         let closed = self.closed
         lock.unlock()
         guard var credentials = loaded, credentials.isSignedIn, let refreshToken = credentials.refreshToken else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.not.signed.in.to.chatgpt.sign.in.with"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.not.signed.in.to.chatgpt.sign.in.with")))
         }
         guard credentials.canUsePlan else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.plan.usage.isn.t.enabled.for.this"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.plan.usage.isn.t.enabled.for.this")))
         }
         if let token = credentials.accessToken, let expires = credentials.expiresAt {
             let left = expires.timeIntervalSince(now())
@@ -286,13 +286,13 @@ public final class ChatGPTAccount {
             }
         }
         if let failedAt, now().timeIntervalSince(failedAt) < ChatGPTAccount.renewalBackoff {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.renewing.the.chatgpt.sign.in.failed.a.moment"), retryable: true)) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.renewing.the.chatgpt.sign.in.failed.a.moment"), retryable: true))
         }
         if closed {
             if let token = credentials.accessToken, let expires = credentials.expiresAt, expires > now() {
                 return .success(token)
             }
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.dictator.is.quitting.so.the.chatgpt.sign.in"), retryable: true)) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.dictator.is.quitting.so.the.chatgpt.sign.in"), retryable: true))
         }
         let response = fetch(ChatGPTAccount.formRequest(ChatGPTAccount.tokenURL, [
             "grant_type": "refresh_token",
@@ -302,7 +302,7 @@ public final class ChatGPTAccount {
         ]))
         guard let response else {
             noteRenewalFailed()
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.reach.chatgpt.to.renew.the.sign"), retryable: true)) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.reach.chatgpt.to.renew.the.sign"), retryable: true))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
         guard response.status == 200, let access = object["access_token"] as? String else {
@@ -314,7 +314,7 @@ public final class ChatGPTAccount {
                     lock.unlock()
                     guard !retried else {
                         journal?.log("chatgpt", "the sign-in changed again while a refused one was being checked (\(code))")
-                        return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.chatgpt.sign.in.changed.while.it.was"), retryable: true)) //TODOLANG
+                        return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.chatgpt.sign.in.changed.while.it.was"), retryable: true))
                     }
                     journal?.log("chatgpt", "the Keychain holds a newer sign-in than the one just refused (\(code)); using it")
                     return token(margin: margin, retried: true)
@@ -326,11 +326,11 @@ public final class ChatGPTAccount {
                 lock.unlock()
                 ended = true
                 journal?.log("chatgpt", "the sign-in ended (\(code)); sign in again")
-                return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.chatgpt.sign.in.ended.sign.in.again"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.chatgpt.sign.in.ended.sign.in.again")))
             }
             noteRenewalFailed()
             journal?.log("chatgpt", "renewing the sign-in failed: HTTP \(response.status) \(code)")
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.couldn.t.renew.the.sign.in.right", response.status), retryable: true)) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.couldn.t.renew.the.sign.in.right", response.status), retryable: true))
         }
         credentials.accessToken = access
         if let rotated = object["refresh_token"] as? String, !rotated.isEmpty {
@@ -346,7 +346,7 @@ public final class ChatGPTAccount {
         guard let current = store.load(), current.isSignedIn, current.refreshToken == refreshToken else {
             journal?.log("chatgpt", "the sign-in changed while it was being renewed; kept the newer one")
             guard let current = store.load(), current.isSignedIn, let token = current.accessToken else {
-                return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.not.signed.in.to.chatgpt.sign.in.with"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.not.signed.in.to.chatgpt.sign.in.with")))
             }
             return .success(token)
         }
@@ -418,23 +418,23 @@ public final class ChatGPTAccount {
 
     public func completeSignIn(_ authorization: Authorization, callback query: [String: String]) -> Result<ChatGPTCredentials, HarnessFailure> {
         guard query["state"] == authorization.state else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.sign.in.answer.didn.t.match.this"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.sign.in.answer.didn.t.match.this")))
         }
         if let error = query["error"] {
-            return .failure(HarnessFailure(error == "access_denied" ? CoreL10n.tr("chatGPTAccount.the.chatgpt.sign.in.was.cancelled") : CoreL10n.tr("chatGPTAccount.chatgpt.sign.in.failed", CoreL10n.argument(query["error_description"] ?? error)))) //TODOLANG
+            return .failure(HarnessFailure(error == "access_denied" ? CoreL10n.tr("chatGPTAccount.the.chatgpt.sign.in.was.cancelled") : CoreL10n.tr("chatGPTAccount.chatgpt.sign.in.failed", CoreL10n.argument(query["error_description"] ?? error))))
         }
         guard let code = query["code"], !code.isEmpty else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.didn.t.return.a.sign.in.code"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.didn.t.return.a.sign.in.code")))
         }
         var credentials = authorization.credentials
         if let issued = query["client_id"], !issued.isEmpty {
             guard credentials.clientId.isEmpty || credentials.clientId == issued else {
-                return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.answered.for.a.different.app.registration.try"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.answered.for.a.different.app.registration.try")))
             }
             credentials.clientId = issued
         }
         guard !credentials.clientId.isEmpty else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.didn.t.register.dictator.try.again"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.didn.t.register.dictator.try.again")))
         }
         guard let response = fetch(ChatGPTAccount.formRequest(ChatGPTAccount.tokenURL, [
             "grant_type": "authorization_code",
@@ -444,12 +444,12 @@ public final class ChatGPTAccount {
             "redirect_uri": authorization.redirectURI,
             "resource": ChatGPTAccount.resource
         ])) else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.reach.chatgpt.check.the.internet.connection"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.reach.chatgpt.check.the.internet.connection")))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
         guard response.status == 200, let access = object["access_token"] as? String, let refresh = object["refresh_token"] as? String, let idToken = object["id_token"] as? String else {
             let code = ChatGPTAccount.errorCode(object)
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.didn.t.finish.the.sign.in.try", code.isEmpty ? "HTTP \(response.status)" : code))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.didn.t.finish.the.sign.in.try", code.isEmpty ? "HTTP \(response.status)" : code)))
         }
         let claims: [String: Any]
         switch verifyIdToken(idToken, clientId: credentials.clientId, nonce: authorization.nonce) {
@@ -475,7 +475,7 @@ public final class ChatGPTAccount {
         do {
             try store.save(credentials)
         } catch {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.save.the.sign.in.in.the", error))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.save.the.sign.in.in.the", error)))
         }
         journal?.log("chatgpt", scopes.contains(ChatGPTAccount.planScope) ? "signed in; plan usage allowed" : "signed in without plan usage")
         return .success(credentials)
@@ -485,34 +485,34 @@ public final class ChatGPTAccount {
         let parts = token.split(separator: ".", omittingEmptySubsequences: false).map(String.init)
         guard parts.count == 3, let headerData = ChatGPTAccount.base64URLDecode(parts[0]), let payloadData = ChatGPTAccount.base64URLDecode(parts[1]), let signature = ChatGPTAccount.base64URLDecode(parts[2]),
               let header = (try? JSONSerialization.jsonObject(with: headerData)) as? [String: Any], let claims = (try? JSONSerialization.jsonObject(with: payloadData)) as? [String: Any] else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.returned.an.unreadable.identity.token"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.returned.an.unreadable.identity.token")))
         }
         guard header["alg"] as? String == "RS256" else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.s.identity.token.uses.an.unexpected.signature"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.s.identity.token.uses.an.unexpected.signature")))
         }
         guard let jwks = fetch(URLRequest(url: URL(string: ChatGPTAccount.jwksURL)!, timeoutInterval: 15)), jwks.status == 200,
               let keys = ((try? JSONSerialization.jsonObject(with: jwks.body)) as? [String: Any])?["keys"] as? [[String: Any]] else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.check.chatgpt.s.identity.token.try"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.check.chatgpt.s.identity.token.try")))
         }
         let kid = header["kid"] as? String
         let candidates = keys.filter { $0["kty"] as? String == "RSA" && (kid == nil || $0["kid"] as? String == kid) }
         let signed = Data((parts[0] + "." + parts[1]).utf8)
         guard candidates.contains(where: { ChatGPTAccount.verifyRS256(signed, signature: signature, jwk: $0) }) else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.s.identity.token.signature.didn.t.check"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.chatgpt.s.identity.token.signature.didn.t.check")))
         }
         let audience = claims["aud"] as? String
         let audiences = claims["aud"] as? [String] ?? audience.map { [$0] } ?? []
         guard claims["iss"] as? String == ChatGPTAccount.issuer else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.isn.t.from.chatgpt"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.isn.t.from.chatgpt")))
         }
         guard audiences.contains(clientId) else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.was.issued.to.another.app"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.was.issued.to.another.app")))
         }
         guard claims["nonce"] as? String == nonce else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.doesn.t.belong.to.this"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.doesn.t.belong.to.this")))
         }
         if let exp = (claims["exp"] as? NSNumber)?.doubleValue, exp < now().timeIntervalSince1970 - 60 {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.already.expired.check.the.mac"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.identity.token.already.expired.check.the.mac")))
         }
         return .success(claims)
     }

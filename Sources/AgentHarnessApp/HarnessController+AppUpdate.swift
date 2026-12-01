@@ -10,30 +10,30 @@ extension HarnessController {
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "1.0"
         let build = info["CFBundleVersion"] as? String ?? "1"
-        return "Dictator \(version) (\(build))" //TODOLANG
+        return "Dictator \(version) (\(build))"
     }
 
     var appUpdateDetail: String {
         switch appUpdate {
         case .idle:
             guard canUpdateApp else {
-                return L10n.tr("harnessController.AppUpdate.this.build.doesn.t.update.itself") //TODOLANG
+                return L10n.tr("harnessController.AppUpdate.this.build.doesn.t.update.itself")
             }
             if appUpdateChecking {
-                return L10n.tr("harnessController.AppUpdate.checking.through.telegram") //TODOLANG
+                return L10n.tr("harnessController.AppUpdate.checking.through.telegram")
             }
-            return appUpdateLastCheck.map { L10n.tr("harnessController.AppUpdate.up.to.date.checked", L10n.argument(RelativeDateTimeFormatter().localizedString(for: $0, relativeTo: Date()))) } ?? L10n.tr("harnessController.AppUpdate.updates.arrive.through.telegram") //TODOLANG
+            return appUpdateLastCheck.map { L10n.tr("harnessController.AppUpdate.up.to.date.checked", L10n.argument(RelativeDateTimeFormatter().localizedString(for: $0, relativeTo: Date()))) } ?? L10n.tr("harnessController.AppUpdate.updates.arrive.through.telegram")
         case let .available(item):
             if let download = appUpdateDownload {
-                return L10n.tr("harnessController.AppUpdate.downloading.through.telegram", L10n.argument(item.title), L10n.argument(Int(download.fraction * 100))) //TODOLANG
+                return L10n.tr("harnessController.AppUpdate.downloading.through.telegram", L10n.argument(item.title), L10n.argument(Int(download.fraction * 100)))
             }
-            return L10n.tr("harnessController.AppUpdate.is.available.waiting.for.telegram.to.download.it", L10n.argument(item.title)) //TODOLANG
+            return L10n.tr("harnessController.AppUpdate.is.available.waiting.for.telegram.to.download.it", L10n.argument(item.title))
         case let .verifying(item):
-            return L10n.tr("harnessController.AppUpdate.checking.the.signature.of", L10n.argument(item.title)) //TODOLANG
+            return L10n.tr("harnessController.AppUpdate.checking.the.signature.of", L10n.argument(item.title))
         case let .ready(item, _):
-            return appAutoInstall ? L10n.tr("harnessController.AppUpdate.is.downloaded.dictator.restarts.to.install.it.as", L10n.argument(item.title)) : L10n.tr("harnessController.AppUpdate.is.ready.to.install", L10n.argument(item.title)) //TODOLANG
+            return appAutoInstall ? L10n.tr("harnessController.AppUpdate.is.downloaded.dictator.restarts.to.install.it.as", L10n.argument(item.title)) : L10n.tr("harnessController.AppUpdate.is.ready.to.install", L10n.argument(item.title))
         case let .installing(item):
-            return L10n.tr("harnessController.AppUpdate.installing", L10n.argument(item.title)) //TODOLANG
+            return L10n.tr("harnessController.AppUpdate.installing", L10n.argument(item.title))
         case let .failed(item, message):
             let localized = CoreL10n.diagnostic(message)
             return item.map { "\($0.title): \(localized)" } ?? localized
@@ -94,11 +94,11 @@ extension HarnessController {
 
     func checkForAppUpdates() {
         guard let updates = harness?.updates else {
-            message = L10n.tr("harnessController.AppUpdate.this.build.of.dictator.doesn.t.update.itself") //TODOLANG
+            message = L10n.tr("harnessController.AppUpdate.this.build.of.dictator.doesn.t.update.itself")
             return
         }
         guard telegramConnected else {
-            message = L10n.tr("harnessController.AppUpdate.open.telegram.to.check.for.updates.dictator.gets") //TODOLANG
+            message = L10n.tr("harnessController.AppUpdate.open.telegram.to.check.for.updates.dictator.gets")
             return
         }
         appUpdateChecking = true
@@ -144,11 +144,11 @@ extension HarnessController {
             return
         }
         guard let current = updates.installLocation(of: Bundle.main.bundleURL) else {
-            updates.installFailed(L10n.tr("harnessController.AppUpdate.macos.runs.dictator.from.a.temporary.copy.so")) //TODOLANG
+            updates.installFailed(L10n.tr("harnessController.AppUpdate.macos.runs.dictator.from.a.temporary.copy.so"))
             return
         }
         guard current.pathExtension == "app", FileManager.default.isWritableFile(atPath: current.deletingLastPathComponent().path) else {
-            updates.installFailed(L10n.tr("harnessController.AppUpdate.dictator.can.t.replace.itself.in.move.it", L10n.argument(current.deletingLastPathComponent().path))) //TODOLANG
+            updates.installFailed(L10n.tr("harnessController.AppUpdate.dictator.can.t.replace.itself.in.move.it", L10n.argument(current.deletingLastPathComponent().path)))
             return
         }
         guard updates.markInstalling() != nil else {

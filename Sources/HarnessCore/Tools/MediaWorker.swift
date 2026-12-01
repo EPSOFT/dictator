@@ -53,7 +53,7 @@ public final class MediaWorker: @unchecked Sendable {
             request["language"] = language
         }
         guard let reply = call(request, timeout: timeout + 30) else {
-            return .failure(HarnessFailure(CoreL10n.message("worker.stopped"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("worker.stopped")))
         }
         if let result = reply["result"] as? [String: Any] {
             return .success(result)
@@ -61,7 +61,7 @@ public final class MediaWorker: @unchecked Sendable {
         if let error = reply["error"] as? String {
             return .failure(HarnessFailure(error))
         }
-        return .failure(HarnessFailure(CoreL10n.message("worker.noResult"))) //TODOLANG
+        return .failure(HarnessFailure(CoreL10n.message("worker.noResult")))
     }
 
     enum Exchange {

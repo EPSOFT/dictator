@@ -11,106 +11,106 @@ enum SettingsTips {
     private static let key = "settingsTipIndex"
 
     static let all: [SettingsTip] = [
-        SettingsTip(title: L10n.tr("settingsTips.create.agents"), text: L10n.tr("settingsTips.ask.the.assistant.to.create.an.agent.a")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.schedule.anything"), text: L10n.tr("settingsTips.say.every.morning.at.9.send.me.a")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.hooks"), text: L10n.tr("settingsTips.the.agent.can.react.to.what.happens.in")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.it.remembers"), text: L10n.tr("settingsTips.say.remember.or.forget.in.any.chat.every")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.catch.up.fast"), text: L10n.tr("settingsTips.try.summarize.my.unread.chats.the.agent.reads")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.agent.groups"), text: L10n.tr("settingsTips.create.a.group.where.several.of.your.agents")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.plan.first"), text: L10n.tr("settingsTips.start.a.message.with.plan.and.the.agent")), //TODOLANG
-        SettingsTip(title: L10n.tr("dictationPage.dictate.anywhere"), text: L10n.tr("settingsTips.turn.on.dictate.anywhere.hold.the.shortcut.in")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.reminders"), text: L10n.tr("settingsTips.remind.me.tomorrow.at.9.to.call.anna")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.a.desktop.to.watch"), text: L10n.tr("settingsTips.install.the.desktop.add.on.to.watch.the")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.watch.a.chat"), text: L10n.tr("settingsTips.ask.the.agent.to.watch.a.telegram.chat")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.work.until.done"), text: L10n.tr("settingsTips.goal.tests.pass.keeps.the.agent.working.until")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.connect.apps"), text: L10n.tr("settingsTips.plugins.apps.connects.notion.linear.figma.stripe.and")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.instant.answers"), text: L10n.tr("settingsTips.what.did.i.miss.and.how.many.unread")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.allow.ask.never"), text: L10n.tr("settingsTips.every.telegram.action.has.its.own.rule.allow")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.background.tasks"), text: L10n.tr("settingsTips.long.jobs.can.run.in.the.background.while")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.find.anything"), text: L10n.tr("settingsTips.find.the.pdf.max.sent.me.last.week")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.repeat.a.prompt"), text: L10n.tr("settingsTips.loop.5m.check.the.deploy.repeats.a.prompt")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.secrets.stay.here"), text: L10n.tr("settingsTips.keys.you.give.the.agent.stay.in.this")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.its.own.computer"), text: L10n.tr("settingsTips.the.agent.works.in.its.own.linux.computer")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.voice.messages"), text: L10n.tr("settingsTips.with.the.whisper.add.on.the.agent.understands")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.choose.the.ai"), text: L10n.tr("settingsTips.connect.several.ai.accounts.in.model.and.switch")), //TODOLANG
-        SettingsTip(title: L10n.tr("memoryPage.ask.your.memory"), text: L10n.tr("settingsTips.with.deep.memory.on.memory.learned.answers.questions")), //TODOLANG
-        SettingsTip(title: "Claude Code", text: L10n.tr("settingsTips.hand.coding.in.your.mac.projects.to.claude")), //TODOLANG
-        SettingsTip(title: L10n.tr("section.full.access"), text: L10n.tr("settingsTips.with.full.access.on.sending.forwarding.and.reacting")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.just.ask"), text: L10n.tr("settingsTips.you.can.ask.the.agent.in.telegram.to")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.use.mac.apps"), text: L10n.tr("settingsTips.turn.on.see.and.use.apps.in.permissions")), //TODOLANG
-        SettingsTip(title: L10n.tr("memoryPage.daily.review"), text: L10n.tr("settingsTips.once.a.day.the.agent.rereads.recent.conversations")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.widgets"), text: L10n.tr("settingsTips.ask.for.a.table.or.an.interactive.widget")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.missions"), text: L10n.tr("settingsTips.give.the.agent.a.mission.like.collecting.hotel")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.office.files"), text: L10n.tr("settingsTips.the.office.add.on.lets.the.agent.make")), //TODOLANG
-        SettingsTip(title: L10n.tr("section.mac.scripts"), text: L10n.tr("settingsTips.the.agent.can.add.a.reminder.create.a")), //TODOLANG
-        SettingsTip(title: L10n.tr("modelPage.automatic.speed"), text: L10n.tr("settingsTips.with.automatic.speed.on.short.questions.get.a")), //TODOLANG
-        SettingsTip(title: "Gmail", text: L10n.tr("settingsTips.connect.gmail.in.plugins.services.and.the.agent")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.run.a.command.yourself"), text: L10n.tr("settingsTips.computer.has.a.console.called.take.over.run")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.private.dictation"), text: L10n.tr("settingsTips.dictation.audio.is.never.saved.and.by.default")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.install.software"), text: L10n.tr("settingsTips.need.a.tool.add.debian.or.python.packages")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.read.a.photo"), text: L10n.tr("settingsTips.ask.the.agent.to.read.the.text.in")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.daily.limit"), text: L10n.tr("settingsTips.set.daily.ai.requests.in.model.to.cap")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.menu.bar.only"), text: L10n.tr("settingsTips.keep.in.the.menu.bar.only.takes.dictator")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.make.a.plugin"), text: L10n.tr("settingsTips.send.the.agent.a.readme.and.ask.it")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.approve.commands"), text: L10n.tr("settingsTips.turn.off.run.commands.without.asking.in.model")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.offline.mode"), text: L10n.tr("settingsTips.turn.internet.access.off.in.model.and.the")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.slash.commands"), text: L10n.tr("settingsTips.type.commands.in.the.ai.assistant.chat.to")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.search.settings"), text: L10n.tr("settingsTips.press.f.to.search.settings.and.to.go")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.start.fresh"), text: L10n.tr("settingsTips.send.new.in.the.assistant.chat.to.start")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.an.agent.in.your.chat"), text: L10n.tr("settingsTips.say.add.translator.here.in.a.chat.s")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.hear.from.the.right.people"), text: L10n.tr("settingsTips.tell.me.right.away.when.my.landlord.writes")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.over.300.actions"), text: L10n.tr("settingsTips.the.agent.can.do.over.300.things.in")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.hands.free.dictation"), text: L10n.tr("settingsTips.double.tap.the.dictation.shortcut.to.talk.without")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.search.by.meaning"), text: L10n.tr("settingsTips.recall.what.pet.do.i.have.searches.the")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.phone.calls"), text: L10n.tr("settingsTips.connect.phone.calls.in.plugins.services.and.the")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.shortcuts"), text: L10n.tr("settingsTips.ask.the.assistant.the.same.thing.twice.and")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.call.notes"), text: L10n.tr("settingsTips.the.call.notes.agent.transcribes.your.telegram.calls")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.needed.in.groups"), text: L10n.tr("settingsTips.tell.me.when.someone.needs.me.in.the")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.change.the.look"), text: L10n.tr("settingsTips.switch.telegram.to.night.mode.or.make.the")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.cancel.dictation"), text: L10n.tr("settingsTips.changed.your.mind.mid.sentence.press.esc.while")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.works.without.the.ai"), text: L10n.tr("settingsTips.status.tasks.memory.and.the.other.built.in")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.a.fast.model"), text: L10n.tr("settingsTips.set.a.fast.model.in.model.for.quick")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.temporary.chats"), text: L10n.tr("settingsTips.the.new.chat.button.in.ai.chats.also")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.delegate.a.job"), text: L10n.tr("settingsTips.ask.the.assistant.to.hand.a.long.job")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.write.in.any.language"), text: L10n.tr("settingsTips.ask.the.agent.to.translate.my.messages.in")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.birthdays"), text: L10n.tr("settingsTips.ask.whose.birthday.is.coming.up.and.the")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.watch.a.video.for.you"), text: L10n.tr("settingsTips.send.the.agent.a.video.and.ask.what")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.switch.models.in.chat"), text: L10n.tr("settingsTips.models.claude.lists.matching.models.and.model.with")), //TODOLANG
-        SettingsTip(title: L10n.tr("modelPage.priority.speed"), text: L10n.tr("settingsTips.using.your.chatgpt.plan.priority.speed.in.model")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.show.me.first"), text: L10n.tr("settingsTips.say.show.me.first.and.the.agent.shows")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.ready.made.agents"), text: L10n.tr("settingsTips.a.new.agent.can.start.from.call.notes")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.voice.notes.summed.up"), text: L10n.tr("settingsTips.ask.the.agent.to.summarize.long.voice.notes")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.music.controls"), text: L10n.tr("settingsTips.pause.the.music.or.play.this.at.1")), //TODOLANG
-        SettingsTip(title: L10n.tr("dictationPage.type.as.you.speak"), text: L10n.tr("settingsTips.dictated.words.appear.where.you.type.while.you")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.keep.a.chat.private"), text: L10n.tr("settingsTips.block.followed.by.a.chat.keeps.the.agent")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.checked.reports"), text: L10n.tr("settingsTips.turn.on.review.background.reports.in.model.a")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.attach.files"), text: L10n.tr("settingsTips.add.up.to.10.files.to.a.message")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.agents.ask.agents"), text: L10n.tr("settingsTips.any.of.your.agents.can.ask.another.one")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.after.every.call"), text: L10n.tr("settingsTips.after.a.call.with.a.client.remind.me")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.tidy.up"), text: L10n.tr("settingsTips.which.groups.don.t.i.use.anymore.finds")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.read.any.link"), text: L10n.tr("settingsTips.paste.a.link.even.to.a.t.me")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.learns.from.mistakes"), text: L10n.tr("settingsTips.when.a.tool.call.fails.the.agent.keeps")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.your.chatgpt.plan"), text: L10n.tr("settingsTips.login.chatgpt.uses.your.chatgpt.plus.or.pro")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.write.while.it.s.off"), text: L10n.tr("settingsTips.write.to.the.assistant.even.when.dictator.isn")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.discussion.rounds"), text: L10n.tr("settingsTips.turn.on.a.discussion.round.in.an.agent")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.reading.list"), text: L10n.tr("settingsTips.keep.a.reading.list.of.the.links.i")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.who.read.it"), text: L10n.tr("settingsTips.who.read.my.message.in.the.team.group")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.any.language"), text: L10n.tr("settingsTips.if.this.mac.can.t.transcribe.your.language")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.keys.by.name"), text: L10n.tr("settingsTips.secrets.add.github.token.asks.you.to.type")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.ready.for.data"), text: L10n.tr("settingsTips.the.agent.s.computer.comes.with.python.pandas")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.draft.don.t.send"), text: L10n.tr("settingsTips.ask.for.a.reply.and.the.agent.can")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.agent.access"), text: L10n.tr("settingsTips.click.the.ai.assistant.header.and.open.agent")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.welcome.new.members"), text: L10n.tr("settingsTips.run.a.group.ask.the.agent.to.welcome")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.folders.by.asking"), text: L10n.tr("settingsTips.make.a.work.folder.with.all.my.job")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.3d.in.the.chat"), text: L10n.tr("settingsTips.3d.models.the.agent.sends.like.usdz.or")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.learns.your.routines"), text: L10n.tr("settingsTips.learn.from.how.i.use.telegram.in.memory")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.never.miss.the.first.word"), text: L10n.tr("settingsTips.set.microphone.is.on.to.always.in.dictation")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.activity.log"), text: L10n.tr("settingsTips.every.message.edit.and.deletion.your.agents.make")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.polls.and.checklists"), text: L10n.tr("settingsTips.the.agent.can.send.polls.quizzes.and.checklists")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.schedule.a.message"), text: L10n.tr("settingsTips.send.this.to.anna.tomorrow.at.8.becomes")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.mini.apps"), text: L10n.tr("settingsTips.the.agent.can.open.mini.apps.read.them")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.lockdown.mode"), text: L10n.tr("settingsTips.turn.on.lockdown.mode.in.telegram.settings.privacy")), //TODOLANG
-        SettingsTip(title: L10n.tr("settingsTips.secret.chats"), text: L10n.tr("settingsTips.secret.chats.are.never.available.to.the.agent")) //TODOLANG
+        SettingsTip(title: L10n.tr("settingsTips.create.agents"), text: L10n.tr("settingsTips.ask.the.assistant.to.create.an.agent.a")),
+        SettingsTip(title: L10n.tr("settingsTips.schedule.anything"), text: L10n.tr("settingsTips.say.every.morning.at.9.send.me.a")),
+        SettingsTip(title: L10n.tr("settingsTips.hooks"), text: L10n.tr("settingsTips.the.agent.can.react.to.what.happens.in")),
+        SettingsTip(title: L10n.tr("settingsTips.it.remembers"), text: L10n.tr("settingsTips.say.remember.or.forget.in.any.chat.every")),
+        SettingsTip(title: L10n.tr("settingsTips.catch.up.fast"), text: L10n.tr("settingsTips.try.summarize.my.unread.chats.the.agent.reads")),
+        SettingsTip(title: L10n.tr("settingsTips.agent.groups"), text: L10n.tr("settingsTips.create.a.group.where.several.of.your.agents")),
+        SettingsTip(title: L10n.tr("settingsTips.plan.first"), text: L10n.tr("settingsTips.start.a.message.with.plan.and.the.agent")),
+        SettingsTip(title: L10n.tr("dictationPage.dictate.anywhere"), text: L10n.tr("settingsTips.turn.on.dictate.anywhere.hold.the.shortcut.in")),
+        SettingsTip(title: L10n.tr("settingsTips.reminders"), text: L10n.tr("settingsTips.remind.me.tomorrow.at.9.to.call.anna")),
+        SettingsTip(title: L10n.tr("settingsTips.a.desktop.to.watch"), text: L10n.tr("settingsTips.install.the.desktop.add.on.to.watch.the")),
+        SettingsTip(title: L10n.tr("settingsTips.watch.a.chat"), text: L10n.tr("settingsTips.ask.the.agent.to.watch.a.telegram.chat")),
+        SettingsTip(title: L10n.tr("settingsTips.work.until.done"), text: L10n.tr("settingsTips.goal.tests.pass.keeps.the.agent.working.until")),
+        SettingsTip(title: L10n.tr("settingsTips.connect.apps"), text: L10n.tr("settingsTips.plugins.apps.connects.notion.linear.figma.stripe.and")),
+        SettingsTip(title: L10n.tr("settingsTips.instant.answers"), text: L10n.tr("settingsTips.what.did.i.miss.and.how.many.unread")),
+        SettingsTip(title: L10n.tr("settingsTips.allow.ask.never"), text: L10n.tr("settingsTips.every.telegram.action.has.its.own.rule.allow")),
+        SettingsTip(title: L10n.tr("settingsTips.background.tasks"), text: L10n.tr("settingsTips.long.jobs.can.run.in.the.background.while")),
+        SettingsTip(title: L10n.tr("settingsTips.find.anything"), text: L10n.tr("settingsTips.find.the.pdf.max.sent.me.last.week")),
+        SettingsTip(title: L10n.tr("settingsTips.repeat.a.prompt"), text: L10n.tr("settingsTips.loop.5m.check.the.deploy.repeats.a.prompt")),
+        SettingsTip(title: L10n.tr("settingsTips.secrets.stay.here"), text: L10n.tr("settingsTips.keys.you.give.the.agent.stay.in.this")),
+        SettingsTip(title: L10n.tr("settingsTips.its.own.computer"), text: L10n.tr("settingsTips.the.agent.works.in.its.own.linux.computer")),
+        SettingsTip(title: L10n.tr("settingsTips.voice.messages"), text: L10n.tr("settingsTips.with.the.whisper.add.on.the.agent.understands")),
+        SettingsTip(title: L10n.tr("settingsTips.choose.the.ai"), text: L10n.tr("settingsTips.connect.several.ai.accounts.in.model.and.switch")),
+        SettingsTip(title: L10n.tr("memoryPage.ask.your.memory"), text: L10n.tr("settingsTips.with.deep.memory.on.memory.learned.answers.questions")),
+        SettingsTip(title: "Claude Code", text: L10n.tr("settingsTips.hand.coding.in.your.mac.projects.to.claude")),
+        SettingsTip(title: L10n.tr("section.full.access"), text: L10n.tr("settingsTips.with.full.access.on.sending.forwarding.and.reacting")),
+        SettingsTip(title: L10n.tr("settingsTips.just.ask"), text: L10n.tr("settingsTips.you.can.ask.the.agent.in.telegram.to")),
+        SettingsTip(title: L10n.tr("settingsTips.use.mac.apps"), text: L10n.tr("settingsTips.turn.on.see.and.use.apps.in.permissions")),
+        SettingsTip(title: L10n.tr("memoryPage.daily.review"), text: L10n.tr("settingsTips.once.a.day.the.agent.rereads.recent.conversations")),
+        SettingsTip(title: L10n.tr("settingsTips.widgets"), text: L10n.tr("settingsTips.ask.for.a.table.or.an.interactive.widget")),
+        SettingsTip(title: L10n.tr("settingsTips.missions"), text: L10n.tr("settingsTips.give.the.agent.a.mission.like.collecting.hotel")),
+        SettingsTip(title: L10n.tr("settingsTips.office.files"), text: L10n.tr("settingsTips.the.office.add.on.lets.the.agent.make")),
+        SettingsTip(title: L10n.tr("section.mac.scripts"), text: L10n.tr("settingsTips.the.agent.can.add.a.reminder.create.a")),
+        SettingsTip(title: L10n.tr("modelPage.automatic.speed"), text: L10n.tr("settingsTips.with.automatic.speed.on.short.questions.get.a")),
+        SettingsTip(title: "Gmail", text: L10n.tr("settingsTips.connect.gmail.in.plugins.services.and.the.agent")),
+        SettingsTip(title: L10n.tr("settingsTips.run.a.command.yourself"), text: L10n.tr("settingsTips.computer.has.a.console.called.take.over.run")),
+        SettingsTip(title: L10n.tr("settingsTips.private.dictation"), text: L10n.tr("settingsTips.dictation.audio.is.never.saved.and.by.default")),
+        SettingsTip(title: L10n.tr("settingsTips.install.software"), text: L10n.tr("settingsTips.need.a.tool.add.debian.or.python.packages")),
+        SettingsTip(title: L10n.tr("settingsTips.read.a.photo"), text: L10n.tr("settingsTips.ask.the.agent.to.read.the.text.in")),
+        SettingsTip(title: L10n.tr("settingsTips.daily.limit"), text: L10n.tr("settingsTips.set.daily.ai.requests.in.model.to.cap")),
+        SettingsTip(title: L10n.tr("settingsTips.menu.bar.only"), text: L10n.tr("settingsTips.keep.in.the.menu.bar.only.takes.dictator")),
+        SettingsTip(title: L10n.tr("settingsTips.make.a.plugin"), text: L10n.tr("settingsTips.send.the.agent.a.readme.and.ask.it")),
+        SettingsTip(title: L10n.tr("settingsTips.approve.commands"), text: L10n.tr("settingsTips.turn.off.run.commands.without.asking.in.model")),
+        SettingsTip(title: L10n.tr("settingsTips.offline.mode"), text: L10n.tr("settingsTips.turn.internet.access.off.in.model.and.the")),
+        SettingsTip(title: L10n.tr("settingsTips.slash.commands"), text: L10n.tr("settingsTips.type.commands.in.the.ai.assistant.chat.to")),
+        SettingsTip(title: L10n.tr("settingsTips.search.settings"), text: L10n.tr("settingsTips.press.f.to.search.settings.and.to.go")),
+        SettingsTip(title: L10n.tr("settingsTips.start.fresh"), text: L10n.tr("settingsTips.send.new.in.the.assistant.chat.to.start")),
+        SettingsTip(title: L10n.tr("settingsTips.an.agent.in.your.chat"), text: L10n.tr("settingsTips.say.add.translator.here.in.a.chat.s")),
+        SettingsTip(title: L10n.tr("settingsTips.hear.from.the.right.people"), text: L10n.tr("settingsTips.tell.me.right.away.when.my.landlord.writes")),
+        SettingsTip(title: L10n.tr("settingsTips.over.300.actions"), text: L10n.tr("settingsTips.the.agent.can.do.over.300.things.in")),
+        SettingsTip(title: L10n.tr("settingsTips.hands.free.dictation"), text: L10n.tr("settingsTips.double.tap.the.dictation.shortcut.to.talk.without")),
+        SettingsTip(title: L10n.tr("settingsTips.search.by.meaning"), text: L10n.tr("settingsTips.recall.what.pet.do.i.have.searches.the")),
+        SettingsTip(title: L10n.tr("settingsTips.phone.calls"), text: L10n.tr("settingsTips.connect.phone.calls.in.plugins.services.and.the")),
+        SettingsTip(title: L10n.tr("settingsTips.shortcuts"), text: L10n.tr("settingsTips.ask.the.assistant.the.same.thing.twice.and")),
+        SettingsTip(title: L10n.tr("settingsTips.call.notes"), text: L10n.tr("settingsTips.the.call.notes.agent.transcribes.your.telegram.calls")),
+        SettingsTip(title: L10n.tr("settingsTips.needed.in.groups"), text: L10n.tr("settingsTips.tell.me.when.someone.needs.me.in.the")),
+        SettingsTip(title: L10n.tr("settingsTips.change.the.look"), text: L10n.tr("settingsTips.switch.telegram.to.night.mode.or.make.the")),
+        SettingsTip(title: L10n.tr("settingsTips.cancel.dictation"), text: L10n.tr("settingsTips.changed.your.mind.mid.sentence.press.esc.while")),
+        SettingsTip(title: L10n.tr("settingsTips.works.without.the.ai"), text: L10n.tr("settingsTips.status.tasks.memory.and.the.other.built.in")),
+        SettingsTip(title: L10n.tr("settingsTips.a.fast.model"), text: L10n.tr("settingsTips.set.a.fast.model.in.model.for.quick")),
+        SettingsTip(title: L10n.tr("settingsTips.temporary.chats"), text: L10n.tr("settingsTips.the.new.chat.button.in.ai.chats.also")),
+        SettingsTip(title: L10n.tr("settingsTips.delegate.a.job"), text: L10n.tr("settingsTips.ask.the.assistant.to.hand.a.long.job")),
+        SettingsTip(title: L10n.tr("settingsTips.write.in.any.language"), text: L10n.tr("settingsTips.ask.the.agent.to.translate.my.messages.in")),
+        SettingsTip(title: L10n.tr("settingsTips.birthdays"), text: L10n.tr("settingsTips.ask.whose.birthday.is.coming.up.and.the")),
+        SettingsTip(title: L10n.tr("settingsTips.watch.a.video.for.you"), text: L10n.tr("settingsTips.send.the.agent.a.video.and.ask.what")),
+        SettingsTip(title: L10n.tr("settingsTips.switch.models.in.chat"), text: L10n.tr("settingsTips.models.claude.lists.matching.models.and.model.with")),
+        SettingsTip(title: L10n.tr("modelPage.priority.speed"), text: L10n.tr("settingsTips.using.your.chatgpt.plan.priority.speed.in.model")),
+        SettingsTip(title: L10n.tr("settingsTips.show.me.first"), text: L10n.tr("settingsTips.say.show.me.first.and.the.agent.shows")),
+        SettingsTip(title: L10n.tr("settingsTips.ready.made.agents"), text: L10n.tr("settingsTips.a.new.agent.can.start.from.call.notes")),
+        SettingsTip(title: L10n.tr("settingsTips.voice.notes.summed.up"), text: L10n.tr("settingsTips.ask.the.agent.to.summarize.long.voice.notes")),
+        SettingsTip(title: L10n.tr("settingsTips.music.controls"), text: L10n.tr("settingsTips.pause.the.music.or.play.this.at.1")),
+        SettingsTip(title: L10n.tr("dictationPage.type.as.you.speak"), text: L10n.tr("settingsTips.dictated.words.appear.where.you.type.while.you")),
+        SettingsTip(title: L10n.tr("settingsTips.keep.a.chat.private"), text: L10n.tr("settingsTips.block.followed.by.a.chat.keeps.the.agent")),
+        SettingsTip(title: L10n.tr("settingsTips.checked.reports"), text: L10n.tr("settingsTips.turn.on.review.background.reports.in.model.a")),
+        SettingsTip(title: L10n.tr("settingsTips.attach.files"), text: L10n.tr("settingsTips.add.up.to.10.files.to.a.message")),
+        SettingsTip(title: L10n.tr("settingsTips.agents.ask.agents"), text: L10n.tr("settingsTips.any.of.your.agents.can.ask.another.one")),
+        SettingsTip(title: L10n.tr("settingsTips.after.every.call"), text: L10n.tr("settingsTips.after.a.call.with.a.client.remind.me")),
+        SettingsTip(title: L10n.tr("settingsTips.tidy.up"), text: L10n.tr("settingsTips.which.groups.don.t.i.use.anymore.finds")),
+        SettingsTip(title: L10n.tr("settingsTips.read.any.link"), text: L10n.tr("settingsTips.paste.a.link.even.to.a.t.me")),
+        SettingsTip(title: L10n.tr("settingsTips.learns.from.mistakes"), text: L10n.tr("settingsTips.when.a.tool.call.fails.the.agent.keeps")),
+        SettingsTip(title: L10n.tr("settingsTips.your.chatgpt.plan"), text: L10n.tr("settingsTips.login.chatgpt.uses.your.chatgpt.plus.or.pro")),
+        SettingsTip(title: L10n.tr("settingsTips.write.while.it.s.off"), text: L10n.tr("settingsTips.write.to.the.assistant.even.when.dictator.isn")),
+        SettingsTip(title: L10n.tr("settingsTips.discussion.rounds"), text: L10n.tr("settingsTips.turn.on.a.discussion.round.in.an.agent")),
+        SettingsTip(title: L10n.tr("settingsTips.reading.list"), text: L10n.tr("settingsTips.keep.a.reading.list.of.the.links.i")),
+        SettingsTip(title: L10n.tr("settingsTips.who.read.it"), text: L10n.tr("settingsTips.who.read.my.message.in.the.team.group")),
+        SettingsTip(title: L10n.tr("settingsTips.any.language"), text: L10n.tr("settingsTips.if.this.mac.can.t.transcribe.your.language")),
+        SettingsTip(title: L10n.tr("settingsTips.keys.by.name"), text: L10n.tr("settingsTips.secrets.add.github.token.asks.you.to.type")),
+        SettingsTip(title: L10n.tr("settingsTips.ready.for.data"), text: L10n.tr("settingsTips.the.agent.s.computer.comes.with.python.pandas")),
+        SettingsTip(title: L10n.tr("settingsTips.draft.don.t.send"), text: L10n.tr("settingsTips.ask.for.a.reply.and.the.agent.can")),
+        SettingsTip(title: L10n.tr("settingsTips.agent.access"), text: L10n.tr("settingsTips.click.the.ai.assistant.header.and.open.agent")),
+        SettingsTip(title: L10n.tr("settingsTips.welcome.new.members"), text: L10n.tr("settingsTips.run.a.group.ask.the.agent.to.welcome")),
+        SettingsTip(title: L10n.tr("settingsTips.folders.by.asking"), text: L10n.tr("settingsTips.make.a.work.folder.with.all.my.job")),
+        SettingsTip(title: L10n.tr("settingsTips.3d.in.the.chat"), text: L10n.tr("settingsTips.3d.models.the.agent.sends.like.usdz.or")),
+        SettingsTip(title: L10n.tr("settingsTips.learns.your.routines"), text: L10n.tr("settingsTips.learn.from.how.i.use.telegram.in.memory")),
+        SettingsTip(title: L10n.tr("settingsTips.never.miss.the.first.word"), text: L10n.tr("settingsTips.set.microphone.is.on.to.always.in.dictation")),
+        SettingsTip(title: L10n.tr("settingsTips.activity.log"), text: L10n.tr("settingsTips.every.message.edit.and.deletion.your.agents.make")),
+        SettingsTip(title: L10n.tr("settingsTips.polls.and.checklists"), text: L10n.tr("settingsTips.the.agent.can.send.polls.quizzes.and.checklists")),
+        SettingsTip(title: L10n.tr("settingsTips.schedule.a.message"), text: L10n.tr("settingsTips.send.this.to.anna.tomorrow.at.8.becomes")),
+        SettingsTip(title: L10n.tr("settingsTips.mini.apps"), text: L10n.tr("settingsTips.the.agent.can.open.mini.apps.read.them")),
+        SettingsTip(title: L10n.tr("settingsTips.lockdown.mode"), text: L10n.tr("settingsTips.turn.on.lockdown.mode.in.telegram.settings.privacy")),
+        SettingsTip(title: L10n.tr("settingsTips.secret.chats"), text: L10n.tr("settingsTips.secret.chats.are.never.available.to.the.agent"))
     ]
 
     static func next() -> (tip: SettingsTip, number: Int) {
@@ -233,13 +233,13 @@ final class SettingsTipCard: View {
         for view in [label, count, title, text] {
             adopt(view)
         }
-        let caption = TextViewLayout(L10n.directionalText(.initialize(string: L10n.tr("settingsTips.caption"), color: gray, font: .medium(11))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment) //TODOLANG
+        let caption = TextViewLayout(L10n.directionalText(.initialize(string: L10n.tr("settingsTips.caption"), color: gray, font: .medium(11))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment)
         caption.measure(width: 120)
         label.update(caption)
         fill(tip, number: number)
         setAccessibilityElement(true)
         setAccessibilityRole(.button)
-        setAccessibilityHelp(L10n.tr("settingsTips.shows.the.next.tip")) //TODOLANG
+        setAccessibilityHelp(L10n.tr("settingsTips.shows.the.next.tip"))
     }
 
     required init(frame frameRect: NSRect) { fatalError() }
@@ -260,7 +260,7 @@ final class SettingsTipCard: View {
     private func fill(_ tip: SettingsTip, number: Int) {
         let ink = presentation.colors.text
         spoken = tip.title + ". " + tip.text
-        let place = TextViewLayout(L10n.directionalText(.initialize(string: L10n.tr("tips.position", L10n.argument(number), L10n.argument(total)), color: presentation.colors.grayText, font: .normal(11))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment) //TODOLANG
+        let place = TextViewLayout(L10n.directionalText(.initialize(string: L10n.tr("tips.position", L10n.argument(number), L10n.argument(total)), color: presentation.colors.grayText, font: .normal(11))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment)
         place.measure(width: 120)
         count.update(place)
         let width = SettingsTipCard.width - SettingsTipCard.inset * 2

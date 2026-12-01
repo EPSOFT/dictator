@@ -361,7 +361,7 @@ public final class ClaudeCodeRunner {
     }
 
     static let progressTools: Set<String> = ["claude_code", "claude_code_status"]
-    static let progressTitle = "Claude Code" //TODOLANG
+    static let progressTitle = "Claude Code"
 
     static func snippet(_ content: [[String: Any]]) -> String? {
         let text = content.filter { $0["type"] as? String == "text" }.compactMap { $0["text"] as? String }.joined(separator: " ").replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces)

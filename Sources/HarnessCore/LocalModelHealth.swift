@@ -56,12 +56,12 @@ public struct LocalModelHealth: Equatable {
 
     public static func otherAddress(provider: LLMProvider, baseURL: String, answering: String) -> LocalModelHealth {
         let port = URL(string: baseURL)?.port.map { ":\($0)" } ?? baseURL
-        return LocalModelHealth(kind: .otherAddress, provider: provider.title, message: CoreL10n.tr("modelConnection.is.answering.at.not", CoreL10n.argument(name(provider.title)), CoreL10n.argument(answering), CoreL10n.argument(port)), suggestedBaseURL: answering) //TODOLANG
+        return LocalModelHealth(kind: .otherAddress, provider: provider.title, message: CoreL10n.tr("modelConnection.is.answering.at.not", CoreL10n.argument(name(provider.title)), CoreL10n.argument(answering), CoreL10n.argument(port)), suggestedBaseURL: answering)
     }
 
     public static func noModel(provider: LLMProvider) -> LocalModelHealth {
         if !provider.isLocal {
-            return LocalModelHealth(kind: .noModel, provider: provider.title, message: CoreL10n.tr("modelConnection.doesn.t.list.any.models.for.this.api.key", CoreL10n.argument(name(provider.title)), CoreL10n.argument(name(provider.title))), gateway: true) //TODOLANG
+            return LocalModelHealth(kind: .noModel, provider: provider.title, message: CoreL10n.tr("modelConnection.doesn.t.list.any.models.for.this.api.key", CoreL10n.argument(name(provider.title)), CoreL10n.argument(name(provider.title))), gateway: true)
         }
         let text = provider.id == "ollama" ? CoreL10n.tr("modelConnection.ollama.has.no.models.yet.run.ollama.pull.qwen3") : CoreL10n.tr("modelConnection.has.no.models.loaded.download.one.then.try.again", CoreL10n.argument(name(provider.title)))
         return LocalModelHealth(kind: .noModel, provider: provider.title, message: text)
@@ -70,11 +70,11 @@ public struct LocalModelHealth: Equatable {
     public static func missing(provider: LLMProvider, model: String, available: [String]) -> LocalModelHealth {
         let title = name(provider.title)
         guard !provider.isLocal else {
-            return LocalModelHealth(kind: .modelMissing, provider: provider.title, message: CoreL10n.tr("modelConnection.doesn.t.have.load.it.in.or.choose.another", CoreL10n.argument(title), CoreL10n.argument(model), CoreL10n.argument(title))) //TODOLANG
+            return LocalModelHealth(kind: .modelMissing, provider: provider.title, message: CoreL10n.tr("modelConnection.doesn.t.have.load.it.in.or.choose.another", CoreL10n.argument(title), CoreL10n.argument(model), CoreL10n.argument(title)))
         }
         let near = closest(model, in: available)
-        let hint = near.isEmpty ? "" : CoreL10n.tr("modelConnection.it.offers", CoreL10n.argument(near.joined(separator: ", "))) //TODOLANG
-        return LocalModelHealth(kind: .modelMissing, provider: provider.title, message: CoreL10n.tr("modelConnection.doesn.t.offer.to.this.api.key.check.the", CoreL10n.argument(title), CoreL10n.argument(model), CoreL10n.argument(title), CoreL10n.argument(hint)), gateway: true) //TODOLANG
+        let hint = near.isEmpty ? "" : CoreL10n.tr("modelConnection.it.offers", CoreL10n.argument(near.joined(separator: ", ")))
+        return LocalModelHealth(kind: .modelMissing, provider: provider.title, message: CoreL10n.tr("modelConnection.doesn.t.offer.to.this.api.key.check.the", CoreL10n.argument(title), CoreL10n.argument(model), CoreL10n.argument(title), CoreL10n.argument(hint)), gateway: true)
     }
 
     public static func badAddress(provider: LLMProvider, baseURL: String, body: Data) -> LocalModelHealth {
@@ -84,9 +84,9 @@ public struct LocalModelHealth: Equatable {
         let openWebUI = page.contains("open webui") || page.contains("open-webui") || title.lowercased().replacingOccurrences(of: " ", with: "").contains("openwebui")
         if openWebUI, !trimmed.lowercased().hasSuffix("/api") {
             let suggested = trimmed + "/api"
-            return LocalModelHealth(kind: .badAddress, provider: provider.title, message: CoreL10n.tr("modelConnection.answered.with.its.web.page.at.not.its.model", CoreL10n.argument(title), CoreL10n.argument(baseURL), CoreL10n.argument(suggested)), suggestedBaseURL: suggested, gateway: !provider.isLocal) //TODOLANG
+            return LocalModelHealth(kind: .badAddress, provider: provider.title, message: CoreL10n.tr("modelConnection.answered.with.its.web.page.at.not.its.model", CoreL10n.argument(title), CoreL10n.argument(baseURL), CoreL10n.argument(suggested)), suggestedBaseURL: suggested, gateway: !provider.isLocal)
         }
-        return LocalModelHealth(kind: .badAddress, provider: provider.title, message: CoreL10n.tr("modelConnection.answered.at.with.something.that.isn.t.a.model", CoreL10n.argument(title), CoreL10n.argument(baseURL)), gateway: !provider.isLocal) //TODOLANG
+        return LocalModelHealth(kind: .badAddress, provider: provider.title, message: CoreL10n.tr("modelConnection.answered.at.with.something.that.isn.t.a.model", CoreL10n.argument(title), CoreL10n.argument(baseURL)), gateway: !provider.isLocal)
     }
 
     static func closest(_ model: String, in available: [String], limit: Int = 3) -> [String] {
@@ -190,7 +190,7 @@ public struct LocalModelHealth: Equatable {
             return LocalModelHealth(kind: .ok, provider: provider.title, message: nil, gateway: true)
         }
         if response.status == 401 || response.status == 403 {
-            return LocalModelHealth(kind: .modelMissing, provider: provider.title, message: CoreL10n.tr("modelConnection.refused.this.api.key.for.check.the.key.in", CoreL10n.argument(name(provider.title)), CoreL10n.argument(model)), gateway: true) //TODOLANG
+            return LocalModelHealth(kind: .modelMissing, provider: provider.title, message: CoreL10n.tr("modelConnection.refused.this.api.key.for.check.the.key.in", CoreL10n.argument(name(provider.title)), CoreL10n.argument(model)), gateway: true)
         }
         let text = String(decoding: response.body.prefix(4000), as: UTF8.self).lowercased()
         let unknownModel = text.contains("model") && ["not found", "does not exist", "doesn't exist", "unknown model", "not available", "no such model", "invalid model", "not supported"].contains(where: text.contains)

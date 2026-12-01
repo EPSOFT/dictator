@@ -1327,7 +1327,7 @@ public final class InjectionGuard: @unchecked Sendable {
     }
 
     static func declined(_ tool: String) -> String {
-        return "\(tool) was not allowed here. Don't retry it. read_file and search_files still work for reading files, and you can count, compare or work things out yourself, so answer that way if you can; only if that's impossible, tell the user in one line what you wanted to do with \(tool)." //TODOLANG
+        return "\(tool) was not allowed here. Don't retry it. read_file and search_files still work for reading files, and you can count, compare or work things out yourself, so answer that way if you can; only if that's impossible, tell the user in one line what you wanted to do with \(tool)."
     }
 
     static let summaryKeys = ["command", "code", "path", "file_path", "url", "action", "name", "prompt", "query", "pattern", "schedule", "task", "content", "job_id", "id"]
@@ -1348,11 +1348,11 @@ public final class InjectionGuard: @unchecked Sendable {
     }
 
     static func notAsked(_ what: String) -> String {
-        return "\(what) wasn't asked about: an earlier approval in this conversation was left unanswered or declined, so nothing more is asked until the user writes again. This is not a refusal of this request. Do what you can without it, then tell the user in one line what you want to do so they can approve it after they reply." //TODOLANG
+        return "\(what) wasn't asked about: an earlier approval in this conversation was left unanswered or declined, so nothing more is asked until the user writes again. This is not a refusal of this request. Do what you can without it, then tell the user in one line what you want to do so they can approve it after they reply."
     }
 
     static func unanswered(_ tool: String) -> String {
-        return "\(tool) was not allowed this time (no answer from the user). Don't retry it now. read_file and search_files still work for reading files, so answer that way or from what you already have if you can; only if that's impossible, tell the user in one line what you wanted to do with \(tool), so they can approve it after they reply." //TODOLANG
+        return "\(tool) was not allowed this time (no answer from the user). Don't retry it now. read_file and search_files still work for reading files, so answer that way or from what you already have if you can; only if that's impossible, tell the user in one line what you wanted to do with \(tool), so they can approve it after they reply."
     }
 
     static func persistName(tool: String, arguments: [String: Any]) -> String {
@@ -1365,13 +1365,13 @@ public final class InjectionGuard: @unchecked Sendable {
     }
 
     static func unchecked(_ tool: String) -> String {
-        return "\(tool) is off for now: Dictator couldn't check what this conversation changed on the agent's computer, so tools that run programs or keep things are paused until the check works again. Answer from what you already have." //TODOLANG
+        return "\(tool) is off for now: Dictator couldn't check what this conversation changed on the agent's computer, so tools that run programs or keep things are paused until the check works again. Answer from what you already have."
     }
 
     private func decideBuiltin(session: String?, scope: String?, tool: String, arguments: [String: Any], callId: String) -> String? {
         if isRestricted(session), !InjectionGuard.restrictedBuiltins.contains(tool) {
             log("\(session ?? "?") may be answered in a chat others read, so the built-in \(tool) was refused")
-            return "This answer may be posted in a chat other people read, so \(tool) is turned off here. Use the Telegram and web tools only, or answer from what you already have." //TODOLANG
+            return "This answer may be posted in a chat other people read, so \(tool) is turned off here. Use the Telegram and web tools only, or answer from what you already have."
         }
         let key = session ?? InjectionGuard.unattributed
         let text = String(describing: arguments)
@@ -1425,7 +1425,7 @@ public final class InjectionGuard: @unchecked Sendable {
                 detail += "\n\n" + CoreL10n.tr("injectionGuard.builtin.again")
             }
             let base = decisionKey ?? (key + "|" + group + ":" + InjectionGuard.fingerprint(Data(text.utf8)))
-            return GuardApproval(kind: "hermes/\(group)", key: base + "|g\(generation)", title: InjectionGuard.builtinTitle(tool), text: detail, session: key, chat: key, detail: InjectionGuard.shortened(summary, 160)) //TODOLANG
+            return GuardApproval(kind: "hermes/\(group)", key: base + "|g\(generation)", title: InjectionGuard.builtinTitle(tool), text: detail, session: key, chat: key, detail: InjectionGuard.shortened(summary, 160))
         }
         switch allowed {
         case nil:
@@ -1549,15 +1549,15 @@ public final class InjectionGuard: @unchecked Sendable {
         }
         if isRestricted(session), !(InjectionGuard.restrictedTools[service]?.contains(tool) ?? false) {
             log("\(session ?? "?") may be answered in a chat others read, so \(service)/\(tool) was refused")
-            return .fail("This answer may be posted in a chat other people read, so only reading Telegram, the web and attached media is allowed here; \(service)/\(tool) is turned off.") //TODOLANG
+            return .fail("This answer may be posted in a chat other people read, so only reading Telegram, the web and attached media is allowed here; \(service)/\(tool) is turned off.")
         }
         if InjectionGuard.triggeredByOthers(session), !InjectionGuard.othersMayUse(service: service, tool: tool) {
             log("\(session ?? "?") was started by an incoming message, so \(service)/\(tool) was refused")
-            return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.") //TODOLANG
+            return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
         }
         if isGuest(session), !InjectionGuard.publicMayUse(service: service, tool: tool) {
             log("\(session ?? "?") answers in a chat others read, so \(service)/\(tool) was refused")
-            return .fail("This answer goes into a chat other people read, so only reading that chat, its attached images and the web is allowed here; \(service)/\(tool) is turned off. Answer without it.") //TODOLANG
+            return .fail("This answer goes into a chat other people read, so only reading that chat, its attached images and the web is allowed here; \(service)/\(tool) is turned off. Answer without it.")
         }
         noteCommandRead(session, "\(service)/\(tool)", public: InjectionGuard.commandPublicTools[service]?.contains(tool) ?? false)
         let persisting = InjectionGuard.persistingTools[service]?.contains(tool) ?? false
@@ -1574,7 +1574,7 @@ public final class InjectionGuard: @unchecked Sendable {
                 return nil
             }
             guard let url = WebToolHandler.url(address), let host = InjectionGuard.host(url.absoluteString) else {
-                return .fail("Web tools open only public http(s) addresses without a user name or password in them.") //TODOLANG
+                return .fail("Web tools open only public http(s) addresses without a user name or password in them.")
             }
             return openWeb(session: session, chat: chat, url: url, host: host)
         }
@@ -1588,7 +1588,7 @@ public final class InjectionGuard: @unchecked Sendable {
                 if reask {
                     text += "\n\n" + CoreL10n.tr("injectionGuard.builtin.again")
                 }
-                return GuardApproval(kind: "\(service)/\(tool)", key: decisionKey.map { $0 + "|g\(generation)" } ?? InjectionGuard.digest(body), title: detail.title, text: text, session: session, chat: chat, detail: InjectionGuard.shortened(detail.text, 160)) //TODOLANG
+                return GuardApproval(kind: "\(service)/\(tool)", key: decisionKey.map { $0 + "|g\(generation)" } ?? InjectionGuard.digest(body), title: detail.title, text: text, session: session, chat: chat, detail: InjectionGuard.shortened(detail.text, 160))
             }
             switch allowed {
             case true:
@@ -1601,7 +1601,7 @@ public final class InjectionGuard: @unchecked Sendable {
                 break
             }
             log("the user didn't allow \(session) to use \(service)/\(tool)")
-            return .fail("The user didn't allow \(service)/\(tool) from this conversation. Don't retry it; tell the user what you wanted to do.") //TODOLANG
+            return .fail("The user didn't allow \(service)/\(tool) from this conversation. Don't retry it; tell the user what you wanted to do.")
         }
         return nil
     }
@@ -1650,9 +1650,9 @@ public final class InjectionGuard: @unchecked Sendable {
         }
         let approval: GuardApproval
         if perAddress {
-            approval = GuardApproval(kind: "web", key: exact, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(host)), text: CoreL10n.tr("injectionGuard.confirm.web.exact", CoreL10n.argument(url.absoluteString)), session: session, chat: chat, alone: true) //TODOLANG
+            approval = GuardApproval(kind: "web", key: exact, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(host)), text: CoreL10n.tr("injectionGuard.confirm.web.exact", CoreL10n.argument(url.absoluteString)), session: session, chat: chat, alone: true)
         } else {
-            approval = GuardApproval(kind: "web", key: "host:" + host, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(InjectionGuard.shown(url))), text: CoreL10n.tr("injectionGuard.confirm.web.host", CoreL10n.argument(host)), session: session, chat: chat, detail: InjectionGuard.shown(url)) //TODOLANG
+            approval = GuardApproval(kind: "web", key: "host:" + host, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(InjectionGuard.shown(url))), text: CoreL10n.tr("injectionGuard.confirm.web.host", CoreL10n.argument(host)), session: session, chat: chat, detail: InjectionGuard.shown(url))
         }
         switch answer(approval) {
         case true:
@@ -1673,7 +1673,7 @@ public final class InjectionGuard: @unchecked Sendable {
             break
         }
         log("the user didn't allow \(session) to open \(host)")
-        return .fail("The user didn't allow opening \(host) from this conversation. Don't try another address for the same thing; tell the user what you wanted to open and why.") //TODOLANG
+        return .fail("The user didn't allow opening \(host) from this conversation. Don't try another address for the same thing; tell the user what you wanted to open and why.")
     }
 
     public func redirect(session: String, chat: String?, tool: String, from origin: URL?, to target: URL) -> Bool {
@@ -1691,7 +1691,7 @@ public final class InjectionGuard: @unchecked Sendable {
         if let known, known.hosts.contains(host) || known.grantedHosts.contains(host) || known.network.contains(where: { InjectionGuard.covers($0, host) }) || known.granted.contains(exact) || known.trusted.contains(exact) {
             return true
         }
-        let approval = GuardApproval(kind: "web", key: "host:" + host, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(InjectionGuard.shown(target))), text: CoreL10n.tr("injectionGuard.confirm.web.redirect", CoreL10n.argument(host)), session: session, chat: chat) //TODOLANG
+        let approval = GuardApproval(kind: "web", key: "host:" + host, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(InjectionGuard.shown(target))), text: CoreL10n.tr("injectionGuard.confirm.web.redirect", CoreL10n.argument(host)), session: session, chat: chat)
         guard answer(approval) == true else {
             log("\(session): a page sent the agent on to \(host); the user didn't allow it")
             return false
@@ -1851,7 +1851,7 @@ public final class InjectionGuard: @unchecked Sendable {
         }
         let suffix = port == 443 || port == 80 || dns ? "" : ":\(port)"
         let reason = program.map { (InjectionGuard.isHermesProcess($0) ? CoreL10n.tr("injectionGuard.confirm.network.hermes") + "\n\n" : "") + CoreL10n.tr("injectionGuard.confirm.network.program", CoreL10n.argument(host), CoreL10n.argument(suffix), CoreL10n.argument($0)) } ?? (session == InjectionGuard.unattributed ? CoreL10n.tr(running.isEmpty ? "injectionGuard.confirm.network.detached" : "injectionGuard.confirm.network.recent", CoreL10n.argument(host), CoreL10n.argument(suffix)) : guest ? CoreL10n.tr("injectionGuard.confirm.network.guest", CoreL10n.argument(host), CoreL10n.argument(suffix)) : CoreL10n.tr("injectionGuard.confirm.network.description", CoreL10n.argument(host), CoreL10n.argument(suffix)))
-        let approval = GuardApproval(kind: "network", key: host, title: CoreL10n.tr("injectionGuard.let.the.agent.s.computer.connect.to", CoreL10n.argument(host)), text: reason, session: shown, chat: shown, alone: true) //TODOLANG
+        let approval = GuardApproval(kind: "network", key: host, title: CoreL10n.tr("injectionGuard.let.the.agent.s.computer.connect.to", CoreL10n.argument(host)), text: reason, session: shown, chat: shown, alone: true)
         if dns {
             let key = shown + "|" + host
             lock.lock()
@@ -1893,15 +1893,15 @@ public final class InjectionGuard: @unchecked Sendable {
         switch (service, tool) {
         case ("memory", _):
             let text = arguments.string("text")
-            return (CoreL10n.tr("injectionGuard.let.the.agent.remember.this"), CoreL10n.tr("injectionGuard.it.wants.to.remember.for.every.future.chat", CoreL10n.argument(shortened(text, 300)))) //TODOLANG
+            return (CoreL10n.tr("injectionGuard.let.the.agent.remember.this"), CoreL10n.tr("injectionGuard.it.wants.to.remember.for.every.future.chat", CoreL10n.argument(shortened(text, 300))))
         case ("tasks", _):
-            return (CoreL10n.tr("injectionGuard.let.the.agent.set.up", CoreL10n.argument(tool.replacingOccurrences(of: "_", with: " "))), CoreL10n.tr("injectionGuard.setup.continuing", tool.replacingOccurrences(of: "_", with: " "))) //TODOLANG
+            return (CoreL10n.tr("injectionGuard.let.the.agent.set.up", CoreL10n.argument(tool.replacingOccurrences(of: "_", with: " "))), CoreL10n.tr("injectionGuard.setup.continuing", tool.replacingOccurrences(of: "_", with: " ")))
         case ("harness", "install_packages"):
-            return (CoreL10n.tr("injectionGuard.let.the.agent.install.packages"), CoreL10n.tr("injectionGuard.it.wants.to.install.into.its.vm", CoreL10n.argument(shortened(arguments.string("packages"), 200)))) //TODOLANG
+            return (CoreL10n.tr("injectionGuard.let.the.agent.install.packages"), CoreL10n.tr("injectionGuard.it.wants.to.install.into.its.vm", CoreL10n.argument(shortened(arguments.string("packages"), 200))))
         case ("harness", _):
-            return (CoreL10n.tr("injectionGuard.let.the.agent.add.a.server"), CoreL10n.tr("injectionGuard.it.wants.to.add.a.tool.server.to")) //TODOLANG
+            return (CoreL10n.tr("injectionGuard.let.the.agent.add.a.server"), CoreL10n.tr("injectionGuard.it.wants.to.add.a.tool.server.to"))
         default:
-            return (CoreL10n.tr("injectionGuard.let.the.agent.install.a.plugin"), CoreL10n.tr("injectionGuard.it.wants.to.install.or.connect.a.plugin")) //TODOLANG
+            return (CoreL10n.tr("injectionGuard.let.the.agent.install.a.plugin"), CoreL10n.tr("injectionGuard.it.wants.to.install.or.connect.a.plugin"))
         }
     }
 

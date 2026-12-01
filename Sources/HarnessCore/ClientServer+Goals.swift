@@ -25,33 +25,33 @@ final class ChatGoalTools {
 }
 
 extension ChatGoals {
-    static let temporaryRefusal = CoreL10n.tr("clientServer.Goals.goals.don.t.run.in.temporary.chats.start") //TODOLANG
+    static let temporaryRefusal = CoreL10n.tr("clientServer.Goals.goals.don.t.run.in.temporary.chats.start")
 }
 
 extension ClientServer {
     func goalReply(_ command: GoalCommand, chat: String) -> String {
         guard let goals else {
-            return CoreL10n.tr("clientServer.Goals.goals.aren.t.available.in.this.version.of") //TODOLANG
+            return CoreL10n.tr("clientServer.Goals.goals.aren.t.available.in.this.version.of")
         }
         switch command {
         case .status:
             return goals.statusText(chat: chat)
         case .clear:
             guard let goal = goals.clear(chat: chat) else {
-                return CoreL10n.tr("clientServer.Goals.no.goal.set") //TODOLANG
+                return CoreL10n.tr("clientServer.Goals.no.goal.set")
             }
             hooks.link()?.cancel(chat: goal.key)
-            return CoreL10n.tr("clientServer.Goals.goal.cleared", CoreL10n.argument(goal.condition)) //TODOLANG
+            return CoreL10n.tr("clientServer.Goals.goal.cleared", CoreL10n.argument(goal.condition))
         case .resume:
             guard let goal = goals.resume(chat: chat) else {
-                return goals.goal(chat: chat) == nil ? CoreL10n.tr("clientServer.Goals.no.goal.set") : CoreL10n.tr("clientServer.Goals.the.goal.is.already.running") //TODOLANG
+                return goals.goal(chat: chat) == nil ? CoreL10n.tr("clientServer.Goals.no.goal.set") : CoreL10n.tr("clientServer.Goals.the.goal.is.already.running")
             }
             goals.kickNow(chat: chat)
-            return CoreL10n.tr("clientServer.Goals.goal.resumed", CoreL10n.argument(ChatGoals.short(goal.condition))) //TODOLANG
+            return CoreL10n.tr("clientServer.Goals.goal.resumed", CoreL10n.argument(ChatGoals.short(goal.condition)))
         case let .invalid(message):
             return message
         case .set:
-            return CoreL10n.tr("clientServer.Goals.goals.need.the.agent.to.be.running") //TODOLANG
+            return CoreL10n.tr("clientServer.Goals.goals.need.the.agent.to.be.running")
         }
     }
 

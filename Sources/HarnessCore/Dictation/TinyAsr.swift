@@ -130,12 +130,12 @@ public enum TinyAsrText {
     }
 
     public static func failure(_ message: String) -> String {
-        return "tinyasr: \(safe(message, limit: messageLimit))"//TODOLANG
+        return "tinyasr: \(safe(message, limit: messageLimit))"
     }
 }
 
 public enum TinyAsrClient {
-    public static let notRunning = "tinyasr isn't running in the VM yet."//TODOLANG
+    public static let notRunning = "tinyasr isn't running in the VM yet."
 
     public static func info(timeout seconds: TimeInterval = 3, connect: () throws -> Int32) -> Result<TinyAsrInfo, HarnessFailure> {
         let fd: Int32
@@ -158,7 +158,7 @@ public enum TinyAsrClient {
             if case .failure(let message)? = TinyAsrEvent.parse(line) {
                 return .failure(HarnessFailure(TinyAsrText.failure(message)))
             }
-            return .failure(HarnessFailure("tinyasr gave an answer Dictator doesn't understand."))//TODOLANG
+            return .failure(HarnessFailure("tinyasr gave an answer Dictator doesn't understand."))
         }
         return .success(info)
     }
@@ -173,7 +173,7 @@ extension Harness {
         let machine = currentMachine
         stateLock.unlock()
         guard let machine else {
-            throw HarnessFailure("The agent isn't running. Start it in Dictator.")//TODOLANG
+            throw HarnessFailure("The agent isn't running. Start it in Dictator.")
         }
         return try machine.connectToGuest(port: HarnessPlugins.tinyasrPort)
     }
@@ -186,7 +186,7 @@ extension Harness {
 public final class TinyAsrStream: @unchecked Sendable {
     public static let backlogLimit = 16_000 * 4 * 20
     public static let cancelled = "cancelled"
-    public static let cutShort = "tinyasr stopped listening before the dictation ended."//TODOLANG
+    public static let cutShort = "tinyasr stopped listening before the dictation ended."
 
     private let fd: Int32
     private let writer: SocketWriter
@@ -211,7 +211,7 @@ public final class TinyAsrStream: @unchecked Sendable {
 
     public func start(language: String) {
         guard let request = TinyAsrWire.request(language: language) else {
-            settle(.failure(HarnessFailure("tinyasr has no model for this language.")))//TODOLANG
+            settle(.failure(HarnessFailure("tinyasr has no model for this language.")))
             hangUp()
             return
         }
@@ -247,7 +247,7 @@ public final class TinyAsrStream: @unchecked Sendable {
         if wasCancelled {
             return .failure(HarnessFailure(TinyAsrStream.cancelled))
         }
-        return result ?? .failure(HarnessFailure("tinyasr took too long."))//TODOLANG
+        return result ?? .failure(HarnessFailure("tinyasr took too long."))
     }
 
     public func cancel() {
@@ -267,7 +267,7 @@ public final class TinyAsrStream: @unchecked Sendable {
         guard backlog + data.count <= TinyAsrStream.backlogLimit else {
             stalled = true
             lock.unlock()
-            settle(.failure(HarnessFailure("tinyasr stopped taking audio.")))//TODOLANG
+            settle(.failure(HarnessFailure("tinyasr stopped taking audio.")))
             hangUp()
             return
         }
@@ -349,7 +349,7 @@ public final class TinyAsrRecognizer: DictationRecognizer, @unchecked Sendable {
 
     public static let minimumTimeout: TimeInterval = 8
     public static let maximumTimeout: TimeInterval = 20
-    public static let noModel = "tinyasr has no model for this language."//TODOLANG
+    public static let noModel = "tinyasr has no model for this language."
 
     public let kind = DictationEngineKind.tinyasr
     private let relay = DictationUpdateRelay()

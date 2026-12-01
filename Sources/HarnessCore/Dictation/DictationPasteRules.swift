@@ -86,10 +86,10 @@ public enum DictationPasteOutcome: Equatable, Sendable {
 }
 
 public enum DictationPasteRules {
-    public static let copiedMessage = CoreL10n.tr("dictationPasteRules.copied.press.v")//TODOLANG
-    public static let secureFieldMessage = CoreL10n.tr("dictationPasteRules.password.field.not.pasted")//TODOLANG
-    public static let agentDesktopMessage = CoreL10n.tr("dictationPasteRules.the.agent.s.desktop.doesn.t.share.this")//TODOLANG
-    public static let keyboardMovedMessage = CoreL10n.tr("dictationPasteRules.another.app.took.the.keyboard.copied.press.v")//TODOLANG
+    public static let copiedMessage = CoreL10n.tr("dictationPasteRules.copied.press.v")
+    public static let secureFieldMessage = CoreL10n.tr("dictationPasteRules.password.field.not.pasted")
+    public static let agentDesktopMessage = CoreL10n.tr("dictationPasteRules.the.agent.s.desktop.doesn.t.share.this")
+    public static let keyboardMovedMessage = CoreL10n.tr("dictationPasteRules.another.app.took.the.keyboard.copied.press.v")
     public static let activationPoll = 10 * DictationClock.millisecond
     public static let activationLimit = 220 * DictationClock.millisecond
     public static let activationSettle = 25 * DictationClock.millisecond
@@ -122,7 +122,7 @@ public enum DictationPasteRules {
         guard let app, !app.isEmpty else {
             return keyboardMovedMessage
         }
-        return CoreL10n.tr("dictationPasteRules.took.the.keyboard.copied.press.v", CoreL10n.argument(app))//TODOLANG
+        return CoreL10n.tr("dictationPasteRules.took.the.keyboard.copied.press.v", CoreL10n.argument(app))
     }
 
     public static func keyboardMoved(atPress: pid_t?, pressApp: pid_t?, now: pid_t?) -> Bool {

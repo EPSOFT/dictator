@@ -141,12 +141,12 @@ struct AgentHarnessApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("Dictator", isInserted: .constant(false)) { //TODOLANG
+        MenuBarExtra("Dictator", isInserted: .constant(false)) {
             EmptyView()
         }
         .commands {
             CommandGroup(replacing: .appInfo) {
-                Button(L10n.tr("agentHarnessApp.about.dictator")) { //TODOLANG
+                Button(L10n.tr("agentHarnessApp.about.dictator")) {
                     MainActor.assumeIsolated {
                         SettingsAbout.show()
                     }

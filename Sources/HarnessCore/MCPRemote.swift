@@ -279,7 +279,7 @@ public enum MCPOAuth {
         request.httpBody = try JSONSerialization.data(withJSONObject: body)
         let response = try MCPHTTP.send(request)
         if response.status == 403 {
-            throw HarnessFailure("\(name) only lets apps it has approved sign in this way, and Dictator isn't one of them yet") //TODOLANG
+            throw HarnessFailure("\(name) only lets apps it has approved sign in this way, and Dictator isn't one of them yet")
         }
         guard (200 ..< 300).contains(response.status), let object = MCPHTTP.json(response), let id = object["client_id"] as? String else {
             throw HarnessFailure("\(name) refused to register Dictator (HTTP \(response.status)): \(String(decoding: response.body.prefix(200), as: UTF8.self))")
@@ -582,7 +582,7 @@ public struct RemoteMCPApp: Equatable {
         RemoteMCPApp(id: "atlassian", name: "Jira and Confluence", url: "https://mcp.atlassian.com/v1/mcp", summary: "Jira issues and Confluence pages."),
         RemoteMCPApp(id: "granola", name: "Granola", url: "https://mcp.granola.ai/mcp", summary: "Your meeting notes and transcripts."),
         RemoteMCPApp(id: "canva", name: "Canva", url: "https://mcp.canva.com/mcp", summary: "Find, create and export designs."),
-        RemoteMCPApp(id: "figma", name: "Figma", url: "http://127.0.0.1:3845/mcp", summary: "Read design files, frames and variables from the Figma desktop app. In a design file, switch to Dev Mode and turn on Connect to AI agent (needs a Dev or Full seat), then connect here."), //TODOLANG
+        RemoteMCPApp(id: "figma", name: "Figma", url: "http://127.0.0.1:3845/mcp", summary: "Read design files, frames and variables from the Figma desktop app. In a design file, switch to Dev Mode and turn on Connect to AI agent (needs a Dev or Full seat), then connect here."),
         RemoteMCPApp(id: "intercom", name: "Intercom", url: "https://mcp.intercom.com/mcp", summary: "Conversations and customers."),
         RemoteMCPApp(id: "stripe", name: "Stripe", url: "https://mcp.stripe.com", summary: "Payments, customers and invoices."),
         RemoteMCPApp(id: "paypal", name: "PayPal", url: "https://mcp.paypal.com/mcp", summary: "Invoices, orders and transactions."),

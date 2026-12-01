@@ -76,15 +76,15 @@ extension Harness {
 
     public func removeDiskCopy(_ url: URL) -> Result<Int64, HarnessFailure> {
         guard let copy = diskCopies().first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) else {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.this.copy.is.already.gone"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.this.copy.is.already.gone")))
         }
         if copy.kind == .beforeUpdate, isRunningUpdate {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.an.agent.update.is.using.this.copy"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.an.agent.update.is.using.this.copy")))
         }
         do {
             try FileManager.default.removeItem(at: copy.url)
         } catch {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.the.copy.couldn.t.be.removed", error.localizedDescription))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.the.copy.couldn.t.be.removed", error.localizedDescription)))
         }
         journal.log("storage", "removed \(copy.url.lastPathComponent) (\(VMStorage.bytes(copy.allocatedBytes)) on disk)")
         return .success(copy.allocatedBytes)
@@ -92,21 +92,21 @@ extension Harness {
 
     public func putBackDiskCopy(_ url: URL) -> Result<Void, HarnessFailure> {
         guard !isRunning else {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.stop.the.agent.before.putting.a.disk.back"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.stop.the.agent.before.putting.a.disk.back")))
         }
         guard !isRunningUpdate else {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.an.agent.update.is.using.this.copy"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.an.agent.update.is.using.this.copy")))
         }
         guard let copy = diskCopies().first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) else {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.this.copy.is.already.gone"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.this.copy.is.already.gone")))
         }
         guard copy.canPutBack else {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.only.the.disk.from.before.a.reset.can.be.put.back"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.only.the.disk.from.before.a.reset.can.be.put.back")))
         }
         let swapped = FileManager.default.fileExists(atPath: paths.disk.path)
         let status = swapped ? renamex_np(copy.url.path, paths.disk.path, UInt32(RENAME_SWAP)) : rename(copy.url.path, paths.disk.path)
         guard status == 0 else {
-            return .failure(HarnessFailure(CoreL10n.message("diskCopies.putting.the.disk.back.failed", String(cString: strerror(errno))))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("diskCopies.putting.the.disk.back.failed", String(cString: strerror(errno)))))
         }
         if swapped {
             Harness.markKept(copy.url)

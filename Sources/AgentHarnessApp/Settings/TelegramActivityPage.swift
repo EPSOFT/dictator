@@ -94,9 +94,9 @@ enum TelegramActivityPage {
     static func outcomeText(_ outcome: TelegramActivityEntry.Outcome) -> String? {
         switch outcome {
         case .done: return nil
-        case .declined: return L10n.tr("telegramActivityPage.you.declined") //TODOLANG
-        case .blocked: return L10n.tr("telegramActivityPage.blocked") //TODOLANG
-        case .failed: return L10n.tr("hUDLabView.failed") //TODOLANG
+        case .declined: return L10n.tr("telegramActivityPage.you.declined")
+        case .blocked: return L10n.tr("telegramActivityPage.blocked")
+        case .failed: return L10n.tr("hUDLabView.failed")
         }
     }
 
@@ -106,13 +106,13 @@ enum TelegramActivityPage {
     }
 
     static func agentName(_ entry: TelegramActivityEntry, agents: [Int: String]) -> String {
-        guard let id = entry.agent else { return L10n.tr("telegramActivityPage.assistant") } //TODOLANG
-        return agents[id] ?? L10n.tr("telegramActivityPage.deleted.agent") //TODOLANG
+        guard let id = entry.agent else { return L10n.tr("telegramActivityPage.assistant") }
+        return agents[id] ?? L10n.tr("telegramActivityPage.deleted.agent")
     }
 
     static func subtitle(_ entry: TelegramActivityEntry, agents: [Int: String], time: (Date) -> String) -> String {
         let agent = entry.source == "bot" ? L10n.tr("telegramActivityPage.remote.control.bot") : agentName(entry, agents: agents)
-        let origin = entry.source == "shortcut" ? L10n.tr("telegramActivityPage.shortcut", L10n.argument(agent)) : agent //TODOLANG
+        let origin = entry.source == "shortcut" ? L10n.tr("telegramActivityPage.shortcut", L10n.argument(agent)) : agent
         let parts: [String?] = [time(entry.date), origin, outcomeText(entry.outcome), entry.detail.map { "\u{201C}\($0)\u{201D}" }]
         return parts.compactMap { $0 }.joined(separator: " · ")
     }
@@ -134,12 +134,12 @@ enum TelegramActivityPage {
     static func build(_ entries: inout SettingsEntries, agents: [Int: String], _ feed: TelegramActivityFeed, _ state: TelegramPageState, _ invalidate: @escaping () -> Void) {
         let snapshot = feed.snapshot
         let total = snapshot.total
-        let summary = total == 0 ? L10n.tr("telegramActivityPage.nothing.recorded.yet") : total == 1 ? L10n.tr("telegramActivityPage.1.action.recorded") : L10n.tr("telegramActivityPage.actions.recorded", total) //TODOLANG
-        entries.row("activityLog", [total, snapshot.entries.first?.date] as [AnyHashable?], icon: ("list.bullet.rectangle.portrait.fill", Section.telegram.nsColor), title: L10n.tr("settingsTips.activity.log"), subtitle: summary, accessory: .group([ //TODOLANG
-            .button(L10n.tr("telegramActivityPage.export"), destructive: false, enabled: total > 0, { export(feed) }), //TODOLANG
-            .button(L10n.tr("computerPage.clear"), destructive: true, enabled: total > 0, { clear(feed) }) //TODOLANG
+        let summary = total == 0 ? L10n.tr("telegramActivityPage.nothing.recorded.yet") : total == 1 ? L10n.tr("telegramActivityPage.1.action.recorded") : L10n.tr("telegramActivityPage.actions.recorded", total)
+        entries.row("activityLog", [total, snapshot.entries.first?.date] as [AnyHashable?], icon: ("list.bullet.rectangle.portrait.fill", Section.telegram.nsColor), title: L10n.tr("settingsTips.activity.log"), subtitle: summary, accessory: .group([
+            .button(L10n.tr("telegramActivityPage.export"), destructive: false, enabled: total > 0, { export(feed) }),
+            .button(L10n.tr("computerPage.clear"), destructive: true, enabled: total > 0, { clear(feed) })
         ]), position: .single)
-        entries.note("activityNote", L10n.tr("telegramActivityPage.every.message.edit.deletion.and.other.change.your")) //TODOLANG
+        entries.note("activityNote", L10n.tr("telegramActivityPage.every.message.edit.deletion.and.other.change.your"))
         guard !snapshot.entries.isEmpty else { return }
 
         let titles = TelegramSettingsPage.titles.mapValues(\.0)
@@ -158,12 +158,12 @@ enum TelegramActivityPage {
         let hidden = snapshot.entries.count - shown.count
         if hidden > 0 {
             entries.caption("activityMoreCaption", " ")
-            entries.row("activityMore", hidden, title: L10n.tr("telegramActivityPage.earlier", hidden), accessory: .button(L10n.tr("memoryPage.show.all"), destructive: false, enabled: true, { //TODOLANG
+            entries.row("activityMore", hidden, title: L10n.tr("telegramActivityPage.earlier", hidden), accessory: .button(L10n.tr("memoryPage.show.all"), destructive: false, enabled: true, {
                 state.showAll = true
                 invalidate()
             }), position: .single)
         } else if total > snapshot.entries.count {
-            entries.note("activityOlder", L10n.tr("telegramActivityPage.the.latest.are.shown.export.the.log.to", L10n.argument(snapshot.entries.count), L10n.argument(total))) //TODOLANG
+            entries.note("activityOlder", L10n.tr("telegramActivityPage.the.latest.are.shown.export.the.log.to", L10n.argument(snapshot.entries.count), L10n.argument(total)))
         }
     }
 
@@ -177,14 +177,14 @@ enum TelegramActivityPage {
             do {
                 try TelegramActivityLog.export(feed.urls, to: destination)
             } catch {
-                SettingsAlert.confirm(L10n.tr("telegramActivityPage.the.log.couldn.t.be.exported"), error.localizedDescription, ok: L10n.tr("pluginsPage.ok"), cancel: L10n.tr("settingsAbout.close")) {} //TODOLANG
+                SettingsAlert.confirm(L10n.tr("telegramActivityPage.the.log.couldn.t.be.exported"), error.localizedDescription, ok: L10n.tr("pluginsPage.ok"), cancel: L10n.tr("settingsAbout.close")) {}
             }
         }
     }
 
     @MainActor
     private static func clear(_ feed: TelegramActivityFeed) {
-        SettingsAlert.confirm(L10n.tr("telegramActivityPage.clear.the.activity.log"), L10n.tr("telegramActivityPage.the.record.of.everything.agents.changed.in.telegram"), ok: L10n.tr("computerPage.clear"), destructive: true) { //TODOLANG
+        SettingsAlert.confirm(L10n.tr("telegramActivityPage.clear.the.activity.log"), L10n.tr("telegramActivityPage.the.record.of.everything.agents.changed.in.telegram"), ok: L10n.tr("computerPage.clear"), destructive: true) {
             try? TelegramActivityLog.clear(feed.urls)
             feed.reload(force: true)
         }

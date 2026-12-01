@@ -20,18 +20,18 @@ final class SetupRehearsal {
 
         var title: String {
             switch self {
-            case .launch: return L10n.tr("setupLab.first.launch") //TODOLANG
-            case .connect: return L10n.tr("homePage.connect.telegram") //TODOLANG
-            case .model: return L10n.tr("settingsTips.choose.the.ai") //TODOLANG
-            case .download: return L10n.tr("setupLab.download") //TODOLANG
-            case .unpack: return L10n.tr("setupLab.unpack") //TODOLANG
-            case .boot: return L10n.tr("setupLab.system.packages") //TODOLANG
-            case .agent: return L10n.tr("setupLab.install.the.agent") //TODOLANG
-            case .plugins: return L10n.tr("homePage.plugins") //TODOLANG
-            case .snapshot: return L10n.tr("setupLab.snapshot") //TODOLANG
-            case .start: return L10n.tr("settingsWindow.start.the.agent") //TODOLANG
-            case .ready: return L10n.tr("dictationOnboardingView.ready") //TODOLANG
-            case .settled: return L10n.tr("setupLab.after.got.it") //TODOLANG
+            case .launch: return L10n.tr("setupLab.first.launch")
+            case .connect: return L10n.tr("homePage.connect.telegram")
+            case .model: return L10n.tr("settingsTips.choose.the.ai")
+            case .download: return L10n.tr("setupLab.download")
+            case .unpack: return L10n.tr("setupLab.unpack")
+            case .boot: return L10n.tr("setupLab.system.packages")
+            case .agent: return L10n.tr("setupLab.install.the.agent")
+            case .plugins: return L10n.tr("homePage.plugins")
+            case .snapshot: return L10n.tr("setupLab.snapshot")
+            case .start: return L10n.tr("settingsWindow.start.the.agent")
+            case .ready: return L10n.tr("dictationOnboardingView.ready")
+            case .settled: return L10n.tr("setupLab.after.got.it")
             }
         }
 
@@ -54,18 +54,18 @@ final class SetupRehearsal {
 
         var help: String {
             switch self {
-            case .launch: return L10n.tr("setupLab.the.page.a.new.user.opens.before.anything") //TODOLANG
-            case .connect: return L10n.tr("setupLab.a.second.before.telegram.is.asked.to.allow") //TODOLANG
-            case .model: return L10n.tr("setupLab.telegram.is.connected.the.ai.is.chosen.two") //TODOLANG
-            case .download: return L10n.tr("setupLab.both.steps.are.done.while.linux.downloads") //TODOLANG
-            case .unpack: return L10n.tr("setupLab.the.download.ends.and.the.disk.is.unpacked") //TODOLANG
-            case .boot: return L10n.tr("setupLab.linux.starts.and.installs.its.packages") //TODOLANG
-            case .agent: return L10n.tr("setupLab.the.agent.the.coding.tools.and.the.plugins") //TODOLANG
-            case .plugins: return L10n.tr("setupLab.the.middle.of.the.long.install") //TODOLANG
-            case .snapshot: return L10n.tr("setupLab.the.install.ends.and.the.clean.snapshot.is") //TODOLANG
-            case .start: return L10n.tr("setupLab.the.computer.is.ready.and.the.agent.starts") //TODOLANG
-            case .ready: return L10n.tr("setupLab.a.second.before.the.agent.is.ready") //TODOLANG
-            case .settled: return L10n.tr("setupLab.the.home.page.after.the.ready.card.is") //TODOLANG
+            case .launch: return L10n.tr("setupLab.the.page.a.new.user.opens.before.anything")
+            case .connect: return L10n.tr("setupLab.a.second.before.telegram.is.asked.to.allow")
+            case .model: return L10n.tr("setupLab.telegram.is.connected.the.ai.is.chosen.two")
+            case .download: return L10n.tr("setupLab.both.steps.are.done.while.linux.downloads")
+            case .unpack: return L10n.tr("setupLab.the.download.ends.and.the.disk.is.unpacked")
+            case .boot: return L10n.tr("setupLab.linux.starts.and.installs.its.packages")
+            case .agent: return L10n.tr("setupLab.the.agent.the.coding.tools.and.the.plugins")
+            case .plugins: return L10n.tr("setupLab.the.middle.of.the.long.install")
+            case .snapshot: return L10n.tr("setupLab.the.install.ends.and.the.clean.snapshot.is")
+            case .start: return L10n.tr("setupLab.the.computer.is.ready.and.the.agent.starts")
+            case .ready: return L10n.tr("setupLab.a.second.before.the.agent.is.ready")
+            case .settled: return L10n.tr("setupLab.the.home.page.after.the.ready.card.is")
             }
         }
 
@@ -98,12 +98,12 @@ final class SetupRehearsal {
 
         var title: String {
             switch self {
-            case .offline: return L10n.tr("setupLab.no.network") //TODOLANG
-            case .failed: return L10n.tr("setupLab.setup.fails") //TODOLANG
-            case .declined: return L10n.tr("setupLab.declined.in.telegram") //TODOLANG
-            case .telegram: return L10n.tr("setupLab.wrong.telegram") //TODOLANG
-            case .boot: return L10n.tr("setupLab.agent.won.t.start") //TODOLANG
-            case .signedOut: return L10n.tr("setupLab.signed.out.of.chatgpt") //TODOLANG
+            case .offline: return L10n.tr("setupLab.no.network")
+            case .failed: return L10n.tr("setupLab.setup.fails")
+            case .declined: return L10n.tr("setupLab.declined.in.telegram")
+            case .telegram: return L10n.tr("setupLab.wrong.telegram")
+            case .boot: return L10n.tr("setupLab.agent.won.t.start")
+            case .signedOut: return L10n.tr("setupLab.signed.out.of.chatgpt")
             }
         }
 
@@ -120,12 +120,12 @@ final class SetupRehearsal {
 
         var help: String {
             switch self {
-            case .offline: return L10n.tr("setupLab.the.mac.is.offline.at.launch.the.setup") //TODOLANG
-            case .failed: return L10n.tr("setupLab.the.install.stops.four.seconds.from.here") //TODOLANG
-            case .declined: return L10n.tr("setupLab.telegram.asks.and.the.request.is.declined.five") //TODOLANG
-            case .telegram: return L10n.tr("setupLab.only.a.telegram.without.dictator.support.is.on") //TODOLANG
-            case .boot: return L10n.tr("setupLab.the.computer.is.ready.but.the.agent.fails") //TODOLANG
-            case .signedOut: return L10n.tr("setupLab.a.set.up.agent.whose.chatgpt.sign.in") //TODOLANG
+            case .offline: return L10n.tr("setupLab.the.mac.is.offline.at.launch.the.setup")
+            case .failed: return L10n.tr("setupLab.the.install.stops.four.seconds.from.here")
+            case .declined: return L10n.tr("setupLab.telegram.asks.and.the.request.is.declined.five")
+            case .telegram: return L10n.tr("setupLab.only.a.telegram.without.dictator.support.is.on")
+            case .boot: return L10n.tr("setupLab.the.computer.is.ready.but.the.agent.fails")
+            case .signedOut: return L10n.tr("setupLab.a.set.up.agent.whose.chatgpt.sign.in")
             }
         }
     }
@@ -224,34 +224,34 @@ final class SetupRehearsal {
 
     var stage: String {
         if state.stopping {
-            return L10n.tr("setupLab.stopping") //TODOLANG
+            return L10n.tr("setupLab.stopping")
         }
         switch state.phase {
         case .provisioning:
             let active = state.setup?.active.map(\.step.title) ?? []
-            return active.isEmpty ? L10n.tr("harnessController.getting.ready") : active.joined(separator: ", ") //TODOLANG
+            return active.isEmpty ? L10n.tr("harnessController.getting.ready") : active.joined(separator: ", ")
         case .starting:
-            return L10n.tr("harnessController.starting.the.agent") //TODOLANG
+            return L10n.tr("harnessController.starting.the.agent")
         case .installingPlugin:
-            return L10n.tr("harnessController.installing.a.plugin") //TODOLANG
+            return L10n.tr("harnessController.installing.a.plugin")
         case .ready:
             if state.signInEnded && !state.hasModelKey {
-                return L10n.tr("setupLab.signed.out") //TODOLANG
+                return L10n.tr("setupLab.signed.out")
             }
-            return state.readyTip ? L10n.tr("dictationOnboardingView.ready") : state.working ? L10n.tr("setupLab.the.agent.is.thinking") : L10n.tr("harnessController.running") //TODOLANG
+            return state.readyTip ? L10n.tr("dictationOnboardingView.ready") : state.working ? L10n.tr("setupLab.the.agent.is.thinking") : L10n.tr("harnessController.running")
         case .failed:
-            return L10n.tr("hUDLabView.failed") //TODOLANG
+            return L10n.tr("hUDLabView.failed")
         case .stopped, .notProvisioned:
             if state.checkingNetwork {
-                return L10n.tr("setupLab.checking.the.network") //TODOLANG
+                return L10n.tr("setupLab.checking.the.network")
             }
             if state.pairingRequested {
-                return L10n.tr("setupLab.telegram.is.asking") //TODOLANG
+                return L10n.tr("setupLab.telegram.is.asking")
             }
             if state.setupBlocked != nil {
-                return L10n.tr("setupLab.waiting.for.the.network") //TODOLANG
+                return L10n.tr("setupLab.waiting.for.the.network")
             }
-            return state.provisioned ? L10n.tr("setupLab.the.computer.is.ready") : L10n.tr("setupLab.waiting") //TODOLANG
+            return state.provisioned ? L10n.tr("setupLab.the.computer.is.ready") : L10n.tr("setupLab.waiting")
         }
     }
 
@@ -360,7 +360,7 @@ final class SetupRehearsal {
     func connect() {
         act {
             pair()
-            post(L10n.tr("setupLab.telegram.would.come.forward.and.ask.you.to")) //TODOLANG
+            post(L10n.tr("setupLab.telegram.would.come.forward.and.ask.you.to"))
         }
     }
 
@@ -382,7 +382,7 @@ final class SetupRehearsal {
         act {
             guard !state.hasModelKey else { return }
             adopt()
-            post(L10n.tr("setupLab.the.app.opens.model.here.the.rehearsal.just")) //TODOLANG
+            post(L10n.tr("setupLab.the.app.opens.model.here.the.rehearsal.just"))
             ensureRunning()
         }
     }
@@ -442,12 +442,12 @@ final class SetupRehearsal {
                 return
             }
             guard canStart else {
-                post(state.hasModelKey ? L10n.tr("harnessController.the.agent.can.t.start.right.now.try") : L10n.tr("harnessController.choose.a.model.first.in.model")) //TODOLANG
+                post(state.hasModelKey ? L10n.tr("harnessController.the.agent.can.t.start.right.now.try") : L10n.tr("harnessController.choose.a.model.first.in.model"))
                 return
             }
             if var setup = state.setup, !setup.isFinished, setup.isFailed {
                 setup.recover()
-                setup.begin(.start, L10n.tr("setupLab.booting.the.agent"), at: now) //TODOLANG
+                setup.begin(.start, L10n.tr("setupLab.booting.the.agent"), at: now)
                 state.setup = setup
             }
             boot()
@@ -603,7 +603,7 @@ final class SetupRehearsal {
         } else if var setup = state.setup, !setup.isFinished, !setup.isFailed {
             switch phase {
             case .starting:
-                setup.begin(.start, L10n.tr("setupLab.booting.the.agent"), at: now) //TODOLANG
+                setup.begin(.start, L10n.tr("setupLab.booting.the.agent"), at: now)
             case .installingPlugin:
                 setup.begin(.start, detail, at: now)
             case .ready:
@@ -612,7 +612,7 @@ final class SetupRehearsal {
                 setup.failSetup(detail, at: now)
             case .stopped:
                 if setup[.start].state == .active {
-                    setup.begin(.start, L10n.tr("setupLab.clean.snapshot.saved"), at: now) //TODOLANG
+                    setup.begin(.start, L10n.tr("setupLab.clean.snapshot.saved"), at: now)
                 }
             case .notProvisioned, .provisioning:
                 break
@@ -671,7 +671,7 @@ final class SetupRehearsal {
         guard !state.running, state.phase != .provisioning, !state.checkingNetwork else { return }
         state.checkingNetwork = true
         if !automatic {
-            post(L10n.tr("harnessController.checking.the.network.before.setting.up.the.agent")) //TODOLANG
+            post(L10n.tr("harnessController.checking.the.network.before.setting.up.the.agent"))
         }
         urgent = true
         after(2, "provision") { lab in
@@ -689,7 +689,7 @@ final class SetupRehearsal {
                 lab.state.setupBlocked = SetupNetwork.offlineMessage
                 return
             }
-            SettingsAlert.confirm(L10n.tr("harnessController.the.agent.s.computer.may.not.be.able"), SetupNetwork.offlineMessage, ok: L10n.tr("harnessController.start.anyway"), declined: { [weak lab] in //TODOLANG
+            SettingsAlert.confirm(L10n.tr("harnessController.the.agent.s.computer.may.not.be.able"), SetupNetwork.offlineMessage, ok: L10n.tr("harnessController.start.anyway"), declined: { [weak lab] in
                 lab?.act {
                     lab?.post(SetupNetwork.offlineMessage)
                 }
@@ -710,10 +710,10 @@ final class SetupRehearsal {
         state.startsAfterSetup = first
         setPhase(.provisioning, L10n.tr("setupLab.downloading.debian"))
         var setup = SetupProgress(at: now)
-        setup.begin(.download, L10n.tr("setupLab.checking.for.the.latest.debian.image"), at: now) //TODOLANG
+        setup.begin(.download, L10n.tr("setupLab.checking.for.the.latest.debian.image"), at: now)
         state.setup = setup
         after(1, "provision") { lab in
-            lab.setup { $0.begin(.download, L10n.tr("setupLab.starting.the.download"), at: lab.now) } //TODOLANG
+            lab.setup { $0.begin(.download, L10n.tr("setupLab.starting.the.download"), at: lab.now) }
         }
         let ticks = 80
         for tick in 1 ... ticks {
@@ -722,10 +722,10 @@ final class SetupRehearsal {
             }
         }
         after(42, "provision") { lab in
-            lab.state.detail = L10n.tr("setupLab.unpacking.the.disk.image") //TODOLANG
+            lab.state.detail = L10n.tr("setupLab.unpacking.the.disk.image")
             lab.setup {
                 $0.finish(.download, at: lab.now)
-                $0.begin(.unpack, L10n.tr("setupLab.decompressing.about.2.gb"), at: lab.now) //TODOLANG
+                $0.begin(.unpack, L10n.tr("setupLab.decompressing.about.2.gb"), at: lab.now)
             }
         }
         after(52, "provision") { lab in
@@ -733,7 +733,7 @@ final class SetupRehearsal {
             lab.setup { $0.finish(.unpack, at: lab.now) }
         }
         after(53, "provision") { lab in
-            lab.setup { $0.begin(.boot, L10n.tr("setupLab.booting.debian.and.installing.system.packages"), at: lab.now) } //TODOLANG
+            lab.setup { $0.begin(.boot, L10n.tr("setupLab.booting.debian.and.installing.system.packages"), at: lab.now) }
         }
         for (offset, line) in SetupRehearsal.guestLines {
             after(offset, "provision") { lab in
@@ -803,26 +803,26 @@ final class SetupRehearsal {
 enum SetupLabPage {
     @MainActor
     static func build(_ entries: inout SettingsEntries, _ lab: SetupRehearsal, _ invalidate: @escaping () -> Void) {
-        entries.header(L10n.tr("section.setup.lab"), L10n.tr("setupLab.the.first.setup.played.on.the.real.home")) //TODOLANG
+        entries.header(L10n.tr("section.setup.lab"), L10n.tr("setupLab.the.first.setup.played.on.the.real.home"))
         let playing = lab.playing
-        let status = playing ? L10n.tr("setupLab.playing.at", L10n.argument(SetupRehearsal.speedTitles[lab.speed])) : lab.finished ? L10n.tr("setupLab.finished") : L10n.tr("setupLab.paused") //TODOLANG
+        let status = playing ? L10n.tr("setupLab.playing.at", L10n.argument(SetupRehearsal.speedTitles[lab.speed])) : lab.finished ? L10n.tr("setupLab.finished") : L10n.tr("setupLab.paused")
         entries.block([
             SettingsRowSpec("lab.transport", [lab.clock, lab.stage, status, lab.speed] as [AnyHashable], icon: (playing ? "play.fill" : "pause.fill", SettingsColors.accent), title: "\(lab.clock) · \(lab.stage)", subtitle: status, titleLines: 1, bold: true, accessory: .group([
                 .choice(SetupRehearsal.speedTitles, selected: lab.speed, { lab.setSpeed($0) }),
-                .button(L10n.tr("setupLab.restart"), destructive: false, enabled: true, { lab.restart() }), //TODOLANG
-                .primary(playing ? L10n.tr("setupLab.pause") : lab.finished ? L10n.tr("setupLab.play.again") : L10n.tr("setupLab.play"), enabled: true, { lab.toggle() }) //TODOLANG
+                .button(L10n.tr("setupLab.restart"), destructive: false, enabled: true, { lab.restart() }),
+                .primary(playing ? L10n.tr("setupLab.pause") : lab.finished ? L10n.tr("setupLab.play.again") : L10n.tr("setupLab.play"), enabled: true, { lab.toggle() })
             ])),
-            SettingsRowSpec("lab.hands", lab.hands, icon: ("hand.tap.fill", SettingsColors.violet), title: L10n.tr("setupLab.do.steps.1.and.2.for.me"), subtitle: L10n.tr("setupLab.telegram.is.connected.at.0.12.and.the"), accessory: .toggle(lab.hands, enabled: true, { lab.setHands($0) })) //TODOLANG
+            SettingsRowSpec("lab.hands", lab.hands, icon: ("hand.tap.fill", SettingsColors.violet), title: L10n.tr("setupLab.do.steps.1.and.2.for.me"), subtitle: L10n.tr("setupLab.telegram.is.connected.at.0.12.and.the"), accessory: .toggle(lab.hands, enabled: true, { lab.setHands($0) }))
         ])
-        entries.caption("lab.scenesCaption", L10n.tr("setupLab.jump.to.a.stage")) //TODOLANG
+        entries.caption("lab.scenesCaption", L10n.tr("setupLab.jump.to.a.stage"))
         entries.block([SettingsRowSpec("lab.scenes", 0, title: "", accessory: .chips(SetupRehearsal.Scene.allCases.map { scene in
             SettingsChip(title: scene.title, symbol: scene.symbol, on: false, help: scene.help, toggle: { lab.jump(to: scene) })
         }))])
-        entries.caption("lab.troublesCaption", L10n.tr("setupLab.something.goes.wrong")) //TODOLANG
+        entries.caption("lab.troublesCaption", L10n.tr("setupLab.something.goes.wrong"))
         entries.block([SettingsRowSpec("lab.troubles", 0, title: "", accessory: .chips(SetupRehearsal.Trouble.allCases.map { trouble in
             SettingsChip(title: trouble.title, symbol: trouble.symbol, on: false, help: trouble.help, toggle: { lab.raise(trouble) })
         }))])
-        entries.caption("lab.homeCaption", L10n.tr("setupLab.home.as.a.new.user.sees.it")) //TODOLANG
+        entries.caption("lab.homeCaption", L10n.tr("setupLab.home.as.a.new.user.sees.it"))
         HomeSettingsPage.build(&entries, lab.controller, lab.home, { section, _ in
             if section == .model {
                 lab.chooseModel()

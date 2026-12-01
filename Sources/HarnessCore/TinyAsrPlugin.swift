@@ -31,8 +31,8 @@ extension HarnessPlugins {
         return HarnessPlugin(
             id: tinyasrId,
             name: "tinyasr",
-            summary: "Sharper dictation in Russian and Ukrainian.", //TODOLANG
-            detail: "Builds the tinyasr speech recognizer from its source inside the VM. Dictation in Russian and Ukrainian then goes through it, live as you speak, while the agent is running, and falls back to this Mac's own recognizer when it can't answer. The project has no licence yet, so Dictator doesn't ship it: its code and models are fetched from GitHub onto this Mac when you install it.", //TODOLANG
+            summary: "Sharper dictation in Russian and Ukrainian.",
+            detail: "Builds the tinyasr speech recognizer from its source inside the VM. Dictation in Russian and Ukrainian then goes through it, live as you speak, while the agent is running, and falls back to this Mac's own recognizer when it can't answer. The project has no licence yet, so Dictator doesn't ship it: its code and models are fetched from GitHub onto this Mac when you install it.",
             capability: "dictation",
             symbol: "waveform.badge.mic",
             downloadMB: 220,

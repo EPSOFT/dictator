@@ -23,7 +23,7 @@ extension HarnessController {
         switch bot.setToken(token) {
         case .success:
             refreshTelegramBot()
-            message = telegramBot.enabled ? L10n.tr("harnessController.TelegramBot.token.saved.the.bot.is.connecting") : L10n.tr("harnessController.TelegramBot.token.saved.turn.the.bot.on.to.connect") //TODOLANG
+            message = telegramBot.enabled ? L10n.tr("harnessController.TelegramBot.token.saved.the.bot.is.connecting") : L10n.tr("harnessController.TelegramBot.token.saved.turn.the.bot.on.to.connect")
             return true
         case let .failure(error):
             message = error.localizedMessage

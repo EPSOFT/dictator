@@ -64,7 +64,7 @@ final class DesktopWindowHost: NSObject, NSWindowDelegate {
 
     private override init() {
         window = NSWindow(contentRect: NSMakeRect(0, 0, 1280, 800), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
-        window.title = L10n.tr("hostedPages.agent.desktop") //TODOLANG
+        window.title = L10n.tr("hostedPages.agent.desktop")
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.collectionBehavior.insert(.fullScreenPrimary)

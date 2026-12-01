@@ -170,7 +170,7 @@ public final class ProxyServer {
     }
 
     static func respondNotAnswering(_ writer: SocketWriter) {
-        let body = ResponsesStreamTranslator.errorJSON(message: "ChatGPT is not answering right now. Try again in a minute.", code: "timeout") //TODOLANG
+        let body = ResponsesStreamTranslator.errorJSON(message: "ChatGPT is not answering right now. Try again in a minute.", code: "timeout")
         writer.writeHead(status: 504, headers: [("Content-Type", "application/json"), ("x-should-retry", "false")], contentLength: body.count)
         writer.write(body)
     }

@@ -57,10 +57,10 @@ enum AppPresence {
         refreshLoginItem(controller)
         guard controller.opensAtLogin != value else { return }
         if value {
-            controller.message = L10n.tr("statusBar.allow.in.system.settings.general.login.items", L10n.argument(AppName.listed())) //TODOLANG
+            controller.message = L10n.tr("statusBar.allow.in.system.settings.general.login.items", L10n.argument(AppName.listed()))
             SMAppService.openSystemSettingsLoginItems()
         } else {
-            controller.message = L10n.tr("statusBar.couldn.t.remove.from.login.items.remove.it", L10n.argument(AppName.listed())) //TODOLANG
+            controller.message = L10n.tr("statusBar.couldn.t.remove.from.login.items.remove.it", L10n.argument(AppName.listed()))
         }
     }
 
@@ -332,16 +332,16 @@ final class StatusBar: NSObject {
     static func attention(_ controller: HarnessController) -> StatusAttention? {
         if !controller.secretRequests.isEmpty {
             let count = controller.secretRequests.count
-            return StatusAttention(title: count == 1 ? L10n.tr("statusBar.the.agent.asked.for.a.secret") : L10n.tr("statusBar.the.agent.asked.for.secrets", count), section: .secrets, focus: "secrets.requests") //TODOLANG
+            return StatusAttention(title: count == 1 ? L10n.tr("statusBar.the.agent.asked.for.a.secret") : L10n.tr("statusBar.the.agent.asked.for.secrets", count), section: .secrets, focus: "secrets.requests")
         }
         if let problem = controller.telegramAppProblem {
-            return StatusAttention(title: L10n.tr("statusBar.telegram", L10n.argument(HomeSettingsPage.problemSummary(problem))), section: .overview, focus: nil) //TODOLANG
+            return StatusAttention(title: L10n.tr("statusBar.telegram", L10n.argument(HomeSettingsPage.problemSummary(problem))), section: .overview, focus: nil)
         }
         if HomeSettingsPage.signedOut(controller) {
-            return StatusAttention(title: L10n.tr("statusBar.sign.in.to.chatgpt.again"), section: .model, focus: nil) //TODOLANG
+            return StatusAttention(title: L10n.tr("statusBar.sign.in.to.chatgpt.again"), section: .model, focus: nil)
         }
         if controller.phase == .failed || controller.incidents.contains(where: { $0.resolved == nil }) {
-            return StatusAttention(title: L10n.tr("statusBar.see.what.went.wrong"), section: .overview, focus: nil) //TODOLANG
+            return StatusAttention(title: L10n.tr("statusBar.see.what.went.wrong"), section: .overview, focus: nil)
         }
         return nil
     }
@@ -419,7 +419,7 @@ final class StatusBar: NSObject {
         AppPresence.sync(controller)
         let busy = controller.phase == .starting || controller.phase == .provisioning || controller.phase == .installingPlugin
         let moves = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let next = Look(recording: DictationController.shared.isRecording, dimmed: controller.phase != .ready && !busy, badge: StatusBar.attention(controller) != nil, tip: L10n.tr("statusBar.dictator", L10n.argument(controller.phaseTitle)), working: controller.working, moves: moves, update: controller.appUpdateReady?.build) //TODOLANG
+        let next = Look(recording: DictationController.shared.isRecording, dimmed: controller.phase != .ready && !busy, badge: StatusBar.attention(controller) != nil, tip: L10n.tr("statusBar.dictator", L10n.argument(controller.phaseTitle)), working: controller.working, moves: moves, update: controller.appUpdateReady?.build)
         guard next != look else { return }
         let previous = look
         look = next

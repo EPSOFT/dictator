@@ -50,9 +50,9 @@ extension Harness {
         setPhase(.provisioning, CoreL10n.tr("setup.downloadDebian"))
         startSetup(plugins: defaults.map(\.id))
         if attempt > 1 {
-            updateSetup { $0.begin(.download, CoreL10n.tr("setup.retry", CoreL10n.argument(attempt), CoreL10n.argument(Harness.provisionAttempts))) } //TODOLANG
+            updateSetup { $0.begin(.download, CoreL10n.tr("setup.retry", CoreL10n.argument(attempt), CoreL10n.argument(Harness.provisionAttempts))) }
         } else {
-            updateSetup { $0.begin(.download, CoreL10n.tr("setup.checkImage")) } //TODOLANG
+            updateSetup { $0.begin(.download, CoreL10n.tr("setup.checkImage")) }
         }
         var images = ImageStore(paths: paths, journal: journal)
         images.onDownloadProgress = { [weak self] received, total in
@@ -61,14 +61,14 @@ extension Harness {
         images.onStage = { [weak self] stage in
             switch stage {
             case .cached:
-                self?.updateSetup { $0.finish(.download, CoreL10n.tr("setup.cachedImage")) } //TODOLANG
+                self?.updateSetup { $0.finish(.download, CoreL10n.tr("setup.cachedImage")) }
             case .downloading:
-                self?.updateSetup { $0.begin(.download, CoreL10n.tr("setup.startDownload")) } //TODOLANG
+                self?.updateSetup { $0.begin(.download, CoreL10n.tr("setup.startDownload")) }
             case .extracting:
-                self?.setDetail(CoreL10n.tr("setup.unpackDisk")) //TODOLANG
+                self?.setDetail(CoreL10n.tr("setup.unpackDisk"))
                 self?.updateSetup {
                     $0.finish(.download)
-                    $0.begin(.unpack, CoreL10n.tr("setup.decompress")) //TODOLANG
+                    $0.begin(.unpack, CoreL10n.tr("setup.decompress"))
                 }
             }
         }
@@ -235,7 +235,7 @@ extension Harness {
             try machine.start()
             updateSetup {
                 $0.finish(.unpack)
-                $0.begin(.boot, CoreL10n.tr("setup.bootDebian")) //TODOLANG
+                $0.begin(.boot, CoreL10n.tr("setup.bootDebian"))
             }
         } catch {
             watching?.cancel()
@@ -303,7 +303,7 @@ extension Harness {
         if !diskPending.isEmpty {
             let names = ListFormatter.localizedString(byJoining: diskPending.map(\.name))
             journal.log("plugin", "adding \(names) to the agent's current disk before it starts")
-            setPhase(.installingPlugin, CoreL10n.tr("setup.addPlugins", CoreL10n.argument(names))) //TODOLANG
+            setPhase(.installingPlugin, CoreL10n.tr("setup.addPlugins", CoreL10n.argument(names)))
             clearPluginInstallCancel()
             let finish = Harness.keepingAwake("Adding plugins to the agent's disk") { [weak self] (result: Result<Void, Error>) in
                 guard let self else { return }
@@ -817,14 +817,14 @@ extension Harness {
         if consoleGrew(&consoleSize), let failure = Harness.diskFailure(console: paths.console) {
             if let full = Harness.macFullProblem(freeBytes: Harness.freeBytes(at: paths.storageRoot)) {
                 journal.log("agent", "the VM's disk went read-only (\(failure)) because this Mac is out of space; stopping instead of restarting")
-                incidents.report(CoreL10n.tr("notice.this.mac.is.out.of.disk.space"), full) //TODOLANG
+                incidents.report(CoreL10n.tr("notice.this.mac.is.out.of.disk.space"), full)
                 setPhase(.failed, full)
                 stop(failing: full)
                 return false
             }
             journal.log("agent", "the VM's disk hit a file system error and went read-only (\(failure)); restarting the VM so the boot check repairs it; the full console is kept in \(paths.previousConsole.lastPathComponent)")
             setPhase(.starting, CoreL10n.tr("setup.repairDisk"))
-            incidents.report(CoreL10n.tr("notice.the.agent.s.disk.hit.an.error"), CoreL10n.tr("notice.the.vm.disk.went.read.only.dictator.restarted.the.vm") + (failure.isEmpty ? "" : "\n\(failure)")) //TODOLANG
+            incidents.report(CoreL10n.tr("notice.the.agent.s.disk.hit.an.error"), CoreL10n.tr("notice.the.vm.disk.went.read.only.dictator.restarted.the.vm") + (failure.isEmpty ? "" : "\n\(failure)"))
             notify(onUnresponsive)
             return false
         }
@@ -866,7 +866,7 @@ extension Harness {
         if let reason = Harness.panicReason(console: paths.console) {
             journal.log("agent", "the VM's Linux kernel crashed (\(reason)); restarting the VM; the full console is kept in \(paths.previousConsole.lastPathComponent)")
             setPhase(.starting, CoreL10n.tr("setup.restartCrash"))
-            incidents.report(CoreL10n.tr("notice.the.agent.s.linux.kernel.crashed"), CoreL10n.tr("notice.dictator.restarted.the.vm.running.background.tasks.resume.on.their") + (reason.isEmpty ? "" : "\n\(reason)")) //TODOLANG
+            incidents.report(CoreL10n.tr("notice.the.agent.s.linux.kernel.crashed"), CoreL10n.tr("notice.dictator.restarted.the.vm.running.background.tasks.resume.on.their") + (reason.isEmpty ? "" : "\n\(reason)"))
             notify(onUnresponsive)
             return false
         }
@@ -876,7 +876,7 @@ extension Harness {
         }
         if failures == Harness.restartAfter {
             journal.log("agent", "the agent has not answered for \(Int(Harness.healthInterval) * failures)s; restarting the VM")
-            incidents.report(CoreL10n.tr("notice.the.agent.stopped.responding"), CoreL10n.tr("notice.it.didn.t.answer.for.seconds.so.dictator.restarted.the", CoreL10n.argument(Int(Harness.healthInterval) * failures))) //TODOLANG
+            incidents.report(CoreL10n.tr("notice.the.agent.stopped.responding"), CoreL10n.tr("notice.it.didn.t.answer.for.seconds.so.dictator.restarted.the", CoreL10n.argument(Int(Harness.healthInterval) * failures)))
             notify(onUnresponsive)
             return false
         }
@@ -897,14 +897,14 @@ extension Harness {
         guard let freeBytes, freeBytes < setupRoomBytes else {
             return nil
         }
-        return CoreL10n.string("storage.setting.up.the.agent.s.computer.needs.about.free", language: language, arguments: [CoreL10n.argument(VMStorage.bytes(setupRoomBytes)), CoreL10n.argument(VMStorage.bytes(max(freeBytes, 0)))]) //TODOLANG
+        return CoreL10n.string("storage.setting.up.the.agent.s.computer.needs.about.free", language: language, arguments: [CoreL10n.argument(VMStorage.bytes(setupRoomBytes)), CoreL10n.argument(VMStorage.bytes(max(freeBytes, 0)))])
     }
 
     static func macFullProblem(freeBytes: Int64?, language: String? = nil) -> String? {
         guard let freeBytes, freeBytes < fullMacBytes else {
             return nil
         }
-        return CoreL10n.string("storage.this.mac.has.only.free.so.the.agent.s", language: language, arguments: [CoreL10n.argument(VMStorage.bytes(max(freeBytes, 0)))]) //TODOLANG
+        return CoreL10n.string("storage.this.mac.has.only.free.so.the.agent.s", language: language, arguments: [CoreL10n.argument(VMStorage.bytes(max(freeBytes, 0)))])
     }
 
     static func retriesSetup(stalled: Bool, outcome: String?, networkBlocked: Bool, attempt: Int) -> Bool {
@@ -937,7 +937,7 @@ extension Harness {
             bootTimeouts = 0
             stateLock.unlock()
             journal.log("agent", "the agent did not answer /health within 3 minutes for the \(count)th time in a row; giving up and stopping its VM until it is started again")
-            let reason = CoreL10n.tr("storage.the.agent.didn.t.start.after.restarts.see.the", CoreL10n.argument(count - 1)) //TODOLANG
+            let reason = CoreL10n.tr("storage.the.agent.didn.t.start.after.restarts.see.the", CoreL10n.argument(count - 1))
             setPhase(.failed, reason)
             DispatchQueue.main.async {
                 machine.stopFailure = reason
@@ -947,7 +947,7 @@ extension Harness {
         }
         journal.log("agent", "the agent did not answer /health within 3 minutes; restarting the VM (\(count) of \(Harness.bootTimeoutRestarts)); see the guest log above")
         if phase == .starting {
-            setPhase(.starting, CoreL10n.tr("setup.slowStart")) //TODOLANG
+            setPhase(.starting, CoreL10n.tr("setup.slowStart"))
         }
         machine.stop(graceful: false)
         notify(onUnresponsive)
@@ -1134,9 +1134,9 @@ extension Harness {
     public static func pluginInstallFailure(_ error: Error) -> String {
         switch error as? HarnessError {
         case .notProvisioned:
-            return CoreL10n.tr("plugin.setupFirst") //TODOLANG
+            return CoreL10n.tr("plugin.setupFirst")
         case let .provisioning(message):
-            return CoreL10n.tr("plugin.installFailed", CoreL10n.argument(pluginFailureReason(message))) //TODOLANG
+            return CoreL10n.tr("plugin.installFailed", CoreL10n.argument(pluginFailureReason(message)))
         default:
             let text = HarnessMessage.text(error)
             return text.prefix(1).uppercased() + text.dropFirst()
@@ -1151,7 +1151,7 @@ extension Harness {
         if let colon = reason.range(of: ": "), !reason[..<colon.lowerBound].contains(" ") {
             reason = reason[colon.upperBound...]
         }
-        return reason.isEmpty ? CoreL10n.tr("plugin.installerStopped") : String(reason) //TODOLANG
+        return reason.isEmpty ? CoreL10n.tr("plugin.installerStopped") : String(reason)
     }
 
     private func install(together batch: [HarnessPlugin], completion: @escaping (Result<Void, Error>) -> Void) {

@@ -54,7 +54,7 @@ public enum LoopCommand: Equatable {
     case stopAll
     case invalid(String)
 
-    public static let usage = CoreL10n.tr("chatLoops.repeat.a.prompt.in.this.chat.loop.5m") //TODOLANG
+    public static let usage = CoreL10n.tr("chatLoops.repeat.a.prompt.in.this.chat.loop.5m")
 
     static let minimumInterval = 60
     static let maximumInterval = 7 * 24 * 3600
@@ -70,7 +70,7 @@ public enum LoopCommand: Equatable {
         }
         if ["stop", "cancel", "off", "end"].contains(first) {
             guard words.count <= 2 else {
-                return .invalid(CoreL10n.tr("chatLoops.use.loop.stop.id.or.loop.stop.all")) //TODOLANG
+                return .invalid(CoreL10n.tr("chatLoops.use.loop.stop.id.or.loop.stop.all"))
             }
             guard let target = words.dropFirst().first?.lowercased() else {
                 return .stop(id: nil)
@@ -79,7 +79,7 @@ public enum LoopCommand: Equatable {
                 return .stopAll
             }
             guard let id = Int(target.trimmingCharacters(in: CharacterSet(charactersIn: "#"))) else {
-                return .invalid(CoreL10n.tr("chatLoops.use.loop.stop.id.or.loop.stop.all")) //TODOLANG
+                return .invalid(CoreL10n.tr("chatLoops.use.loop.stop.id.or.loop.stop.all"))
             }
             return .stop(id: id)
         }
@@ -97,14 +97,14 @@ public enum LoopCommand: Equatable {
         }
         prompt = prompt.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !prompt.isEmpty else {
-            return .invalid(CoreL10n.tr("chatLoops.what.should.the.loop.do.for.example.loop")) //TODOLANG
+            return .invalid(CoreL10n.tr("chatLoops.what.should.the.loop.do.for.example.loop"))
         }
         guard let seconds else {
             return .start(prompt: prompt, interval: nil, note: nil)
         }
         let bounded = min(seconds, maximumInterval)
         let rounded = min(maximumInterval, max(minimumInterval, (bounded + 59) / 60 * 60))
-        let note = rounded != seconds ? CoreL10n.tr("chatLoops.runs.every.the.closest.the.loop.can.do", CoreL10n.argument(describe(rounded)), CoreL10n.argument(describe(seconds, exact: true))) : nil //TODOLANG
+        let note = rounded != seconds ? CoreL10n.tr("chatLoops.runs.every.the.closest.the.loop.can.do", CoreL10n.argument(describe(rounded)), CoreL10n.argument(describe(seconds, exact: true))) : nil
         return .start(prompt: prompt, interval: rounded, note: note)
     }
 
@@ -266,11 +266,11 @@ public final class ChatLoops {
         lock.lock()
         guard items.count < ChatLoops.maximum else {
             lock.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("chatLoops.there.are.already.loops.stop.one.first.with", ChatLoops.maximum))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatLoops.there.are.already.loops.stop.one.first.with", ChatLoops.maximum)))
         }
         guard items.filter({ $0.chat == chat }).count < ChatLoops.maximumPerChat else {
             lock.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("chatLoops.this.chat.already.has.loops.stop.one.first", ChatLoops.maximumPerChat))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatLoops.this.chat.already.has.loops.stop.one.first", ChatLoops.maximumPerChat)))
         }
         let loop = ChatLoop(id: ids.take(after: items.map(\.id)), chat: chat, agent: agent, session: session, prompt: prompt, pace: interval == nil ? .selfPaced : .fixed, interval: interval, scheduled: date, nextRun: date, runs: 0, quiet: 0, failures: 0, lastRun: nil, lastReply: nil, reason: nil, fallback: false, created: date, expires: date.addingTimeInterval(ChatLoops.lifetime))
         items.append(loop)
@@ -408,7 +408,7 @@ public final class ChatLoops {
     public func tick() {
         if let agentExists {
             for loop in remove({ $0.agent.map { !agentExists($0) } ?? false }) {
-                deliver(loop.chat, CoreL10n.tr("chatLoops.loop.ended.its.agent.was.removed", CoreL10n.argument(loop.id))) //TODOLANG
+                deliver(loop.chat, CoreL10n.tr("chatLoops.loop.ended.its.agent.was.removed", CoreL10n.argument(loop.id)))
             }
         }
         guard isReady() else {
@@ -476,17 +476,17 @@ public final class ChatLoops {
             } else {
                 retryAfter = ChatLoops.fallbackDelay
                 current.failures += 1
-                posts.append(CoreL10n.tr("chatLoops.this.run.failed", CoreL10n.argument(current.title), CoreL10n.argument(error.message))) //TODOLANG
+                posts.append(CoreL10n.tr("chatLoops.this.run.failed", CoreL10n.argument(current.title), CoreL10n.argument(error.message)))
                 if current.failures >= ChatLoops.maximumFailures {
-                    ended = CoreL10n.tr("chatLoops.loop.stopped.after.failed.runs.in.a.row", CoreL10n.argument(current.id), CoreL10n.argument(ChatLoops.maximumFailures)) //TODOLANG
+                    ended = CoreL10n.tr("chatLoops.loop.stopped.after.failed.runs.in.a.row", CoreL10n.argument(current.id), CoreL10n.argument(ChatLoops.maximumFailures))
                 }
             }
         }
         if ended == nil {
             if final {
-                ended = CoreL10n.tr("chatLoops.loop.ended.loops.run.for.7.days.at", CoreL10n.argument(current.id)) //TODOLANG
+                ended = CoreL10n.tr("chatLoops.loop.ended.loops.run.for.7.days.at", CoreL10n.argument(current.id))
             } else if decision?.stop == true {
-                ended = CoreL10n.tr("chatLoops.loop.is.done", CoreL10n.argument(current.id), CoreL10n.argument(decision?.reason.map { ": \($0)" } ?? ".")) //TODOLANG
+                ended = CoreL10n.tr("chatLoops.loop.is.done", CoreL10n.argument(current.id), CoreL10n.argument(decision?.reason.map { ": \($0)" } ?? "."))
             } else if current.pace == .fixed, let interval = current.interval {
                 let step = TimeInterval(interval)
                 var scheduled = current.scheduled.addingTimeInterval(step)
@@ -499,18 +499,18 @@ public final class ChatLoops {
             } else if decision == nil, let retryAfter {
                 current.nextRun = date.addingTimeInterval(retryAfter)
                 current.scheduled = current.nextRun
-                current.reason = CoreL10n.tr("chatLoops.the.last.run.couldn.t.finish.so.it") //TODOLANG
+                current.reason = CoreL10n.tr("chatLoops.the.last.run.couldn.t.finish.so.it")
             } else if let delay = decision?.delay {
                 current.nextRun = date.addingTimeInterval(TimeInterval(delay))
                 current.scheduled = current.nextRun
                 current.reason = decision?.reason
                 current.fallback = false
             } else if current.fallback {
-                ended = CoreL10n.tr("chatLoops.loop.ended.the.agent.didn.t.choose.when", CoreL10n.argument(current.id)) //TODOLANG
+                ended = CoreL10n.tr("chatLoops.loop.ended.the.agent.didn.t.choose.when", CoreL10n.argument(current.id))
             } else {
                 current.nextRun = date.addingTimeInterval(ChatLoops.fallbackDelay)
                 current.scheduled = current.nextRun
-                current.reason = CoreL10n.tr("chatLoops.the.agent.didn.t.choose.a.time.so") //TODOLANG
+                current.reason = CoreL10n.tr("chatLoops.the.agent.didn.t.choose.a.time.so")
                 current.fallback = true
             }
         }

@@ -184,25 +184,25 @@ public enum ResponsesBridge {
     public static func errorMessage(code: String?, message: String?, param: String? = nil, status: Int) -> String {
         switch code ?? "" {
         case "subscription_sharing_usage_limit_exceeded":
-            return "Your ChatGPT plan's usage limit for Dictator is reached. See ChatGPT → Settings → Usage, or switch to another provider in Dictator → Model." //TODOLANG
+            return "Your ChatGPT plan's usage limit for Dictator is reached. See ChatGPT → Settings → Usage, or switch to another provider in Dictator → Model."
         case "subscription_sharing_user_not_eligible":
-            return "This ChatGPT account can't use its plan in other apps. It needs ChatGPT Plus or Pro." //TODOLANG
+            return "This ChatGPT account can't use its plan in other apps. It needs ChatGPT Plus or Pro."
         case "subscription_sharing_usage_unavailable", "subscription_sharing_user_unavailable":
-            return "ChatGPT plan usage is temporarily unavailable. Try again in a minute." //TODOLANG
+            return "ChatGPT plan usage is temporarily unavailable. Try again in a minute."
         case "subscription_sharing_unsupported_capability":
             return "ChatGPT doesn't support \(param.map { "“\($0)”" } ?? "part of this request") with a plan sign-in." //TODOLANG
         case "subscription_sharing_invalid_user", "chatpass_v2_scope_not_authorized", "chatpass_v2_invalid_authorization_context":
-            return "ChatGPT didn't accept this sign-in. Sign in again with /login chatgpt or in Dictator → Model." //TODOLANG
+            return "ChatGPT didn't accept this sign-in. Sign in again with /login chatgpt or in Dictator → Model."
         default:
             break
         }
         switch status {
         case 401:
-            return "ChatGPT didn't accept this sign-in. Sign in again with /login chatgpt or in Dictator → Model." //TODOLANG
+            return "ChatGPT didn't accept this sign-in. Sign in again with /login chatgpt or in Dictator → Model."
         case 403:
-            return "ChatGPT refused this request\(message.map { ": \($0)" } ?? ".")" //TODOLANG
+            return "ChatGPT refused this request\(message.map { ": \($0)" } ?? ".")"
         default:
-            return message ?? "ChatGPT answered \(status)." //TODOLANG
+            return message ?? "ChatGPT answered \(status)."
         }
     }
 }
@@ -338,7 +338,7 @@ public final class ResponsesStreamTranslator {
         pending.append(data)
         if pending.count > ResponsesStreamTranslator.pendingLimit {
             capped = true
-            failure = (502, "ChatGPT sent an answer Dictator couldn't read. Try again.", "unreadable") //TODOLANG
+            failure = (502, "ChatGPT sent an answer Dictator couldn't read. Try again.", "unreadable")
             pending = Data()
             return []
         }
@@ -358,7 +358,7 @@ public final class ResponsesStreamTranslator {
             if idleBytes > ResponsesStreamTranslator.idleLimit {
                 runaway = idleTypes.max { $0.value < $1.value }?.key ?? "unknown"
                 capped = true
-                failure = (502, "ChatGPT got stuck sending the same kind of data without an answer. Try again.", "runaway") //TODOLANG
+                failure = (502, "ChatGPT got stuck sending the same kind of data without an answer. Try again.", "runaway")
                 pending = Data()
                 break
             }
@@ -397,7 +397,7 @@ public final class ResponsesStreamTranslator {
             pending = Data()
         }
         if failure == nil && finishReason == nil {
-            failure = (502, transportError.map { "The ChatGPT connection broke: \($0)" } ?? "ChatGPT ended the answer early. Try again.", nil) //TODOLANG
+            failure = (502, transportError.map { "The ChatGPT connection broke: \($0)" } ?? "ChatGPT ended the answer early. Try again.", nil)
         }
         if let failure {
             if streaming && started {

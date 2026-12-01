@@ -8,7 +8,7 @@ public enum GoalCommand: Equatable {
     case invalid(String)
 
     public static let name = "goal"
-    public static let suggestion = (command: "goal", description: CoreL10n.tr("chatGoals.keep.working.until.a.goal.is.met.e")) //TODOLANG
+    public static let suggestion = (command: "goal", description: CoreL10n.tr("chatGoals.keep.working.until.a.goal.is.met.e"))
     public static let maxCondition = 4000
     public static let defaultTurns = 25
     public static let maxTurns = 100
@@ -48,15 +48,15 @@ public enum GoalCommand: Equatable {
             seconds = duration(value)
             condition.removeSubrange(range)
             if seconds == nil {
-                return .invalid(CoreL10n.tr("chatGoals.write.the.time.like.time.90m.2h.or")) //TODOLANG
+                return .invalid(CoreL10n.tr("chatGoals.write.the.time.like.time.90m.2h.or"))
             }
         }
         condition = condition.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !condition.isEmpty else {
-            return .invalid(CoreL10n.tr("chatGoals.say.what.done.looks.like.e.g.goal")) //TODOLANG
+            return .invalid(CoreL10n.tr("chatGoals.say.what.done.looks.like.e.g.goal"))
         }
         guard condition.count <= maxCondition else {
-            return .invalid(CoreL10n.tr("chatGoals.the.goal.is.too.long.keep.it.under")) //TODOLANG
+            return .invalid(CoreL10n.tr("chatGoals.the.goal.is.too.long.keep.it.under"))
         }
         let clause = clauses(condition)
         let finalTurns = max(1, min(maxTurns, turns ?? clause.turns ?? defaultTurns))
@@ -258,18 +258,18 @@ public enum GoalFailure: Equatable {
         let lowered = text.lowercased()
         let limits = ["usage limit", "rate limit", "rate limiting", "out of credits", "insufficient_quota", "credits exhausted", "http 429", "quota"]
         if limits.contains(where: lowered.contains) {
-            return CoreL10n.tr("chatGoals.the.model.provider.s.limit.is.reached.switch") //TODOLANG
+            return CoreL10n.tr("chatGoals.the.model.provider.s.limit.is.reached.switch")
         }
         let keys = ["rejected the model key", "api key was rejected", "http 401", "invalid api key", "unauthorized", "didn't accept this sign-in", "sign in again"]
         if keys.contains(where: lowered.contains) {
-            return CoreL10n.tr("chatGoals.the.model.provider.refused.the.key.or.sign") //TODOLANG
+            return CoreL10n.tr("chatGoals.the.model.provider.refused.the.key.or.sign")
         }
         return nil
     }
 }
 
 public final class ChatGoals {
-    public static let lockdownPause = CoreL10n.tr("chatGoals.lockdown.mode.is.on.in.telegram.so.the") //TODOLANG
+    public static let lockdownPause = CoreL10n.tr("chatGoals.lockdown.mode.is.on.in.telegram.so.the")
     public struct TurnResult {
         public let reply: String
         public let tools: [String]
@@ -365,14 +365,14 @@ public final class ChatGoals {
         return """
         [Goal for this chat: \(goal.condition)
         Work toward it on your own over as many turns as it takes. After each of your replies an independent check reads this conversation and decides whether the goal is met. It can't run commands or open files itself, so show the evidence in your replies: command output, test results, links or what you checked. Budget: \(goal.maxTurns) turns and \(ChatGoals.duration(TimeInterval(goal.maxSeconds))). If the goal can't be reached, say so plainly and why. Don't ask the user to confirm each step; ask only when you truly need their decision or access.]
-        """ //TODOLANG
+        """
     }
 
     public static func continuation(_ goal: ChatGoal, reason: String) -> String {
-        return "[Goal not met yet: \(reason.isEmpty ? "the check found no proof yet" : reason) Keep working toward: \(goal.condition)\nTurn \(goal.turns + 1) of \(goal.maxTurns).]" //TODOLANG
+        return "[Goal not met yet: \(reason.isEmpty ? "the check found no proof yet" : reason) Keep working toward: \(goal.condition)\nTurn \(goal.turns + 1) of \(goal.maxTurns).]"
     }
 
-    public static let checkInNote = "[Goal check-in: background work you started for this goal is still running. Check its progress: keep waiting if it's moving, and fix or stop it if it's stuck.]" //TODOLANG
+    public static let checkInNote = "[Goal check-in: background work you started for this goal is still running. Check its progress: keep waiting if it's moving, and fix or stop it if it's stuck.]"
 
     public func clear(chat: String, goal id: String? = nil) -> ChatGoal? {
         lock.lock()
@@ -572,7 +572,7 @@ public final class ChatGoals {
                 return nil
             }
         }
-        return .notMet("The check couldn't read its own answer, so keep going and show clear proof.") //TODOLANG
+        return .notMet("The check couldn't read its own answer, so keep going and show clear proof.")
     }
 
     private func continueGoal(_ chat: String, reason: String, goal id: String) {
@@ -587,15 +587,15 @@ public final class ChatGoals {
         lock.unlock()
         announce(goal)
         if goal.quietTurns >= ChatGoals.quietLimit {
-            pause(chat, CoreL10n.tr("chatGoals.the.agent.answered.times.in.a.row.without", CoreL10n.argument(goal.quietTurns)), goal: id) //TODOLANG
+            pause(chat, CoreL10n.tr("chatGoals.the.agent.answered.times.in.a.row.without", CoreL10n.argument(goal.quietTurns)), goal: id)
             return
         }
         if goal.turns >= goal.maxTurns {
-            finish(chat, .exhausted, reason: CoreL10n.tr("chatGoals.used.all.turns.last.check", CoreL10n.argument(goal.maxTurns), CoreL10n.argument(reason)), goal: id) //TODOLANG
+            finish(chat, .exhausted, reason: CoreL10n.tr("chatGoals.used.all.turns.last.check", CoreL10n.argument(goal.maxTurns), CoreL10n.argument(reason)), goal: id)
             return
         }
         if goal.elapsed(now: now()) >= TimeInterval(goal.maxSeconds) {
-            finish(chat, .exhausted, reason: CoreL10n.tr("chatGoals.used.the.budget.last.check", CoreL10n.argument(ChatGoals.duration(TimeInterval(goal.maxSeconds))), CoreL10n.argument(reason)), goal: id) //TODOLANG
+            finish(chat, .exhausted, reason: CoreL10n.tr("chatGoals.used.the.budget.last.check", CoreL10n.argument(ChatGoals.duration(TimeInterval(goal.maxSeconds))), CoreL10n.argument(reason)), goal: id)
             return
         }
         run(chat, text: ChatGoals.continuation(goal, reason: reason), goal: id)
@@ -639,7 +639,7 @@ public final class ChatGoals {
             saveLocked()
             lock.unlock()
             guard attempt <= ChatGoals.retryLimit else {
-                pause(chat, CoreL10n.tr("chatGoals.the.agent.kept.failing.to.answer.after.tries", CoreL10n.argument(ChatGoals.retryLimit)), goal: current) //TODOLANG
+                pause(chat, CoreL10n.tr("chatGoals.the.agent.kept.failing.to.answer.after.tries", CoreL10n.argument(ChatGoals.retryLimit)), goal: current)
                 return
             }
             let delay = ChatGoals.retryDelays[min(attempt - 1, ChatGoals.retryDelays.count - 1)]
@@ -652,7 +652,7 @@ public final class ChatGoals {
         case .stop:
             _ = clear(chat: chat, goal: id)
         case let .clear(message):
-            finish(chat, .failed, reason: CoreL10n.tr("chatGoals.the.goal.stopped.after.an.error.it.can", CoreL10n.argument(message)), goal: id) //TODOLANG
+            finish(chat, .failed, reason: CoreL10n.tr("chatGoals.the.goal.stopped.after.an.error.it.can", CoreL10n.argument(message)), goal: id)
         }
     }
 
@@ -668,7 +668,7 @@ public final class ChatGoals {
         saveLocked()
         lock.unlock()
         journal.log("goals", "chat \(chat): goal paused: \(reason)")
-        post(chat, CoreL10n.tr("chatGoals.goal.paused", CoreL10n.argument(reason))) //TODOLANG
+        post(chat, CoreL10n.tr("chatGoals.goal.paused", CoreL10n.argument(reason)))
         announce(goal)
     }
 
@@ -684,17 +684,17 @@ public final class ChatGoals {
         finished[chat] = goal
         saveLocked()
         lock.unlock()
-        let summary = CoreL10n.tr("chatGoals.value", CoreL10n.argument(CoreL10n.tr("common.turn.count", goal.turns)), CoreL10n.argument(ChatGoals.duration(goal.elapsed(now: now())))) //TODOLANG
+        let summary = CoreL10n.tr("chatGoals.value", CoreL10n.argument(CoreL10n.tr("common.turn.count", goal.turns)), CoreL10n.argument(ChatGoals.duration(goal.elapsed(now: now()))))
         let text: String
         switch status {
         case .achieved:
-            text = CoreL10n.tr("chatGoals.goal.achieved", CoreL10n.argument(ChatGoals.short(goal.condition)), CoreL10n.argument(reason), CoreL10n.argument(summary)) //TODOLANG
+            text = CoreL10n.tr("chatGoals.goal.achieved", CoreL10n.argument(ChatGoals.short(goal.condition)), CoreL10n.argument(reason), CoreL10n.argument(summary))
         case .impossible:
-            text = CoreL10n.tr("chatGoals.goal.can.t.be.met", CoreL10n.argument(reason), CoreL10n.argument(summary)) //TODOLANG
+            text = CoreL10n.tr("chatGoals.goal.can.t.be.met", CoreL10n.argument(reason), CoreL10n.argument(summary))
         case .exhausted:
-            text = CoreL10n.tr("chatGoals.goal.stopped.summary", CoreL10n.argument(reason), CoreL10n.argument(summary)) //TODOLANG
+            text = CoreL10n.tr("chatGoals.goal.stopped.summary", CoreL10n.argument(reason), CoreL10n.argument(summary))
         default:
-            text = CoreL10n.tr("chatGoals.goal.stopped", CoreL10n.argument(reason)) //TODOLANG
+            text = CoreL10n.tr("chatGoals.goal.stopped", CoreL10n.argument(reason))
         }
         journal.log("goals", "chat \(chat): goal \(status.rawValue) after \(goal.turns) \(goal.turns == 1 ? "turn" : "turns") · \(ChatGoals.duration(goal.elapsed(now: now())))")
         post(chat, text)
@@ -710,7 +710,7 @@ public final class ChatGoals {
         let current = now()
         if goal.elapsed(now: current) >= TimeInterval(goal.maxSeconds) {
             lock.unlock()
-            finish(chat, .exhausted, reason: CoreL10n.tr("chatGoals.used.the.budget.while.background.work.was.still", CoreL10n.argument(ChatGoals.duration(TimeInterval(goal.maxSeconds)))), goal: id) //TODOLANG
+            finish(chat, .exhausted, reason: CoreL10n.tr("chatGoals.used.the.budget.while.background.work.was.still", CoreL10n.argument(ChatGoals.duration(TimeInterval(goal.maxSeconds)))), goal: id)
             return
         }
         let since = goal.waitingSince ?? current
@@ -787,23 +787,23 @@ public final class ChatGoals {
             if let paused = goal.pausedReason {
                 parts.append(paused)
             } else if let reason = goal.lastReason {
-                parts.append(CoreL10n.tr("chatGoals.last.check", CoreL10n.argument(reason))) //TODOLANG
+                parts.append(CoreL10n.tr("chatGoals.last.check", CoreL10n.argument(reason)))
             }
-            parts.append(CoreL10n.tr("chatGoals.goal.clear.stops.it")) //TODOLANG
+            parts.append(CoreL10n.tr("chatGoals.goal.clear.stops.it"))
             return parts.joined(separator: "\n")
         }
         if let last = lastFinished(chat: chat) {
             let word: String
             switch last.status {
-            case .achieved: word = CoreL10n.tr("chatGoals.achieved") //TODOLANG
-            case .impossible: word = CoreL10n.tr("chatGoals.couldn.t.be.met") //TODOLANG
-            case .exhausted: word = CoreL10n.tr("chatGoals.ran.out.of.budget") //TODOLANG
-            case .failed: word = CoreL10n.tr("chatGoals.stopped.after.an.error") //TODOLANG
-            default: word = CoreL10n.tr("common.stopped.title") //TODOLANG
+            case .achieved: word = CoreL10n.tr("chatGoals.achieved")
+            case .impossible: word = CoreL10n.tr("chatGoals.couldn.t.be.met")
+            case .exhausted: word = CoreL10n.tr("chatGoals.ran.out.of.budget")
+            case .failed: word = CoreL10n.tr("chatGoals.stopped.after.an.error")
+            default: word = CoreL10n.tr("common.stopped.title")
             }
-            return CoreL10n.tr("chatGoals.no.goal.is.set.the.last.one.after", CoreL10n.argument(last.condition), CoreL10n.argument(word), CoreL10n.argument(CoreL10n.tr("common.turn.count", last.turns)), CoreL10n.argument(ChatGoals.duration(last.elapsed(now: current))), CoreL10n.argument(last.lastReason.map { "\n\($0)" } ?? "")) //TODOLANG
+            return CoreL10n.tr("chatGoals.no.goal.is.set.the.last.one.after", CoreL10n.argument(last.condition), CoreL10n.argument(word), CoreL10n.argument(CoreL10n.tr("common.turn.count", last.turns)), CoreL10n.argument(ChatGoals.duration(last.elapsed(now: current))), CoreL10n.argument(last.lastReason.map { "\n\($0)" } ?? ""))
         }
-        return CoreL10n.tr("chatGoals.no.goal.is.set.try.goal.all.tests") //TODOLANG
+        return CoreL10n.tr("chatGoals.no.goal.is.set.try.goal.all.tests")
     }
 
     private func announce(_ goal: ChatGoal) {

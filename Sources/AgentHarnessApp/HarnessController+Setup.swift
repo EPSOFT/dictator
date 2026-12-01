@@ -107,7 +107,7 @@ extension HarnessController {
                 return (403, ["error": "only Dictator's built-in plugins can be installed from setup; the user adds other plugins in Dictator → Plugins"])
             }
             let name = SetupPlugins.name(id)
-            guard harness.confirmMacScript(MacConfirmation(script: "harness", title: CoreL10n.tr("setupScope.let.an.ai.agent.install", CoreL10n.argument(name)), text: CoreL10n.tr("setupScope.the.dictator.setup.tool.asks.to.install", CoreL10n.argument(name)))) else { //TODOLANG
+            guard harness.confirmMacScript(MacConfirmation(script: "harness", title: CoreL10n.tr("setupScope.let.an.ai.agent.install", CoreL10n.argument(name)), text: CoreL10n.tr("setupScope.the.dictator.setup.tool.asks.to.install", CoreL10n.argument(name)))) else {
                 return (403, ["error": "the user declined on the Mac"])
             }
             switch kind {
@@ -140,9 +140,9 @@ extension HarnessController {
             snapshot.telegramProblem = nil
         }
         snapshot.permissions = [
-            SetupSnapshot.MacPermission("accessibility", "Accessibility", MacAccess.isTrusted ? .granted : .denied, purpose: "Dictation types into other apps with it, and the agent uses it to work with the Mac's apps."), //TODOLANG
-            SetupSnapshot.MacPermission("microphone", "Microphone", HarnessController.microphoneState(), purpose: "Dictation and voice messages need the microphone."), //TODOLANG
-            SetupSnapshot.MacPermission("speech", "Speech Recognition", HarnessController.speechState(), purpose: "Apple's on-device speech recognition for dictation.") //TODOLANG
+            SetupSnapshot.MacPermission("accessibility", "Accessibility", MacAccess.isTrusted ? .granted : .denied, purpose: "Dictation types into other apps with it, and the agent uses it to work with the Mac's apps."),
+            SetupSnapshot.MacPermission("microphone", "Microphone", HarnessController.microphoneState(), purpose: "Dictation and voice messages need the microphone."),
+            SetupSnapshot.MacPermission("speech", "Speech Recognition", HarnessController.speechState(), purpose: "Apple's on-device speech recognition for dictation.")
         ]
         let readiness = DictationController.shared.readiness
         switch readiness {
@@ -250,10 +250,10 @@ extension HarnessController {
             MacAccess.prompt()
         case "microphone" where HarnessController.microphoneState() == .notDetermined:
             AVCaptureDevice.requestAccess(for: .audio) { _ in }
-            return (200, ["opened": "prompt", "humanAction": "Click Allow when macOS asks whether Dictator may use the microphone."]) //TODOLANG
+            return (200, ["opened": "prompt", "humanAction": "Click Allow when macOS asks whether Dictator may use the microphone."])
         case "speech" where HarnessController.speechState() == .notDetermined:
             SFSpeechRecognizer.requestAuthorization { _ in }
-            return (200, ["opened": "prompt", "humanAction": "Click Allow when macOS asks whether Dictator may use speech recognition."]) //TODOLANG
+            return (200, ["opened": "prompt", "humanAction": "Click Allow when macOS asks whether Dictator may use speech recognition."])
         default:
             break
         }

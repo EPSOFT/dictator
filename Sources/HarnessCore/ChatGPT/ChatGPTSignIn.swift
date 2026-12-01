@@ -88,8 +88,8 @@ public final class ChatGPTLoopback {
     }
 
     static func page(succeeded: Bool, product: String = "ChatGPT") -> String {
-        let title = succeeded ? CoreL10n.tr("chatGPTSignIn.signed.in.to", CoreL10n.argument(product)) : CoreL10n.tr("chatGPTSignIn.sign.in.didn.t.finish") //TODOLANG
-        let text = succeeded ? (product == "ChatGPT" ? CoreL10n.tr("chatGPTSignIn.dictator.can.use.your.chatgpt.plan.now.you") : CoreL10n.tr("chatGPTSignIn.dictator.is.connected.to.you.can.close.this", CoreL10n.argument(product))) : CoreL10n.tr("chatGPTSignIn.go.back.to.dictator.or.telegram.and.try") //TODOLANG
+        let title = succeeded ? CoreL10n.tr("chatGPTSignIn.signed.in.to", CoreL10n.argument(product)) : CoreL10n.tr("chatGPTSignIn.sign.in.didn.t.finish")
+        let text = succeeded ? (product == "ChatGPT" ? CoreL10n.tr("chatGPTSignIn.dictator.can.use.your.chatgpt.plan.now.you") : CoreL10n.tr("chatGPTSignIn.dictator.is.connected.to.you.can.close.this", CoreL10n.argument(product))) : CoreL10n.tr("chatGPTSignIn.go.back.to.dictator.or.telegram.and.try")
         return "<!doctype html><meta charset=utf-8><title>\(title)</title><body style=\"font:16px -apple-system,sans-serif;display:grid;place-items:center;height:90vh;color:#222\"><div style=\"text-align:center\"><h2>\(title)</h2><p>\(text)</p></div>"
     }
 }
@@ -131,7 +131,7 @@ public final class ChatGPTSignIn {
         lock.lock()
         guard !running else {
             lock.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTSignIn.a.chatgpt.sign.in.is.already.open.in"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTSignIn.a.chatgpt.sign.in.is.already.open.in")))
         }
         running = true
         cancelRequested = false
@@ -159,7 +159,7 @@ public final class ChatGPTSignIn {
             defer { self.lock.unlock() }
             return self.cancelRequested
         }) else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTSignIn.the.chatgpt.sign.in.wasn.t.finished.in"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTSignIn.the.chatgpt.sign.in.wasn.t.finished.in")))
         }
         return account.completeSignIn(authorization, callback: query)
     }

@@ -82,62 +82,62 @@ public struct PluginInstallProgress: Equatable {
 
     public var label: String {
         switch stage {
-        case .waiting: return CoreL10n.tr("pluginInstallProgress.waiting.for.the.agent.to.finish.its.task") //TODOLANG
-        case .stopping: return CoreL10n.tr("pluginInstallProgress.stopping.the.agent") //TODOLANG
-        case .preparing: return CoreL10n.tr("pluginInstallProgress.preparing.the.vm.disk") //TODOLANG
-        case .booting: return CoreL10n.tr("pluginInstallProgress.starting.the.install.vm") //TODOLANG
-        case .network: return CoreL10n.tr("pluginInstallProgress.waiting.for.the.network") //TODOLANG
-        case .installing: return note.map { CoreL10n.diagnostic($0).prefix(1).uppercased() + CoreL10n.diagnostic($0).dropFirst() + "…" } ?? CoreL10n.tr("plugin.installing.named", name) //TODOLANG
-        case .environment: return CoreL10n.tr("pluginInstallProgress.creating.the.python.environment") //TODOLANG
+        case .waiting: return CoreL10n.tr("pluginInstallProgress.waiting.for.the.agent.to.finish.its.task")
+        case .stopping: return CoreL10n.tr("pluginInstallProgress.stopping.the.agent")
+        case .preparing: return CoreL10n.tr("pluginInstallProgress.preparing.the.vm.disk")
+        case .booting: return CoreL10n.tr("pluginInstallProgress.starting.the.install.vm")
+        case .network: return CoreL10n.tr("pluginInstallProgress.waiting.for.the.network")
+        case .installing: return note.map { CoreL10n.diagnostic($0).prefix(1).uppercased() + CoreL10n.diagnostic($0).dropFirst() + "…" } ?? CoreL10n.tr("plugin.installing.named", name)
+        case .environment: return CoreL10n.tr("pluginInstallProgress.creating.the.python.environment")
         case .pip:
             if let bytes, bytes > 0 {
-                return CoreL10n.tr("pluginInstallProgress.installing.faster.whisper.mb.so.far", CoreL10n.argument(PluginInstallProgress.localizedMegabytes(bytes))) //TODOLANG
+                return CoreL10n.tr("pluginInstallProgress.installing.faster.whisper.mb.so.far", CoreL10n.argument(PluginInstallProgress.localizedMegabytes(bytes)))
             }
-            return CoreL10n.tr("pluginInstallProgress.installing.faster.whisper") //TODOLANG
+            return CoreL10n.tr("pluginInstallProgress.installing.faster.whisper")
         case .model:
             if let bytes, let total, total > 0 {
-                return CoreL10n.tr("pluginInstallProgress.downloading.the.speech.model.of.mb", CoreL10n.argument(PluginInstallProgress.localizedMegabytes(min(bytes, total))), CoreL10n.argument(PluginInstallProgress.localizedMegabytes(total))) //TODOLANG
+                return CoreL10n.tr("pluginInstallProgress.downloading.the.speech.model.of.mb", CoreL10n.argument(PluginInstallProgress.localizedMegabytes(min(bytes, total))), CoreL10n.argument(PluginInstallProgress.localizedMegabytes(total)))
             }
-            return CoreL10n.tr("pluginInstallProgress.downloading.the.speech.model") //TODOLANG
-        case .service: return CoreL10n.tr("pluginInstallProgress.starting.the.transcription.service") //TODOLANG
-        case .restarting: return CoreL10n.tr("pluginInstallProgress.starting.the.agent") //TODOLANG
-        case .done: return CoreL10n.tr("pluginInstallProgress.is.installed", CoreL10n.argument(name)) //TODOLANG
-        case .failed: return message.map { CoreL10n.diagnostic($0) } ?? CoreL10n.tr("pluginInstallProgress.couldn.t.be.installed", CoreL10n.argument(name)) //TODOLANG
-        case .cancelled: return CoreL10n.tr("pluginInstallProgress.install.cancelled") //TODOLANG
+            return CoreL10n.tr("pluginInstallProgress.downloading.the.speech.model")
+        case .service: return CoreL10n.tr("pluginInstallProgress.starting.the.transcription.service")
+        case .restarting: return CoreL10n.tr("pluginInstallProgress.starting.the.agent")
+        case .done: return CoreL10n.tr("pluginInstallProgress.is.installed", CoreL10n.argument(name))
+        case .failed: return message.map { CoreL10n.diagnostic($0) } ?? CoreL10n.tr("pluginInstallProgress.couldn.t.be.installed", CoreL10n.argument(name))
+        case .cancelled: return CoreL10n.tr("pluginInstallProgress.install.cancelled")
         }
     }
 
     public var englishLabel: String {
         switch stage {
-        case .waiting: return "Waiting for the agent to finish its task…" //TODOLANG
-        case .stopping: return "Stopping the agent…" //TODOLANG
-        case .preparing: return "Preparing the VM disk…" //TODOLANG
-        case .booting: return "Starting the install VM…" //TODOLANG
-        case .network: return "Waiting for the network…" //TODOLANG
-        case .installing: return note.map { $0.prefix(1).uppercased() + $0.dropFirst() + "…" } ?? "Installing \(name)…" //TODOLANG
-        case .environment: return "Creating the Python environment…" //TODOLANG
+        case .waiting: return "Waiting for the agent to finish its task…"
+        case .stopping: return "Stopping the agent…"
+        case .preparing: return "Preparing the VM disk…"
+        case .booting: return "Starting the install VM…"
+        case .network: return "Waiting for the network…"
+        case .installing: return note.map { $0.prefix(1).uppercased() + $0.dropFirst() + "…" } ?? "Installing \(name)…"
+        case .environment: return "Creating the Python environment…"
         case .pip:
             if let bytes, bytes > 0 {
-                return "Installing faster-whisper (\(PluginInstallProgress.megabytes(bytes)) MB so far)…" //TODOLANG
+                return "Installing faster-whisper (\(PluginInstallProgress.megabytes(bytes)) MB so far)…"
             }
-            return "Installing faster-whisper…" //TODOLANG
+            return "Installing faster-whisper…"
         case .model:
             if let bytes, let total, total > 0 {
-                return "Downloading the speech model (\(PluginInstallProgress.megabytes(min(bytes, total))) of \(PluginInstallProgress.megabytes(total)) MB)…" //TODOLANG
+                return "Downloading the speech model (\(PluginInstallProgress.megabytes(min(bytes, total))) of \(PluginInstallProgress.megabytes(total)) MB)…"
             }
-            return "Downloading the speech model…" //TODOLANG
-        case .service: return "Starting the transcription service…" //TODOLANG
-        case .restarting: return "Starting the agent…" //TODOLANG
-        case .done: return "\(name) is installed" //TODOLANG
-        case .failed: return message ?? "\(name) couldn't be installed" //TODOLANG
-        case .cancelled: return "Install cancelled" //TODOLANG
+            return "Downloading the speech model…"
+        case .service: return "Starting the transcription service…"
+        case .restarting: return "Starting the agent…"
+        case .done: return "\(name) is installed"
+        case .failed: return message ?? "\(name) couldn't be installed"
+        case .cancelled: return "Install cancelled"
         }
     }
     public var step: String? {
         guard isActive, disks > 1, [.preparing, .booting, .network, .installing, .environment, .pip, .model, .service].contains(stage) else {
             return nil
         }
-        return disk == 1 ? CoreL10n.tr("pluginInstallProgress.step.1.of.the.clean.vm.snapshot", CoreL10n.argument(disks)) : CoreL10n.tr("pluginInstallProgress.step.of.the.agent.s.current.disk", CoreL10n.argument(disk), CoreL10n.argument(disks)) //TODOLANG
+        return disk == 1 ? CoreL10n.tr("pluginInstallProgress.step.1.of.the.clean.vm.snapshot", CoreL10n.argument(disks)) : CoreL10n.tr("pluginInstallProgress.step.of.the.agent.s.current.disk", CoreL10n.argument(disk), CoreL10n.argument(disks))
     }
 
     public struct Marker: Equatable {

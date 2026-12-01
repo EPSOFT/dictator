@@ -34,18 +34,18 @@ final class HomePageState {
 
 enum HomeSettingsPage {
     private static let gray = NSColor(white: 0.62, alpha: 1)
-    private static let examples = [L10n.tr("homePage.summarize.my.unread.chats"), L10n.tr("homePage.remind.me.tomorrow.at.9.to.call.anna"), L10n.tr("homePage.find.the.pdf.max.sent.me.last.week")] //TODOLANG
+    private static let examples = [L10n.tr("homePage.summarize.my.unread.chats"), L10n.tr("homePage.remind.me.tomorrow.at.9.to.call.anna"), L10n.tr("homePage.find.the.pdf.max.sent.me.last.week")]
 
     @MainActor
     static func status(_ controller: HarnessController) -> String {
         if !(controller.paired && controller.hasModelKey && controller.isProvisioned), controller.unavailable == nil {
             if setupFailure(controller) != nil {
-                return L10n.tr("homePage.setup.needs.attention") //TODOLANG
+                return L10n.tr("homePage.setup.needs.attention")
             }
             if signedOut(controller) {
-                return L10n.tr("homePage.sign.in.to.chatgpt.again") //TODOLANG
+                return L10n.tr("homePage.sign.in.to.chatgpt.again")
             }
-            return controller.phase == .provisioning ? L10n.tr("harnessController.getting.ready") : L10n.tr("homePage.not.set.up.yet") //TODOLANG
+            return controller.phase == .provisioning ? L10n.tr("harnessController.getting.ready") : L10n.tr("homePage.not.set.up.yet")
         }
         if let step = controller.agentUpdateStep {
             return [controller.phaseTitle, step.title].joined(separator: " · ")
@@ -59,7 +59,7 @@ enum HomeSettingsPage {
     @MainActor
     static func pluginsSummary(_ controller: HarnessController) -> String {
         let count = controller.installedPlugins.count + controller.installedIntegrations.count
-        return count == 0 ? L10n.tr("homePage.none.yet") : L10n.tr("home.plugins.installed", count) //TODOLANG
+        return count == 0 ? L10n.tr("homePage.none.yet") : L10n.tr("home.plugins.installed", count)
     }
 
     static func incidentTime(_ incident: HarnessIncident) -> String {
@@ -73,20 +73,20 @@ enum HomeSettingsPage {
 
     static func problemSummary(_ problem: TelegramAppProblem) -> String {
         switch problem {
-        case .notInstalled: return L10n.tr("homePage.needs.its.telegram.build") //TODOLANG
-        case .wrongBuildRunning: return L10n.tr("homePage.wrong.telegram.build") //TODOLANG
-        case .refused: return L10n.tr("homePage.not.trusted") //TODOLANG
+        case .notInstalled: return L10n.tr("homePage.needs.its.telegram.build")
+        case .wrongBuildRunning: return L10n.tr("homePage.wrong.telegram.build")
+        case .refused: return L10n.tr("homePage.not.trusted")
         }
     }
 
     static func problemTitle(_ problem: TelegramAppProblem) -> String {
         switch problem {
         case let .notInstalled(others):
-            return others.isEmpty ? L10n.tr("homePage.install.telegram.for.dictator") : L10n.tr("homePage.this.telegram.can.t.connect.to.dictator") //TODOLANG
+            return others.isEmpty ? L10n.tr("homePage.install.telegram.for.dictator") : L10n.tr("homePage.this.telegram.can.t.connect.to.dictator")
         case .wrongBuildRunning:
-            return L10n.tr("homePage.this.telegram.can.t.connect.to.dictator") //TODOLANG
+            return L10n.tr("homePage.this.telegram.can.t.connect.to.dictator")
         case .refused:
-            return L10n.tr("homePage.dictator.doesn.t.trust.this.telegram") //TODOLANG
+            return L10n.tr("homePage.dictator.doesn.t.trust.this.telegram")
         }
     }
 
@@ -94,17 +94,17 @@ enum HomeSettingsPage {
         switch problem {
         case let .notInstalled(others):
             if others.isEmpty {
-                return L10n.tr("homePage.dictator.works.with.its.own.telegram.build.download") //TODOLANG
+                return L10n.tr("homePage.dictator.works.with.its.own.telegram.build.download")
             }
             let names = Array(Set(others.map(\.title))).sorted().joined(separator: ", ")
-            return L10n.tr("homePage.on.this.mac.has.no.dictator.support.install", L10n.argument(names)) //TODOLANG
+            return L10n.tr("homePage.on.this.mac.has.no.dictator.support.install", L10n.argument(names))
         case let .wrongBuildRunning(app, harness):
             if let harness {
-                return L10n.tr("homePage.is.open.but.only.the.telegram.build.for", L10n.argument(app.title), L10n.argument(harness.url.deletingLastPathComponent().path)) //TODOLANG
+                return L10n.tr("homePage.is.open.but.only.the.telegram.build.for", L10n.argument(app.title), L10n.argument(harness.url.deletingLastPathComponent().path))
             }
-            return L10n.tr("homePage.is.open.but.only.the.telegram.build.for.442", L10n.argument(app.title)) //TODOLANG
+            return L10n.tr("homePage.is.open.but.only.the.telegram.build.for.442", L10n.argument(app.title))
         case let .refused(app):
-            return L10n.tr("homePage.isn.t.signed.by.telegram.or.it.changed", L10n.argument(app.title)) //TODOLANG
+            return L10n.tr("homePage.isn.t.signed.by.telegram.or.it.changed", L10n.argument(app.title))
         }
     }
 
@@ -122,18 +122,18 @@ enum HomeSettingsPage {
     private static func modelStep(_ controller: HarnessController, _ state: HomePageState, _ open: @escaping (Section, String?) -> Void, _ invalidate: @escaping () -> Void) -> SetupStep {
         if controller.hasModelKey {
             state.signInError = nil
-            return SetupStep(state: .done, title: L10n.tr("homePage.choose.the.ai.it.thinks.with"), detail: [controller.providerTitle, controller.model].filter { !$0.isEmpty }.joined(separator: " · ")) //TODOLANG
+            return SetupStep(state: .done, title: L10n.tr("homePage.choose.the.ai.it.thinks.with"), detail: [controller.providerTitle, controller.model].filter { !$0.isEmpty }.joined(separator: " · "))
         }
         guard signedOut(controller), let provider = LLMProviders.provider(id: controller.provider), provider.signIn else {
-            return SetupStep(state: .todo, title: L10n.tr("homePage.choose.the.ai.it.thinks.with"), detail: L10n.tr("homePage.sign.in.with.chatgpt.or.use.an.api"), accessory: .primary(L10n.tr("homePage.choose"), enabled: true, { open(.model, nil) })) //TODOLANG
+            return SetupStep(state: .todo, title: L10n.tr("homePage.choose.the.ai.it.thinks.with"), detail: L10n.tr("homePage.sign.in.with.chatgpt.or.use.an.api"), accessory: .primary(L10n.tr("homePage.choose"), enabled: true, { open(.model, nil) }))
         }
-        let title = L10n.tr("homePage.sign.in.to.chatgpt.again") //TODOLANG
+        let title = L10n.tr("homePage.sign.in.to.chatgpt.again")
         if state.signingIn {
-            return SetupStep(state: .working, title: title, detail: L10n.tr("homePage.finish.the.sign.in.in.your.browser"), accessory: .spinner) //TODOLANG
+            return SetupStep(state: .working, title: title, detail: L10n.tr("homePage.finish.the.sign.in.in.your.browser"), accessory: .spinner)
         }
         let who = controller.accounts.first { $0.provider.id == provider.id }?.detail.map { " (\($0))" } ?? ""
-        let detail = state.signInError ?? L10n.tr("homePage.this.mac.is.no.longer.signed.in.to", L10n.argument(who)) //TODOLANG
-        return SetupStep(state: .failed, title: title, detail: detail, accessory: .primary(L10n.tr("homePage.sign.in"), enabled: true, { //TODOLANG
+        let detail = state.signInError ?? L10n.tr("homePage.this.mac.is.no.longer.signed.in.to", L10n.argument(who))
+        return SetupStep(state: .failed, title: title, detail: detail, accessory: .primary(L10n.tr("homePage.sign.in"), enabled: true, {
             state.signingIn = true
             state.signInError = nil
             invalidate()
@@ -170,14 +170,14 @@ enum HomeSettingsPage {
         let hinted = done && SettingsMotion.enabled
         hero(&entries, controller, done, finishing, hinted)
         if hinted {
-            entries.note("heroHint", L10n.tr("homePage.drag.the.brain.to.get.a.tip")) //TODOLANG
+            entries.note("heroHint", L10n.tr("homePage.drag.the.brain.to.get.a.tip"))
         }
         if let problem = controller.telegramAppProblem {
             let action: SettingsAccessory
             if case let .wrongBuildRunning(app, harness?) = problem {
-                action = .primary(L10n.tr("homePage.quit.and.open.the.dictator.build"), enabled: true, { controller.switchToHarnessTelegram(from: app, to: harness) }) //TODOLANG
+                action = .primary(L10n.tr("homePage.quit.and.open.the.dictator.build"), enabled: true, { controller.switchToHarnessTelegram(from: app, to: harness) })
             } else {
-                action = .primary(L10n.tr("homePage.get.telegram.for.dictator"), enabled: true, { controller.getTelegramForTeleharness() }) //TODOLANG
+                action = .primary(L10n.tr("homePage.get.telegram.for.dictator"), enabled: true, { controller.getTelegramForTeleharness() })
             }
             entries.gap("problemGap", 8)
             entries.block([
@@ -187,8 +187,8 @@ enum HomeSettingsPage {
         }
         if controller.lockdown {
             entries.gap("lockdownGap", 8)
-            let lines = [L10n.tr("computerPage.turned.on.in.telegram.settings.privacy.and.security")] + LockdownPolicy.localizedDisabledSummary.map { "–  \($0)" } //TODOLANG
-            entries.block([SettingsRowSpec("lockdown", 0, icon: ("lock.shield.fill", SettingsColors.violet), title: L10n.tr("computerPage.lockdown.mode.is.on"), subtitle: lines.joined(separator: "\n"), bold: true)]) //TODOLANG
+            let lines = [L10n.tr("computerPage.turned.on.in.telegram.settings.privacy.and.security")] + LockdownPolicy.localizedDisabledSummary.map { "–  \($0)" }
+            entries.block([SettingsRowSpec("lockdown", 0, icon: ("lock.shield.fill", SettingsColors.violet), title: L10n.tr("computerPage.lockdown.mode.is.on"), subtitle: lines.joined(separator: "\n"), bold: true)])
         }
         if !done {
             setup(&entries, controller, state, finishing, open, invalidate)
@@ -200,9 +200,9 @@ enum HomeSettingsPage {
         if !controller.crashReports.isEmpty {
             let count = controller.crashReports.count
             entries.gap("crashGap", 8)
-            entries.block([SettingsRowSpec("crash", count, icon: ("exclamationmark.triangle.fill", SettingsColors.amber), title: count == 1 ? L10n.tr("homePage.dictator.quit.unexpectedly") : L10n.tr("homePage.dictator.quit.unexpectedly.times", count), subtitle: L10n.tr("homePage.telegram.offers.to.send.the.report.at.the"), bold: true, accessory: .group([ //TODOLANG
-                .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissCrashReports() }), //TODOLANG
-                .primary(L10n.tr("homePage.open.telegram"), enabled: true, { controller.sendCrashReportsFromTelegram() }) //TODOLANG
+            entries.block([SettingsRowSpec("crash", count, icon: ("exclamationmark.triangle.fill", SettingsColors.amber), title: count == 1 ? L10n.tr("homePage.dictator.quit.unexpectedly") : L10n.tr("homePage.dictator.quit.unexpectedly.times", count), subtitle: L10n.tr("homePage.telegram.offers.to.send.the.report.at.the"), bold: true, accessory: .group([
+                .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissCrashReports() }),
+                .primary(L10n.tr("homePage.open.telegram"), enabled: true, { controller.sendCrashReportsFromTelegram() })
             ]))])
         }
         if !controller.incidents.isEmpty {
@@ -210,14 +210,14 @@ enum HomeSettingsPage {
         }
         if done {
             stats(&entries, controller, open)
-            entries.note("footer", L10n.tr("homePage.the.agent.runs.in.its.own.linux.vm", L10n.argument(controller.internet ? "" : L10n.tr("common.withoutNetwork")))) //TODOLANG
+            entries.note("footer", L10n.tr("homePage.the.agent.runs.in.its.own.linux.vm", L10n.argument(controller.internet ? "" : L10n.tr("common.withoutNetwork"))))
             if controller.installedPlugins.contains(HarnessPlugins.desktopId), let machine = controller.displayMachine {
                 let detached = controller.desktopDetached
                 entries.gap("desktopGap", 12)
                 entries.add("desktopPreview", [ObjectIdentifier(machine) as AnyHashable, detached]) { SettingsDesktopItem($0, id: $1, machine: detached ? nil : machine, open: { DesktopWindowHost.show(from: detached ? nil : $0) }) }
             }
             guard controller.rehearsal == nil else {
-                entries.note("rehearsalNote", L10n.tr("homePage.in.the.app.the.settings.block.and.the")) //TODOLANG
+                entries.note("rehearsalNote", L10n.tr("homePage.in.the.app.the.settings.block.and.the"))
                 return
             }
             presence(&entries, controller, invalidate)
@@ -247,30 +247,30 @@ enum HomeSettingsPage {
             AppPresence.setMenuBarOnly(value)
             invalidate()
         }
-        entries.caption("presenceCaption", L10n.tr("homePage.settings")) //TODOLANG
+        entries.caption("presenceCaption", L10n.tr("homePage.settings"))
         entries.block([
-            SettingsRowSpec("openAtLogin", login, icon: ("power", SettingsColors.accent), title: L10n.tr("homePage.open.at.login"), subtitle: L10n.tr("homePage.dictator.starts.when.you.log.in.to.this"), accessory: .toggle(login, enabled: true, changeLogin)), //TODOLANG
-            SettingsRowSpec("keepMacAwake", awake, icon: ("sun.max", SettingsColors.accent), title: L10n.tr("homePage.keep.mac.awake"), subtitle: L10n.tr("homePage.prevents.idle.sleep.the.display.can.turn.off"), accessory: .toggle(awake, enabled: true, changeAwake)), //TODOLANG
-            SettingsRowSpec("menuBarOnly", menuBar, icon: ("menubar.rectangle", SettingsColors.accent), title: L10n.tr("homePage.keep.in.the.menu.bar.only"), subtitle: L10n.tr("homePage.dictator.leaves.the.dock.and.stays.as.an"), accessory: .toggle(menuBar, enabled: true, changeMenuBar)) //TODOLANG
+            SettingsRowSpec("openAtLogin", login, icon: ("power", SettingsColors.accent), title: L10n.tr("homePage.open.at.login"), subtitle: L10n.tr("homePage.dictator.starts.when.you.log.in.to.this"), accessory: .toggle(login, enabled: true, changeLogin)),
+            SettingsRowSpec("keepMacAwake", awake, icon: ("sun.max", SettingsColors.accent), title: L10n.tr("homePage.keep.mac.awake"), subtitle: L10n.tr("homePage.prevents.idle.sleep.the.display.can.turn.off"), accessory: .toggle(awake, enabled: true, changeAwake)),
+            SettingsRowSpec("menuBarOnly", menuBar, icon: ("menubar.rectangle", SettingsColors.accent), title: L10n.tr("homePage.keep.in.the.menu.bar.only"), subtitle: L10n.tr("homePage.dictator.leaves.the.dock.and.stays.as.an"), accessory: .toggle(menuBar, enabled: true, changeMenuBar))
         ])
     }
 
     @MainActor
     private static func hero(_ entries: inout SettingsEntries, _ controller: HarnessController, _ done: Bool, _ finishing: Bool, _ noted: Bool) {
-        let status = finishing ? L10n.tr("harnessController.starting.the.agent") : status(controller) //TODOLANG
+        let status = finishing ? L10n.tr("harnessController.starting.the.agent") : status(controller)
         var accessories: [SettingsAccessory] = []
         if done {
             accessories.append(primary(controller))
         }
         var menu = [
-            SettingsMenuAction(title: controller.isProvisioned ? L10n.tr("homePage.rebuild.the.agent.s.computer") : L10n.tr("homePage.set.up.the.agent.s.computer"), enabled: !controller.isBusy && !controller.isRunning, action: { controller.provision(thenStart: true) }), //TODOLANG
-            SettingsMenuAction(title: L10n.tr("homePage.reset.agent.memory"), enabled: !controller.isRunning, destructive: true, action: { //TODOLANG
-                SettingsAlert.confirm(L10n.tr("homePage.reset.the.agent.s.memory"), L10n.tr("homePage.the.agent.s.disk.and.chat.sessions.are"), ok: L10n.tr("hUDLabView.reset"), destructive: true) { controller.resetAgent() } //TODOLANG
+            SettingsMenuAction(title: controller.isProvisioned ? L10n.tr("homePage.rebuild.the.agent.s.computer") : L10n.tr("homePage.set.up.the.agent.s.computer"), enabled: !controller.isBusy && !controller.isRunning, action: { controller.provision(thenStart: true) }),
+            SettingsMenuAction(title: L10n.tr("homePage.reset.agent.memory"), enabled: !controller.isRunning, destructive: true, action: {
+                SettingsAlert.confirm(L10n.tr("homePage.reset.the.agent.s.memory"), L10n.tr("homePage.the.agent.s.disk.and.chat.sessions.are"), ok: L10n.tr("hUDLabView.reset"), destructive: true) { controller.resetAgent() }
             })
         ]
         if controller.paired {
-            menu += [.separator, SettingsMenuAction(title: L10n.tr("homePage.disconnect.from.telegram"), destructive: true, action: { //TODOLANG
-                SettingsAlert.confirm(L10n.tr("homePage.disconnect.from.telegram.473"), L10n.tr("homePage.the.agent.stops.answering.in.telegram.until.you"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.disconnect() } //TODOLANG
+            menu += [.separator, SettingsMenuAction(title: L10n.tr("homePage.disconnect.from.telegram"), destructive: true, action: {
+                SettingsAlert.confirm(L10n.tr("homePage.disconnect.from.telegram.473"), L10n.tr("homePage.the.agent.stops.answering.in.telegram.until.you"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.disconnect() }
             })]
         }
         accessories.append(.more(menu))
@@ -298,9 +298,9 @@ enum HomeSettingsPage {
     private static func primary(_ controller: HarnessController) -> SettingsAccessory {
         if !controller.paired {
             if controller.pairingRequested {
-                return .group([.spinner, .text(L10n.tr("homePage.accept.in.telegram")), .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelPairing() })]) //TODOLANG
+                return .group([.spinner, .text(L10n.tr("homePage.accept.in.telegram")), .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelPairing() })])
             }
-            return .primary(L10n.tr("homePage.connect.to.telegram"), enabled: true, { controller.connect() }) //TODOLANG
+            return .primary(L10n.tr("homePage.connect.to.telegram"), enabled: true, { controller.connect() })
         }
         if controller.stopping || controller.agentUpdateStep != nil {
             return .group([.spinner, .text(controller.phaseTitle)])
@@ -313,12 +313,12 @@ enum HomeSettingsPage {
             return .group(buttons)
         }
         if controller.isRunning && controller.phase != .provisioning && controller.phase != .installingPlugin {
-            return .button(L10n.tr("computerPage.stop"), destructive: false, enabled: true, { controller.stop() }) //TODOLANG
+            return .button(L10n.tr("computerPage.stop"), destructive: false, enabled: true, { controller.stop() })
         }
         if !controller.isProvisioned {
-            return .primary(L10n.tr("dictationPage.set.up"), enabled: !controller.isBusy, { controller.provision(thenStart: true) }) //TODOLANG
+            return .primary(L10n.tr("dictationPage.set.up"), enabled: !controller.isBusy, { controller.provision(thenStart: true) })
         }
-        return .primary(L10n.tr("desktopView.start"), enabled: controller.canStart, { controller.start() }) //TODOLANG
+        return .primary(L10n.tr("desktopView.start"), enabled: controller.canStart, { controller.start() })
     }
 
     @MainActor
@@ -346,40 +346,40 @@ enum HomeSettingsPage {
     @MainActor
     private static func telegramStep(_ controller: HarnessController) -> SetupStep {
         if controller.paired {
-            return SetupStep(state: .done, title: L10n.tr("homePage.connect.telegram"), detail: controller.telegramConnected ? L10n.tr("homePage.connected") : L10n.tr("homePage.allowed.waiting.for.telegram.to.open")) //TODOLANG
+            return SetupStep(state: .done, title: L10n.tr("homePage.connect.telegram"), detail: controller.telegramConnected ? L10n.tr("homePage.connected") : L10n.tr("homePage.allowed.waiting.for.telegram.to.open"))
         }
         if let problem = controller.telegramAppProblem {
             let action: SettingsAccessory
             if case let .wrongBuildRunning(app, harness?) = problem {
-                action = .primary(L10n.tr("homePage.switch.telegram"), enabled: true, { controller.switchToHarnessTelegram(from: app, to: harness) }) //TODOLANG
+                action = .primary(L10n.tr("homePage.switch.telegram"), enabled: true, { controller.switchToHarnessTelegram(from: app, to: harness) })
             } else {
-                action = .primary(L10n.tr("homePage.get.telegram"), enabled: true, { controller.getTelegramForTeleharness() }) //TODOLANG
+                action = .primary(L10n.tr("homePage.get.telegram"), enabled: true, { controller.getTelegramForTeleharness() })
             }
-            return SetupStep(state: .failed, title: L10n.tr("homePage.connect.telegram"), detail: problemTitle(problem) + ".", accessory: action) //TODOLANG
+            return SetupStep(state: .failed, title: L10n.tr("homePage.connect.telegram"), detail: problemTitle(problem) + ".", accessory: action)
         }
         if controller.pairingRequested {
-            return SetupStep(state: .working, title: L10n.tr("homePage.connect.telegram"), detail: L10n.tr("homePage.telegram.is.asking.you.to.allow.dictator.accept"), accessory: .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelPairing() })) //TODOLANG
+            return SetupStep(state: .working, title: L10n.tr("homePage.connect.telegram"), detail: L10n.tr("homePage.telegram.is.asking.you.to.allow.dictator.accept"), accessory: .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelPairing() }))
         }
-        let detail = controller.pairingDeclined ? L10n.tr("homePage.the.request.was.declined.in.telegram.connect.to") : L10n.tr("homePage.telegram.will.ask.you.to.allow.dictator") //TODOLANG
-        return SetupStep(state: .todo, title: L10n.tr("homePage.connect.telegram"), detail: detail, accessory: .primary(L10n.tr("homePage.connect"), enabled: true, { controller.connect() })) //TODOLANG
+        let detail = controller.pairingDeclined ? L10n.tr("homePage.the.request.was.declined.in.telegram.connect.to") : L10n.tr("homePage.telegram.will.ask.you.to.allow.dictator")
+        return SetupStep(state: .todo, title: L10n.tr("homePage.connect.telegram"), detail: detail, accessory: .primary(L10n.tr("homePage.connect"), enabled: true, { controller.connect() }))
     }
 
     @MainActor
     private static func computerStep(_ controller: HarnessController, _ preparing: Bool, _ shown: Double?) -> SetupStep {
-        let title = L10n.tr("homePage.prepare.the.agent.s.computer") //TODOLANG
+        let title = L10n.tr("homePage.prepare.the.agent.s.computer")
         if controller.isProvisioned {
-            return SetupStep(state: .done, title: title, detail: L10n.tr("dictationOnboardingView.ready")) //TODOLANG
+            return SetupStep(state: .done, title: title, detail: L10n.tr("dictationOnboardingView.ready"))
         }
         if preparing {
             return SetupStep(state: .working, title: title, detail: computerDetail(controller, preparing), accessory: .text(percent(shown ?? controller.progress ?? 0)))
         }
         if controller.checkingNetwork {
-            return SetupStep(state: .working, title: title, detail: L10n.tr("homePage.checking.the.network.first"), accessory: .spinner) //TODOLANG
+            return SetupStep(state: .working, title: title, detail: L10n.tr("homePage.checking.the.network.first"), accessory: .spinner)
         }
         if setupFailure(controller) != nil {
-            return SetupStep(state: .failed, title: title, detail: computerDetail(controller, preparing), accessory: .primary(L10n.tr("homePage.try.again"), enabled: !controller.isBusy, { controller.provision(thenStart: true) })) //TODOLANG
+            return SetupStep(state: .failed, title: title, detail: computerDetail(controller, preparing), accessory: .primary(L10n.tr("homePage.try.again"), enabled: !controller.isBusy, { controller.provision(thenStart: true) }))
         }
-        return SetupStep(state: .todo, title: title, detail: computerDetail(controller, preparing), accessory: .primary(controller.setupBlocked == nil ? L10n.tr("desktopView.start") : L10n.tr("harnessController.start.anyway"), enabled: !controller.isBusy, { controller.provision(thenStart: true) })) //TODOLANG
+        return SetupStep(state: .todo, title: title, detail: computerDetail(controller, preparing), accessory: .primary(controller.setupBlocked == nil ? L10n.tr("desktopView.start") : L10n.tr("harnessController.start.anyway"), enabled: !controller.isBusy, { controller.provision(thenStart: true) }))
     }
 
     @MainActor
@@ -389,9 +389,9 @@ enum HomeSettingsPage {
             return plain(controller.detail)
         }
         if let setup = controller.setup, setup.isFailed {
-            return plain(setup.failure ?? L10n.tr("homePage.setup.stopped")) //TODOLANG
+            return plain(setup.failure ?? L10n.tr("homePage.setup.stopped"))
         }
-        return controller.phase == .failed && controller.setup == nil ? L10n.tr("homePage.setup.couldn.t.start") : nil //TODOLANG
+        return controller.phase == .failed && controller.setup == nil ? L10n.tr("homePage.setup.couldn.t.start") : nil
     }
 
     private static func plain(_ reason: String) -> String {
@@ -408,8 +408,8 @@ enum HomeSettingsPage {
     private static func setup(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: HomePageState, _ finishing: Bool, _ open: @escaping (Section, String?) -> Void, _ invalidate: @escaping () -> Void) {
         let preparing = controller.phase == .provisioning && !finishing
         let returning = signedOut(controller) && controller.paired && controller.isProvisioned
-        entries.caption("setupCaption", returning ? L10n.tr("homePage.bring.your.agent.back") : L10n.tr("homePage.set.up.your.agent")) //TODOLANG
-        entries.note("setupNote", returning ? L10n.tr("homePage.the.agent.is.paused.until.it.can.reach") : L10n.tr("homePage.dictator.runs.an.ai.agent.that.works.in")) //TODOLANG
+        entries.caption("setupCaption", returning ? L10n.tr("homePage.bring.your.agent.back") : L10n.tr("homePage.set.up.your.agent"))
+        entries.note("setupNote", returning ? L10n.tr("homePage.the.agent.is.paused.until.it.can.reach") : L10n.tr("homePage.dictator.runs.an.ai.agent.that.works.in"))
 
         let hasModel = controller.hasModelKey
         let model = modelStep(controller, state, open, invalidate)
@@ -420,7 +420,7 @@ enum HomeSettingsPage {
         if let setup = running {
             state.ticks = true
             journey.progress = shown
-            journey.activity = finishing ? L10n.tr("homePage.starting.the.agent") : activity(setup) //TODOLANG
+            journey.activity = finishing ? L10n.tr("homePage.starting.the.agent") : activity(setup)
             journey.expanded = state.showsSteps
             journey.toggle = {
                 state.showsSteps.toggle()
@@ -431,32 +431,32 @@ enum HomeSettingsPage {
         if let setup = running, state.showsSteps {
             entries.gap("setupStepsGap", 6)
             entries.block(stepRows(setup, now) { item in
-                item.step == .start && !hasModel ? L10n.tr("homePage.needs.the.ai.from.step.2") : nil //TODOLANG
+                item.step == .start && !hasModel ? L10n.tr("homePage.needs.the.ai.from.step.2") : nil
             })
         }
         if finishing {
-            entries.note("setupHint", L10n.tr("homePage.almost.there.you.can.close.this.window.the")) //TODOLANG
+            entries.note("setupHint", L10n.tr("homePage.almost.there.you.can.close.this.window.the"))
         } else if preparing {
-            entries.note("setupHint", controller.paired && hasModel ? L10n.tr("homePage.the.agent.starts.on.its.own.when.its") : L10n.tr("homePage.do.steps.1.and.2.while.the.computer")) //TODOLANG
+            entries.note("setupHint", controller.paired && hasModel ? L10n.tr("homePage.the.agent.starts.on.its.own.when.its") : L10n.tr("homePage.do.steps.1.and.2.while.the.computer"))
         }
     }
 
     @MainActor
     private static func computerDetail(_ controller: HarnessController, _ preparing: Bool) -> String {
         if controller.isProvisioned {
-            return L10n.tr("dictationOnboardingView.ready") //TODOLANG
+            return L10n.tr("dictationOnboardingView.ready")
         }
         if let reason = setupFailure(controller) {
             let retries = controller.setup?.isFailed == true && controller.retriesSetupOnItsOwn
-            return reason.prefix(1).uppercased() + reason.dropFirst() + (retries ? L10n.tr("homePage.dictator.tries.again.on.its.own.in.a") : "") //TODOLANG
+            return reason.prefix(1).uppercased() + reason.dropFirst() + (retries ? L10n.tr("homePage.dictator.tries.again.on.its.own.in.a") : "")
         }
         if preparing, let setup = controller.setup {
-            return L10n.tr("homePage.getting.ready.in.the.background", L10n.argument(SetupTime.left(setup.remaining(at: controller.now)))) //TODOLANG
+            return L10n.tr("homePage.getting.ready.in.the.background", L10n.argument(SetupTime.left(setup.remaining(at: controller.now))))
         }
         if let blocked = controller.setupBlocked {
             return blocked
         }
-        return L10n.tr("homePage.a.private.linux.computer.just.for.the.agent", L10n.argument(SetupProgress.typicalMinutes)) //TODOLANG
+        return L10n.tr("homePage.a.private.linux.computer.just.for.the.agent", L10n.argument(SetupProgress.typicalMinutes))
     }
 
     private static func fraction(_ setup: SetupProgress, _ state: HomePageState, _ now: Date) -> Double {
@@ -514,13 +514,13 @@ enum HomeSettingsPage {
             }
         }
         entries.gap("readyGap", 8)
-        var rows = [SettingsRowSpec("ready", 0, icon: ("sparkles", SettingsColors.mint), title: L10n.tr("homePage.your.agent.is.ready"), subtitle: L10n.tr("homePage.open.telegram.and.pick.ai.assistant.at.the"), bold: true)] //TODOLANG
+        var rows = [SettingsRowSpec("ready", 0, icon: ("sparkles", SettingsColors.mint), title: L10n.tr("homePage.your.agent.is.ready"), subtitle: L10n.tr("homePage.open.telegram.and.pick.ai.assistant.at.the"), bold: true)]
         rows += examples.enumerated().map { index, example in
             SettingsRowSpec("example.\(index)", example, icon: ("text.bubble", SettingsColors.accent), title: "“\(example)”")
         }
         rows.append(SettingsRowSpec("readyActions", 0, title: "", accessory: .group([
-            .button(L10n.tr("homePage.got.it"), destructive: false, enabled: true, { controller.dismissReadyTip(openTelegram: false) }), //TODOLANG
-            .featured(L10n.tr("homePage.open.telegram"), enabled: true, { controller.dismissReadyTip(openTelegram: true) }) //TODOLANG
+            .button(L10n.tr("homePage.got.it"), destructive: false, enabled: true, { controller.dismissReadyTip(openTelegram: false) }),
+            .featured(L10n.tr("homePage.open.telegram"), enabled: true, { controller.dismissReadyTip(openTelegram: true) })
         ])))
         entries.block(rows)
     }
@@ -540,18 +540,18 @@ enum HomeSettingsPage {
         }
         let tint = setup.isFailed ? SettingsColors.rose : setup.isFinished ? SettingsColors.mint : SettingsColors.accent
         let symbol = setup.isFailed ? "exclamationmark.triangle.fill" : setup.isFinished ? "checkmark" : "shippingbox.fill"
-        let title = setup.isFailed ? L10n.tr("homePage.setup.stopped") : setup.isFinished ? L10n.tr("homePage.the.agent.is.ready") : L10n.tr("homePage.setting.up.the.agent.s.computer") //TODOLANG
+        let title = setup.isFailed ? L10n.tr("homePage.setup.stopped") : setup.isFinished ? L10n.tr("homePage.the.agent.is.ready") : L10n.tr("homePage.setting.up.the.agent.s.computer")
         let waitsForModel = setup[.start].state == .active && !controller.hasModelKey && controller.phase != .installingPlugin && controller.phase != .starting
         let elapsed = SetupTime.clock(now.timeIntervalSince(setup.startedAt))
         let subtitle: String
         if setup.isFinished, let finished = setup.finishedAt {
-            subtitle = L10n.tr("homePage.done.in", L10n.argument(SetupTime.clock(finished.timeIntervalSince(setup.startedAt)))) //TODOLANG
+            subtitle = L10n.tr("homePage.done.in", L10n.argument(SetupTime.clock(finished.timeIntervalSince(setup.startedAt))))
         } else if setup.isFailed {
             subtitle = "\(elapsed) · \(setup.failure ?? "")"
         } else if waitsForModel {
-            subtitle = L10n.tr("homePage.elapsed.starts.as.soon.as.you.choose.a", L10n.argument(elapsed)) //TODOLANG
+            subtitle = L10n.tr("homePage.elapsed.starts.as.soon.as.you.choose.a", L10n.argument(elapsed))
         } else {
-            subtitle = L10n.tr("homePage.elapsed", L10n.argument(elapsed), L10n.argument(SetupTime.left(setup.remaining(at: now)))) //TODOLANG
+            subtitle = L10n.tr("homePage.elapsed", L10n.argument(elapsed), L10n.argument(SetupTime.left(setup.remaining(at: now))))
         }
         let shown = fraction(setup, state, now)
         entries.gap("progressGap", 8)
@@ -566,21 +566,21 @@ enum HomeSettingsPage {
             rows += stepRows(setup, now) { item in
                 guard item.step == .start else { return nil }
                 if waitsForModel {
-                    return L10n.tr("homePage.waits.for.a.model") //TODOLANG
+                    return L10n.tr("homePage.waits.for.a.model")
                 }
-                return item.state == .pending && !controller.hasModelKey ? L10n.tr("homePage.needs.a.model") : nil //TODOLANG
+                return item.state == .pending && !controller.hasModelKey ? L10n.tr("homePage.needs.a.model") : nil
             }
         }
         if setup.isFailed {
             rows.append(SettingsRowSpec("progressActions", controller.isBusy, title: "", accessory: .group([
-                .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissSetup() }), //TODOLANG
-                .button(L10n.tr("computerPage.activity"), destructive: false, enabled: true, { open(.activity, nil) }), //TODOLANG
-                .primary(L10n.tr("homePage.try.again"), enabled: !controller.isBusy, { controller.retrySetup() }) //TODOLANG
+                .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissSetup() }),
+                .button(L10n.tr("computerPage.activity"), destructive: false, enabled: true, { open(.activity, nil) }),
+                .primary(L10n.tr("homePage.try.again"), enabled: !controller.isBusy, { controller.retrySetup() })
             ])))
         }
         entries.block(rows)
         if running {
-            entries.note("progressHint", controller.paired && controller.hasModelKey ? L10n.tr("homePage.runs.in.the.background.you.can.close.this") : L10n.tr("homePage.runs.in.the.background.connect.telegram.and.choose")) //TODOLANG
+            entries.note("progressHint", controller.paired && controller.hasModelKey ? L10n.tr("homePage.runs.in.the.background.you.can.close.this") : L10n.tr("homePage.runs.in.the.background.connect.telegram.and.choose"))
         }
     }
 
@@ -588,8 +588,8 @@ enum HomeSettingsPage {
     private static func incidents(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: HomePageState, _ open: @escaping (Section, String?) -> Void, _ invalidate: @escaping () -> Void) {
         let unresolved = controller.incidents.contains { $0.resolved == nil }
         var accessories: [SettingsAccessory] = [
-            .button(L10n.tr("computerPage.activity"), destructive: false, enabled: true, { open(.activity, nil) }), //TODOLANG
-            .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissIncident(nil) }) //TODOLANG
+            .button(L10n.tr("computerPage.activity"), destructive: false, enabled: true, { open(.activity, nil) }),
+            .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissIncident(nil) })
         ]
         if unresolved, controller.canStartBlockedAgent {
             accessories.append(.button(L10n.tr("homePage.start.anyway"), destructive: false, enabled: true, { controller.startBlockedAgent() }))
@@ -602,12 +602,12 @@ enum HomeSettingsPage {
             state.incidentsExpanded.toggle()
             invalidate()
         }
-        var rows = [SettingsRowSpec("incidents", [unresolved, count, state.incidentsExpanded] as [AnyHashable], icon: unresolved ? ("exclamationmark.triangle.fill", SettingsColors.amber) : ("checkmark.shield.fill", SettingsColors.mint), title: unresolved ? L10n.tr("homePage.needs.attention") : (count == 1 ? L10n.tr("homePage.recovered.from.a.problem") : L10n.tr("homePage.recovered.from.problems", count)), subtitle: unresolved ? L10n.tr("homePage.something.went.wrong.with.the.agent") : L10n.tr("homePage.dictator.fixed.it.on.its.own"), bold: true, accessory: .group(accessories), disclosure: unresolved ? nil : state.incidentsExpanded, action: toggle)] //TODOLANG
+        var rows = [SettingsRowSpec("incidents", [unresolved, count, state.incidentsExpanded] as [AnyHashable], icon: unresolved ? ("exclamationmark.triangle.fill", SettingsColors.amber) : ("checkmark.shield.fill", SettingsColors.mint), title: unresolved ? L10n.tr("homePage.needs.attention") : (count == 1 ? L10n.tr("homePage.recovered.from.a.problem") : L10n.tr("homePage.recovered.from.problems", count)), subtitle: unresolved ? L10n.tr("homePage.something.went.wrong.with.the.agent") : L10n.tr("homePage.dictator.fixed.it.on.its.own"), bold: true, accessory: .group(accessories), disclosure: unresolved ? nil : state.incidentsExpanded, action: toggle)]
         if unresolved || state.incidentsExpanded {
             rows += controller.incidents.prefix(5).map { incident in
                 let title = incident.count > 1 ? "\(incident.title) ×\(incident.count)" : incident.title
                 let detail = [incident.detail, incidentTime(incident)].filter { !$0.isEmpty }.joined(separator: "\n")
-                return SettingsRowSpec("incident.\(incident.id)", [title, detail] as [AnyHashable], icon: incident.resolved == nil ? ("exclamationmark", SettingsColors.rose) : ("checkmark", SettingsColors.mint), title: title, subtitle: detail, accessory: .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissIncident(incident.id) })) //TODOLANG
+                return SettingsRowSpec("incident.\(incident.id)", [title, detail] as [AnyHashable], icon: incident.resolved == nil ? ("exclamationmark", SettingsColors.rose) : ("checkmark", SettingsColors.mint), title: title, subtitle: detail, accessory: .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissIncident(incident.id) }))
             }
         }
         entries.gap("incidentsGap", 8)
@@ -616,19 +616,19 @@ enum HomeSettingsPage {
 
     @MainActor
     private static func stats(_ entries: inout SettingsEntries, _ controller: HarnessController, _ open: @escaping (Section, String?) -> Void) {
-        let telegram = controller.telegramConnected ? L10n.tr("homePage.connected") : controller.telegramAppProblem.map(problemSummary) ?? (controller.paired ? L10n.tr("homePage.waiting.for.the.app") : L10n.tr("homePage.not.connected")) //TODOLANG
+        let telegram = controller.telegramConnected ? L10n.tr("homePage.connected") : controller.telegramAppProblem.map(problemSummary) ?? (controller.paired ? L10n.tr("homePage.waiting.for.the.app") : L10n.tr("homePage.not.connected"))
         let requests = controller.dailyLimit > 0 ? L10n.tr("homePage.of", L10n.argument(controller.requestsToday), L10n.argument(controller.dailyLimit)) : "\(controller.requestsToday)"
-        let memories = controller.memories.isEmpty ? L10n.tr("homePage.nothing.yet") : "\(controller.memories.count) \(controller.memories.count == 1 ? "memory" : "memories")" //TODOLANG
-        let secrets = controller.secretRequests.isEmpty ? (controller.secretNames.isEmpty ? L10n.tr("homePage.none") : L10n.tr("homePage.saved", controller.secretNames.count)) : L10n.tr("homePage.requested", controller.secretRequests.count) //TODOLANG
+        let memories = controller.memories.isEmpty ? L10n.tr("homePage.nothing.yet") : "\(controller.memories.count) \(controller.memories.count == 1 ? "memory" : "memories")"
+        let secrets = controller.secretRequests.isEmpty ? (controller.secretNames.isEmpty ? L10n.tr("homePage.none") : L10n.tr("homePage.saved", controller.secretNames.count)) : L10n.tr("homePage.requested", controller.secretRequests.count)
         let tiles: [(String, (String, NSColor), String, String, Section, String?)] = [
-            ("statTelegram", ("paperplane.fill", Section.telegram.nsColor), "Telegram", telegram, .telegram, "telegram.access"), //TODOLANG
-            ("statModel", ("cpu.fill", SettingsColors.mint), controller.hasModelKey ? controller.providerTitle : L10n.tr("homePage.model"), controller.hasModelKey ? controller.model : L10n.tr("homePage.not.chosen.yet"), .model, "model.model"), //TODOLANG
-            ("statRequests", ("gauge.with.dots.needle.67percent", SettingsColors.amber), L10n.tr("homePage.requests.today"), requests, .model, "model.dailyLimit"), //TODOLANG
-            ("statPlugins", ("puzzlepiece.extension.fill", SettingsColors.violet), L10n.tr("homePage.plugins"), pluginsSummary(controller), .plugins, nil), //TODOLANG
-            ("statMemory", ("brain.head.profile.fill", Section.memory.nsColor), L10n.tr("computerPage.memory"), memories, .memory, "memory.list"), //TODOLANG
-            ("statSecrets", ("key.fill", SettingsColors.amber), L10n.tr("homePage.secrets"), secrets, .secrets, controller.secretRequests.isEmpty ? "secrets.add" : "secrets.requests") //TODOLANG
+            ("statTelegram", ("paperplane.fill", Section.telegram.nsColor), "Telegram", telegram, .telegram, "telegram.access"),
+            ("statModel", ("cpu.fill", SettingsColors.mint), controller.hasModelKey ? controller.providerTitle : L10n.tr("homePage.model"), controller.hasModelKey ? controller.model : L10n.tr("homePage.not.chosen.yet"), .model, "model.model"),
+            ("statRequests", ("gauge.with.dots.needle.67percent", SettingsColors.amber), L10n.tr("homePage.requests.today"), requests, .model, "model.dailyLimit"),
+            ("statPlugins", ("puzzlepiece.extension.fill", SettingsColors.violet), L10n.tr("homePage.plugins"), pluginsSummary(controller), .plugins, nil),
+            ("statMemory", ("brain.head.profile.fill", Section.memory.nsColor), L10n.tr("computerPage.memory"), memories, .memory, "memory.list"),
+            ("statSecrets", ("key.fill", SettingsColors.amber), L10n.tr("homePage.secrets"), secrets, .secrets, controller.secretRequests.isEmpty ? "secrets.add" : "secrets.requests")
         ]
-        entries.caption("statsCaption", L10n.tr("dictationOnboardingView.status")) //TODOLANG
+        entries.caption("statsCaption", L10n.tr("dictationOnboardingView.status"))
         entries.block(tiles.map { id, icon, title, value, section, focus in
             if id == "statRequests", controller.dailyLimit > 0 {
                 let fraction = min(1, Double(controller.requestsToday) / Double(controller.dailyLimit))
@@ -657,20 +657,20 @@ enum HomeSettingsPage {
         let subtitle: String
         let found = selected.compactMap { state.detected[$0] }
         if selected.isEmpty {
-            subtitle = L10n.tr("homePage.what.do.you.do.pick.one.or.more") //TODOLANG
+            subtitle = L10n.tr("homePage.what.do.you.do.pick.one.or.more")
         } else if !found.isEmpty, stored == selected.joined(separator: ",") {
-            subtitle = L10n.tr("homePage.picked.for.your.work.found.on.this.mac", L10n.argument(ListFormatter.localizedString(byJoining: found))) //TODOLANG
+            subtitle = L10n.tr("homePage.picked.for.your.work.found.on.this.mac", L10n.argument(ListFormatter.localizedString(byJoining: found)))
         } else {
-            subtitle = L10n.tr("homePage.picked.for.your.work.change.it.anytime") //TODOLANG
+            subtitle = L10n.tr("homePage.picked.for.your.work.change.it.anytime")
         }
         let chips = profileChips(selected, detected: state.detected) {
             SettingsSections.set("home.recommended", true)
             invalidate()
         }
         var rows = [
-            SettingsRowSpec("recommended", subtitle, icon: ("sparkles", SettingsColors.violet), title: L10n.tr("homePage.recommended.for.you"), subtitle: subtitle, bold: true, accessory: .more([ //TODOLANG
-                SettingsMenuAction(title: L10n.tr("homePage.see.all.in.plugins"), action: openPlugins), //TODOLANG
-                SettingsMenuAction(title: L10n.tr("homePage.hide.recommendations"), action: { //TODOLANG
+            SettingsRowSpec("recommended", subtitle, icon: ("sparkles", SettingsColors.violet), title: L10n.tr("homePage.recommended.for.you"), subtitle: subtitle, bold: true, accessory: .more([
+                SettingsMenuAction(title: L10n.tr("homePage.see.all.in.plugins"), action: openPlugins),
+                SettingsMenuAction(title: L10n.tr("homePage.hide.recommendations"), action: {
                     defaults.set(true, forKey: AddonPreferences.hiddenKey)
                     invalidate()
                 })
@@ -681,22 +681,22 @@ enum HomeSettingsPage {
         if !selected.isEmpty {
             let pending = AddonProfiles.picks(for: selected).compactMap(controller.addonItem).filter { !controller.isAddonInstalled($0) }
             let work = ListFormatter.localizedString(byJoining: AddonProfiles.all.filter { selected.contains($0.id) }.map(\.title))
-            summary = pending.isEmpty ? L10n.tr("homePage.everything.for.is.set.up", L10n.argument(work)) : L10n.tr("home.plugins.forWork", pending.count, work) //TODOLANG
+            summary = pending.isEmpty ? L10n.tr("homePage.everything.for.is.set.up", L10n.argument(work)) : L10n.tr("home.plugins.forWork", pending.count, work)
             if pending.isEmpty {
-                rows.append(SettingsRowSpec("allSet", selected.count, icon: ("checkmark.seal.fill", SettingsColors.mint), title: L10n.tr("homePage.everything.for.is.set.up.543", L10n.argument(selected.count == 1 ? L10n.tr("common.work.singular") : L10n.tr("common.work.plural"))))) //TODOLANG
+                rows.append(SettingsRowSpec("allSet", selected.count, icon: ("checkmark.seal.fill", SettingsColors.mint), title: L10n.tr("homePage.everything.for.is.set.up.543", L10n.argument(selected.count == 1 ? L10n.tr("common.work.singular") : L10n.tr("common.work.plural")))))
             } else {
                 let visible = state.showAllAddons ? pending : Array(pending.prefix(4))
                 rows += visible.map { addonRow(controller, $0, id: "addon.\($0.id)", openPlugins) }
                 let ready = pending.filter { !controller.addonNeedsSetup($0) && controller.addonBlocked($0) == nil && !controller.isAddonBusy($0) }
                 var accessories: [SettingsAccessory] = []
                 if pending.count > 4 {
-                    accessories.append(.button(state.showAllAddons ? L10n.tr("homePage.show.less") : L10n.tr("homePage.show.more", pending.count - 4), destructive: false, enabled: true, { //TODOLANG
+                    accessories.append(.button(state.showAllAddons ? L10n.tr("homePage.show.less") : L10n.tr("homePage.show.more", pending.count - 4), destructive: false, enabled: true, {
                         state.showAllAddons.toggle()
                         invalidate()
                     }))
                 }
                 if ready.count > 1 {
-                    accessories.append(.primary(L10n.tr("homePage.install.all", L10n.argument(ready.count)), enabled: true, { ready.forEach(controller.installAddon) })) //TODOLANG
+                    accessories.append(.primary(L10n.tr("homePage.install.all", L10n.argument(ready.count)), enabled: true, { ready.forEach(controller.installAddon) }))
                 }
                 if !accessories.isEmpty {
                     rows.append(SettingsRowSpec("addonActions", [pending.count, ready.count, state.showAllAddons] as [AnyHashable], title: "", accessory: .group(accessories)))
@@ -709,7 +709,7 @@ enum HomeSettingsPage {
 
     static func profileChips(_ selected: [String], detected: [String: String], _ invalidate: @escaping () -> Void) -> [SettingsChip] {
         return AddonProfiles.all.map { profile in
-            SettingsChip(title: profile.title, symbol: profile.symbol, on: selected.contains(profile.id), help: detected[profile.id].map { L10n.tr("homePage.found.on.this.mac", L10n.argument(profile.summary), L10n.argument($0)) } ?? profile.summary) { //TODOLANG
+            SettingsChip(title: profile.title, symbol: profile.symbol, on: selected.contains(profile.id), help: detected[profile.id].map { L10n.tr("homePage.found.on.this.mac", L10n.argument(profile.summary), L10n.argument($0)) } ?? profile.summary) {
                 var value = selected
                 if let index = value.firstIndex(of: profile.id) {
                     value.remove(at: index)
@@ -741,9 +741,9 @@ enum HomeSettingsPage {
         } else if busy {
             accessory = .spinner
         } else if needsSetup {
-            accessory = .button(L10n.tr("homePage.set.up"), destructive: false, enabled: true, openSetup) //TODOLANG
+            accessory = .button(L10n.tr("homePage.set.up"), destructive: false, enabled: true, openSetup)
         } else {
-            accessory = .button(isApp ? L10n.tr("homePage.connect") : L10n.tr("computerPage.install"), destructive: false, enabled: blocked == nil, { controller.installAddon(item) }) //TODOLANG
+            accessory = .button(isApp ? L10n.tr("homePage.connect") : L10n.tr("computerPage.install"), destructive: false, enabled: blocked == nil, { controller.installAddon(item) })
         }
         let subtitle = error ?? "\(item.place.title) · \(item.summary)"
         return SettingsRowSpec(id, [installed, busy, needsSetup, blocked, subtitle] as [AnyHashable?], image: SettingsTheme.brand(item.id, style.symbol, style.color), title: item.name, subtitle: subtitle, titleLines: 1, accessory: accessory)
@@ -778,7 +778,7 @@ final class SettingsHeroItem: TableRowItem {
         self.accessory = accessory
         self.statusText = status
         self.status = TextViewLayout(L10n.directionalText(.initialize(string: status, color: presentation.colors.text.withAlphaComponent(0.82), font: .medium(12))), maximumNumberOfLines: 1, truncationType: .end, alignment: SettingsTheme.textAlignment)
-        self.title = TextViewLayout(L10n.directionalText(.initialize(string: "Dictator", color: presentation.colors.text, font: .bold(24))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment) //TODOLANG
+        self.title = TextViewLayout(L10n.directionalText(.initialize(string: "Dictator", color: presentation.colors.text, font: .bold(24))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment)
         super.init(size)
     }
 
@@ -913,7 +913,7 @@ final class SettingsHeroView: TableRowView {
         gag.refresh()
         status.update(item.status, animated: motion)
         slot.update(item.accessory, in: self, reuse: reuse, animated: animated)
-        setAccessibilityLabel(L10n.tr("homePage.accessibility.status", item.statusText)) //TODOLANG
+        setAccessibilityLabel(L10n.tr("homePage.accessibility.status", item.statusText))
         needsLayout = true
         layoutSubtreeIfNeeded()
         resize(animated: motion)
@@ -1243,9 +1243,9 @@ enum SetupTime {
 
     static func left(_ seconds: TimeInterval) -> String {
         if seconds < 50 {
-            return L10n.tr("homePage.less.than.a.minute.left") //TODOLANG
+            return L10n.tr("homePage.less.than.a.minute.left")
         }
         let minutes = Int((seconds / 60).rounded(.up))
-        return minutes == 1 ? L10n.tr("homePage.about.a.minute.left") : L10n.tr("homePage.about.min.left", minutes) //TODOLANG
+        return minutes == 1 ? L10n.tr("homePage.about.a.minute.left") : L10n.tr("homePage.about.min.left", minutes)
     }
 }

@@ -477,11 +477,11 @@ final class HarnessController {
     var phaseTitle: String {
         if let unavailable { return L10n.tr("harnessController.unavailable", L10n.argument(unavailable)) }
         if agentUpdateStep != nil { return L10n.tr("harnessController.updating.the.agent") }
-        if stopping { return restartAfterStop ? L10n.tr("harnessController.restarting") : L10n.tr("harnessController.stopping") } //TODOLANG
+        if stopping { return restartAfterStop ? L10n.tr("harnessController.restarting") : L10n.tr("harnessController.stopping") }
         switch phase {
         case .notProvisioned: return L10n.tr("harnessController.not.set.up")
         case .stopped: return L10n.tr("harnessController.stopped")
-        case .provisioning: return L10n.tr("harnessController.getting.ready") //TODOLANG
+        case .provisioning: return L10n.tr("harnessController.getting.ready")
         case .installingPlugin: return L10n.tr("harnessController.installing.a.plugin")
         case .starting: return L10n.tr("harnessController.starting.the.agent")
         case .ready: return L10n.tr("harnessController.running")
@@ -834,7 +834,7 @@ final class HarnessController {
         }
         checkingNetwork = true
         if !automatic {
-            message = L10n.tr("harnessController.checking.the.network.before.setting.up.the.agent") //TODOLANG
+            message = L10n.tr("harnessController.checking.the.network.before.setting.up.the.agent")
         }
         DispatchQueue.global(qos: .userInitiated).async {
             let issue = harness.preflightNetwork()
@@ -849,7 +849,7 @@ final class HarnessController {
                         self.setupBlocked = SetupNetwork.message(issue)
                         return
                     }
-                    SettingsAlert.confirm(L10n.tr("harnessController.the.agent.s.computer.may.not.be.able"), SetupNetwork.message(issue), ok: L10n.tr("harnessController.start.anyway"), declined: { //TODOLANG
+                    SettingsAlert.confirm(L10n.tr("harnessController.the.agent.s.computer.may.not.be.able"), SetupNetwork.message(issue), ok: L10n.tr("harnessController.start.anyway"), declined: {
                         self.message = SetupNetwork.message(issue)
                     }) {
                         self.setupBlocked = nil
@@ -880,7 +880,7 @@ final class HarnessController {
         guard let harness else { return }
         if HarnessController.retryStartsTheAgent(isProvisioned: harness.paths.isProvisioned, imageVersion: harness.paths.imageVersion, failedAtStart: harness.setupProgress?[.start].state == .failed) {
             guard canStart else {
-                message = hasModelKey ? L10n.tr("harnessController.the.agent.can.t.start.right.now.try") : signInEnded ? L10n.tr("harnessController.sign.in.to.chatgpt.again.first.in.model") : L10n.tr("harnessController.choose.a.model.first.in.model") //TODOLANG
+                message = hasModelKey ? L10n.tr("harnessController.the.agent.can.t.start.right.now.try") : signInEnded ? L10n.tr("harnessController.sign.in.to.chatgpt.again.first.in.model") : L10n.tr("harnessController.choose.a.model.first.in.model")
                 return
             }
             harness.resumeSetup()
@@ -1034,7 +1034,7 @@ final class HarnessController {
         DispatchQueue.global().async {
             let (status, body) = harness.updateCredentials(["provider": provider, "baseURL": address])
             DispatchQueue.main.async {
-                self.message = status == 200 ? L10n.tr("harnessController.dictator.now.uses", L10n.argument(address)) : body["error"] as? String ?? L10n.tr("harnessController.that.address.didn.t.work") //TODOLANG
+                self.message = status == 200 ? L10n.tr("harnessController.dictator.now.uses", L10n.argument(address)) : body["error"] as? String ?? L10n.tr("harnessController.that.address.didn.t.work")
                 self.modelAddressSuggestion = nil
                 self.refresh()
                 self.loadModels()
@@ -1048,7 +1048,7 @@ final class HarnessController {
         case .success:
             model = value
             fastModel = (try? harness.loadConfig())?.fastModel ?? fastModel
-            message = L10n.tr("harnessController.now.using", L10n.argument(value)) //TODOLANG
+            message = L10n.tr("harnessController.now.using", L10n.argument(value))
         case let .failure(error):
             message = error.localizedMessage
         }
@@ -1072,8 +1072,8 @@ final class HarnessController {
 
     func removeDiskCopy(_ copy: VMDiskCopy) {
         guard let harness, !diskCopyBusy else { return }
-        let details = L10n.tr("harnessController.the.disk.from.is.deleted.this.frees", L10n.argument(HarnessController.diskCopyDate(copy.kept)), L10n.argument(VMStorage.bytes(copy.allocatedBytes))) //TODOLANG
-        SettingsAlert.confirm(L10n.tr("harnessController.remove.this.disk"), details, ok: L10n.tr("harnessController.remove.disk"), destructive: true) { [weak self] in //TODOLANG
+        let details = L10n.tr("harnessController.the.disk.from.is.deleted.this.frees", L10n.argument(HarnessController.diskCopyDate(copy.kept)), L10n.argument(VMStorage.bytes(copy.allocatedBytes)))
+        SettingsAlert.confirm(L10n.tr("harnessController.remove.this.disk"), details, ok: L10n.tr("harnessController.remove.disk"), destructive: true) { [weak self] in
             guard let self, !self.diskCopyBusy else { return }
             self.diskCopyBusy = true
             DispatchQueue.global(qos: .userInitiated).async {
@@ -1082,7 +1082,7 @@ final class HarnessController {
                     self.diskCopyBusy = false
                     switch result {
                     case let .success(freed):
-                        self.message = L10n.tr("harnessController.the.disk.is.removed.and.is.free", L10n.argument(VMStorage.bytes(freed))) //TODOLANG
+                        self.message = L10n.tr("harnessController.the.disk.is.removed.and.is.free", L10n.argument(VMStorage.bytes(freed)))
                     case let .failure(error):
                         self.message = error.localizedMessage
                     }
@@ -1094,11 +1094,11 @@ final class HarnessController {
 
     func putBackDiskCopy(_ copy: VMDiskCopy) {
         guard let harness, copy.canPutBack, !diskCopyBusy, storageProgress == nil, !removingVM else { return }
-        var details = [L10n.tr("harnessController.the.agent.goes.back.to.its.disk", L10n.argument(HarnessController.diskCopyDate(copy.kept)))] //TODOLANG
+        var details = [L10n.tr("harnessController.the.agent.goes.back.to.its.disk", L10n.argument(HarnessController.diskCopyDate(copy.kept)))]
         if harness.isRunning {
-            details.append(L10n.tr("harnessController.the.agent.stops.and.starts.again")) //TODOLANG
+            details.append(L10n.tr("harnessController.the.agent.stops.and.starts.again"))
         }
-        SettingsAlert.confirm(L10n.tr("harnessController.put.this.disk.back"), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.put.back"), destructive: false) { [weak self] in //TODOLANG
+        SettingsAlert.confirm(L10n.tr("harnessController.put.this.disk.back"), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.put.back"), destructive: false) { [weak self] in
             self?.performPutBack(copy)
         }
     }
@@ -1115,7 +1115,7 @@ final class HarnessController {
                     self.diskCopyBusy = false
                     switch result {
                     case .success:
-                        self.message = L10n.tr("harnessController.the.disk.from.is.back", L10n.argument(HarnessController.diskCopyDate(copy.kept))) //TODOLANG
+                        self.message = L10n.tr("harnessController.the.disk.from.is.back", L10n.argument(HarnessController.diskCopyDate(copy.kept)))
                         if wasRunning {
                             self.ensureRunning()
                         }
@@ -1142,8 +1142,8 @@ final class HarnessController {
         panel.canChooseFiles = false
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
-        panel.prompt = L10n.tr("harnessController.use.this.folder") //TODOLANG
-        panel.message = L10n.tr("harnessController.choose.where.to.keep.the.agent.s.vm") //TODOLANG
+        panel.prompt = L10n.tr("harnessController.use.this.folder")
+        panel.message = L10n.tr("harnessController.choose.where.to.keep.the.agent.s.vm")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         moveStorage(to: url)
     }
@@ -1157,10 +1157,10 @@ final class HarnessController {
         }
         var details: [String] = [target.path]
         if harness.isRunning {
-            details.append(L10n.tr("harnessController.the.agent.stops.while.its.disk.is.copied")) //TODOLANG
+            details.append(L10n.tr("harnessController.the.agent.stops.while.its.disk.is.copied"))
         }
         details.append(contentsOf: check.warnings.map(VMStorage.message))
-        SettingsAlert.confirm(folder == nil ? L10n.tr("harnessController.move.the.vm.back.to.this.mac") : L10n.tr("harnessController.move.the.vm.to", L10n.argument(target.deletingLastPathComponent().lastPathComponent)), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.move")) { [weak self] in //TODOLANG
+        SettingsAlert.confirm(folder == nil ? L10n.tr("harnessController.move.the.vm.back.to.this.mac") : L10n.tr("harnessController.move.the.vm.to", L10n.argument(target.deletingLastPathComponent().lastPathComponent)), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.move")) { [weak self] in
             self?.performStorageMove(to: folder)
         }
     }
@@ -1179,7 +1179,7 @@ final class HarnessController {
                     self.storageProgress = nil
                     switch result {
                     case let .success(url):
-                        self.message = folder == nil ? L10n.tr("harnessController.the.vm.is.back.on.this.mac") : L10n.tr("harnessController.the.vm.now.lives.in", L10n.argument(url.path)) //TODOLANG
+                        self.message = folder == nil ? L10n.tr("harnessController.the.vm.is.back.on.this.mac") : L10n.tr("harnessController.the.vm.now.lives.in", L10n.argument(url.path))
                     case let .failure(error):
                         self.message = error.localizedMessage
                     }
@@ -1202,11 +1202,11 @@ final class HarnessController {
 
     func removeVM() {
         guard let harness, storageProgress == nil, !removingVM, !isBusy else { return }
-        var details = [L10n.tr("harnessController.this.deletes.the.agent.s.linux.computer.its", L10n.argument(storage?.isExternal == true ? storage?.volumeName ?? harness.paths.storageRoot.path : L10n.tr("common.thisMac.source")))] //TODOLANG
+        var details = [L10n.tr("harnessController.this.deletes.the.agent.s.linux.computer.its", L10n.argument(storage?.isExternal == true ? storage?.volumeName ?? harness.paths.storageRoot.path : L10n.tr("common.thisMac.source")))]
         if harness.isRunning {
-            details.append(L10n.tr("harnessController.the.agent.stops.first")) //TODOLANG
+            details.append(L10n.tr("harnessController.the.agent.stops.first"))
         }
-        SettingsAlert.confirm(L10n.tr("harnessController.remove.the.vm"), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.remove.vm"), destructive: true) { [weak self] in //TODOLANG
+        SettingsAlert.confirm(L10n.tr("harnessController.remove.the.vm"), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.remove.vm"), destructive: true) { [weak self] in
             self?.performRemoveVM()
         }
     }
@@ -1224,7 +1224,7 @@ final class HarnessController {
                     switch result {
                     case let .success(freed):
                         UserDefaults.standard.set(true, forKey: HarnessController.backgroundSetupDeclinedKey)
-                        self.message = L10n.tr("harnessController.the.vm.is.removed.and.is.free.again", L10n.argument(VMStorage.bytes(freed))) //TODOLANG
+                        self.message = L10n.tr("harnessController.the.vm.is.removed.and.is.free.again", L10n.argument(VMStorage.bytes(freed)))
                     case let .failure(error):
                         self.message = error.localizedMessage
                     }
@@ -1302,7 +1302,7 @@ final class HarnessController {
         DispatchQueue.global().async {
             let (status, body) = harness.updateCredentials(["provider": id, "name": name, "baseURL": baseURL, "model": model, "apiKey": key])
             DispatchQueue.main.async {
-                completion(status == 200 ? nil : body["error"] as? String ?? L10n.tr("harnessController.couldn.t.connect.the.endpoint")) //TODOLANG
+                completion(status == 200 ? nil : body["error"] as? String ?? L10n.tr("harnessController.couldn.t.connect.the.endpoint"))
             }
         }
     }
@@ -1359,7 +1359,7 @@ final class HarnessController {
     func refreshGoogle() {
         guard let harness else { return }
         DispatchQueue.global().async {
-            let email = harness.gmail.credentials.map { $0.email ?? L10n.tr("harnessController.your.google.account") } //TODOLANG
+            let email = harness.gmail.credentials.map { $0.email ?? L10n.tr("harnessController.your.google.account") }
             let configured = harness.gmail.isConfigured
             let signingIn = harness.gmailSignIn.isRunning
             DispatchQueue.main.async {
@@ -1380,7 +1380,7 @@ final class HarnessController {
                 if case let .failure(error) = result {
                     self.message = error.localizedMessage
                 } else {
-                    self.message = L10n.tr("harnessController.gmail.is.connected.the.agent.can.read.draft") //TODOLANG
+                    self.message = L10n.tr("harnessController.gmail.is.connected.the.agent.can.read.draft")
                 }
                 self.refreshGoogle()
             }
@@ -1417,7 +1417,7 @@ final class HarnessController {
                 self.phoneBusy = false
                 switch result {
                 case let .success(summary):
-                    self.message = L10n.tr("harnessController.phone.calls.are.on", L10n.argument(summary)) + (harness.phoneCalls.askFirst ? L10n.tr("harnessController.every.call.asks.you.first") : L10n.tr("harnessController.calls.go.without.asking")) //TODOLANG
+                    self.message = L10n.tr("harnessController.phone.calls.are.on", L10n.argument(summary)) + (harness.phoneCalls.askFirst ? L10n.tr("harnessController.every.call.asks.you.first") : L10n.tr("harnessController.calls.go.without.asking"))
                 case let .failure(error):
                     self.message = error.localizedMessage
                 }
@@ -1429,7 +1429,7 @@ final class HarnessController {
     func setPhoneOptions(askFirst: Bool? = nil, dailyLimit: Int? = nil, concurrentLimit: Int? = nil, confirmed: Bool = false) {
         guard let harness else { return }
         if askFirst == false, phoneAskFirst, !confirmed {
-            SettingsAlert.confirm(L10n.tr("harnessController.let.the.agent.call.without.asking"), L10n.tr("harnessController.the.agent.will.dial.as.soon.as.it"), ok: L10n.tr("harnessController.call.without.asking"), destructive: true) { [weak self] in //TODOLANG
+            SettingsAlert.confirm(L10n.tr("harnessController.let.the.agent.call.without.asking"), L10n.tr("harnessController.the.agent.will.dial.as.soon.as.it"), ok: L10n.tr("harnessController.call.without.asking"), destructive: true) { [weak self] in
                 self?.setPhoneOptions(askFirst: askFirst, dailyLimit: dailyLimit, concurrentLimit: concurrentLimit, confirmed: true)
             }
             return
@@ -1440,7 +1440,7 @@ final class HarnessController {
 
     func disconnectPhone() {
         harness?.phoneCalls.disconnect()
-        message = L10n.tr("harnessController.phone.calls.are.off.and.the.key.is") //TODOLANG
+        message = L10n.tr("harnessController.phone.calls.are.off.and.the.key.is")
         refreshPhone()
     }
 
@@ -1448,7 +1448,7 @@ final class HarnessController {
         guard let harness else { return }
         switch harness.phoneCalls.setFrom(value) {
         case let .success(number):
-            message = number.map { L10n.tr("harnessController.calls.now.show.as.the.caller", L10n.argument($0)) } ?? L10n.tr("harnessController.calls.come.from.the.provider.s.numbers") //TODOLANG
+            message = number.map { L10n.tr("harnessController.calls.now.show.as.the.caller", L10n.argument($0)) } ?? L10n.tr("harnessController.calls.come.from.the.provider.s.numbers")
         case let .failure(error):
             message = error.localizedMessage
         }
@@ -1461,12 +1461,12 @@ final class HarnessController {
         let confirm = harness.confirmMacScript
         DispatchQueue.global().async {
             let calls = harness.phoneCalls
-            let placed = calls.place(to: number, goal: "This is a test call from Dictator, set up by the person you are calling. Say that it's a test, ask them to say something back, confirm you can hear them, then say goodbye and end the call.", caller: "Dictator", firstSentence: nil, language: nil, voice: nil, maxMinutes: 2, confirm: confirm) //TODOLANG
+            let placed = calls.place(to: number, goal: "This is a test call from Dictator, set up by the person you are calling. Say that it's a test, ask them to say something back, confirm you can hear them, then say goodbye and end the call.", caller: "Dictator", firstSentence: nil, language: nil, voice: nil, maxMinutes: 2, confirm: confirm)
             DispatchQueue.main.async {
                 self.phoneBusy = false
                 switch placed {
                 case .success:
-                    self.message = L10n.tr("harnessController.calling.now.the.result.is.in.the.activity", L10n.argument(number)) //TODOLANG
+                    self.message = L10n.tr("harnessController.calling.now.the.result.is.in.the.activity", L10n.argument(number))
                 case let .failure(error):
                     self.message = error.localizedMessage
                 }
@@ -1488,7 +1488,7 @@ final class HarnessController {
         DispatchQueue.global().async {
             harness.signOutGmail()
             DispatchQueue.main.async {
-                self.message = L10n.tr("harnessController.gmail.is.disconnected.and.dictator.s.access.is") //TODOLANG
+                self.message = L10n.tr("harnessController.gmail.is.disconnected.and.dictator.s.access.is")
                 self.refreshGoogle()
             }
         }
@@ -1607,21 +1607,21 @@ final class HarnessController {
     }
 
     static func confirmDiagnostics(_ accept: @escaping () -> Void) {
-        SettingsAlert.confirm(L10n.tr("harnessController.share.diagnostics"), L10n.tr("harnessController.dictator.makes.one.archive.with.its.activity.log"), ok: L10n.tr("harnessController.make.archive"), accept) //TODOLANG
+        SettingsAlert.confirm(L10n.tr("harnessController.share.diagnostics"), L10n.tr("harnessController.dictator.makes.one.archive.with.its.activity.log"), ok: L10n.tr("harnessController.make.archive"), accept)
     }
 
     func makeDiagnostics(completion: @escaping (URL) -> Void) {
         guard let harness else { return }
-        message = L10n.tr("harnessController.making.the.diagnostics.archive") //TODOLANG
+        message = L10n.tr("harnessController.making.the.diagnostics.archive")
         DispatchQueue.global(qos: .userInitiated).async {
             let result = harness.makeDiagnostics()
             DispatchQueue.main.async {
                 switch result {
                 case let .success(url):
-                    self.message = L10n.tr("harnessController.diagnostics.ready", L10n.argument(url.lastPathComponent)) //TODOLANG
+                    self.message = L10n.tr("harnessController.diagnostics.ready", L10n.argument(url.lastPathComponent))
                     completion(url)
                 case let .failure(error):
-                    self.message = L10n.tr("harnessController.couldn.t.make.the.diagnostics.archive", L10n.argument(error.localizedMessage)) //TODOLANG
+                    self.message = L10n.tr("harnessController.couldn.t.make.the.diagnostics.archive", L10n.argument(error.localizedMessage))
                 }
             }
         }
@@ -1676,7 +1676,7 @@ final class HarnessController {
             })
         }
         if let bot, !first.isSettled {
-            let handle = allowsRemote ? bot.ask(TelegramBotAsk(kind: confirmation.script, title: confirmation.title, text: confirmation.text, action: L10n.tr("harnessController.allow.once"))) { approved in //TODOLANG
+            let handle = allowsRemote ? bot.ask(TelegramBotAsk(kind: confirmation.script, title: confirmation.title, text: confirmation.text, action: L10n.tr("harnessController.allow.once"))) { approved in
                 guard first.claim() else { return false }
                 prompt.set(approved ? .once : .deny)
                 done.signal()
@@ -1966,14 +1966,14 @@ extension HarnessController {
 
     func updateAgent() {
         guard let harness, let target = agentUpdateAvailable, agentUpdateStep == nil else { return }
-        var details = [L10n.tr("harnessController.the.agent.restarts.and.is.away.for.a")] //TODOLANG
+        var details = [L10n.tr("harnessController.the.agent.restarts.and.is.away.for.a")]
         if let version = target.version, !HermesCompatibility.isTested(version) {
-            details.append(L10n.tr("harnessController.this.version.isn.t.tested.with.dictator.yet")) //TODOLANG
+            details.append(L10n.tr("harnessController.this.version.isn.t.tested.with.dictator.yet"))
         }
         if !harness.isIdle {
-            details.append(L10n.tr("harnessController.it.starts.when.the.agent.finishes.what.it")) //TODOLANG
+            details.append(L10n.tr("harnessController.it.starts.when.the.agent.finishes.what.it"))
         }
-        SettingsAlert.confirm(L10n.tr("harnessController.update.hermes.to", L10n.argument(target.tag)), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.update")) { [weak self] in //TODOLANG
+        SettingsAlert.confirm(L10n.tr("harnessController.update.hermes.to", L10n.argument(target.tag)), details.joined(separator: "\n\n"), ok: L10n.tr("harnessController.update")) { [weak self] in
             self?.runAgentUpdate(to: target, trigger: .user)
         }
     }
@@ -2001,13 +2001,13 @@ extension HarnessController {
                 if remembered {
                     harness.recordAgentUpdateFailure(target)
                 }
-                var detail = report.message + L10n.tr("harnessController.the.vm.is.back.as.it.was.before") //TODOLANG
+                var detail = report.message + L10n.tr("harnessController.the.vm.is.back.as.it.was.before")
                 if remembered {
-                    detail += L10n.tr("harnessController.dictator.won.t.try.again.on.its.own", L10n.argument(target.tag)) //TODOLANG
+                    detail += L10n.tr("harnessController.dictator.won.t.try.again.on.its.own", L10n.argument(target.tag))
                 } else if trigger == .night {
-                    detail += L10n.tr("harnessController.dictator.tries.again.next.night") //TODOLANG
+                    detail += L10n.tr("harnessController.dictator.tries.again.next.night")
                 }
-                harness.incidents.report(blamesRelease ? L10n.tr("harnessController.hermes.didn.t.pass.the.checks", L10n.argument(target.tag)) : L10n.tr("harnessController.hermes.couldn.t.be.updated.to", L10n.argument(target.tag)), detail) //TODOLANG
+                harness.incidents.report(blamesRelease ? L10n.tr("harnessController.hermes.didn.t.pass.the.checks", L10n.argument(target.tag)) : L10n.tr("harnessController.hermes.couldn.t.be.updated.to", L10n.argument(target.tag)), detail)
             case .upToDate, .aborted:
                 break
             }
@@ -2042,7 +2042,7 @@ extension HarnessController {
             }
         }
         guard stopped.wait(timeout: .now() + 180) == .success else {
-            return .failure(HarnessFailure(L10n.tr("harnessController.the.vm.didn.t.stop.in.3.minutes"))) //TODOLANG
+            return .failure(HarnessFailure(L10n.tr("harnessController.the.vm.didn.t.stop.in.3.minutes")))
         }
         return .success(())
     }
@@ -2066,11 +2066,11 @@ extension HarnessController {
                 return .success(())
             }
             if harness.phase == .failed, Date().timeIntervalSince(lastStart) > 20 {
-                return .failure(HarnessFailure(harness.phaseDetail.isEmpty ? L10n.tr("harnessController.the.agent.failed.to.start") : harness.phaseDetail)) //TODOLANG
+                return .failure(HarnessFailure(harness.phaseDetail.isEmpty ? L10n.tr("harnessController.the.agent.failed.to.start") : harness.phaseDetail))
             }
             Thread.sleep(forTimeInterval: 2)
         }
-        return .failure(HarnessFailure(L10n.tr("harnessController.the.agent.didn.t.get.ready.in.6"))) //TODOLANG
+        return .failure(HarnessFailure(L10n.tr("harnessController.the.agent.didn.t.get.ready.in.6")))
     }
 
     func startAgentUpdateTimer() {

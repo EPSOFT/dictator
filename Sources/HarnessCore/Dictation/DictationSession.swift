@@ -162,7 +162,7 @@ public struct DictationJob: Equatable, Sendable {
 }
 
 public struct DictationSessionMachine: Equatable, Sendable {
-    public static let microphoneStopped = "The microphone stopped."//TODOLANG
+    public static let microphoneStopped = "The microphone stopped."
 
     public private(set) var options: DictationSessionOptions
     public private(set) var plan: DictationEnginePlan

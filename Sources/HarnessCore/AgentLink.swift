@@ -1349,7 +1349,7 @@ public final class AgentLink {
         guard stalled, agentAlive else {
             return .transport("\(error)")
         }
-        return .agent(status: 504, message: "the agent sent nothing for \(seconds / 60) minutes, so this reply stopped waiting; ask it how it's going") //TODOLANG
+        return .agent(status: 504, message: "the agent sent nothing for \(seconds / 60) minutes, so this reply stopped waiting; ask it how it's going")
     }
 }
 

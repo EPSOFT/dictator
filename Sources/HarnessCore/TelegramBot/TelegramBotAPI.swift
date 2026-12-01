@@ -45,46 +45,46 @@ public enum TelegramBotAPIError: Error, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .unauthorized:
-            return "Telegram refused the token. Check it in @BotFather and paste it again." //TODOLANG
+            return "Telegram refused the token. Check it in @BotFather and paste it again."
         case .conflict:
-            return "Another program is reading this bot's messages (a second Dictator or a webhook). Stop it, or use a separate bot." //TODOLANG
+            return "Another program is reading this bot's messages (a second Dictator or a webhook). Stop it, or use a separate bot."
         case let .rateLimited(seconds):
-            return "Telegram asked to slow down for \(Int(seconds)) s." //TODOLANG
+            return "Telegram asked to slow down for \(Int(seconds)) s."
         case let .refused(code, description):
-            return "Telegram refused the request (\(code)): \(TelegramBotRedaction.redact(description))" //TODOLANG
+            return "Telegram refused the request (\(code)): \(TelegramBotRedaction.redact(description))"
         case let .server(code):
-            return "Telegram's servers answered \(code)." //TODOLANG
+            return "Telegram's servers answered \(code)."
         case let .network(message):
-            return "Can't reach Telegram: \(TelegramBotRedaction.redact(message))" //TODOLANG
+            return "Can't reach Telegram: \(TelegramBotRedaction.redact(message))"
         case .cancelled:
-            return "Stopped." //TODOLANG
+            return "Stopped."
         case .malformed:
-            return "Telegram sent an answer Dictator couldn't read." //TODOLANG
+            return "Telegram sent an answer Dictator couldn't read."
         case .tooBig:
-            return "The file is bigger than a bot can download or send." //TODOLANG
+            return "The file is bigger than a bot can download or send."
         }
     }
 
     public var localizedDescription: String {
         switch self {
         case .unauthorized:
-            return CoreL10n.tr("telegramBotAPI.telegram.refused.the.token.check.it.in.botfather") //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.telegram.refused.the.token.check.it.in.botfather")
         case .conflict:
-            return CoreL10n.tr("telegramBotAPI.another.program.is.reading.this.bot.s.messages") //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.another.program.is.reading.this.bot.s.messages")
         case let .rateLimited(seconds):
-            return CoreL10n.tr("telegramBotAPI.telegram.asked.to.slow.down.for.s", CoreL10n.argument(Int(seconds))) //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.telegram.asked.to.slow.down.for.s", CoreL10n.argument(Int(seconds)))
         case let .refused(code, description):
-            return CoreL10n.tr("telegramBotAPI.telegram.refused.the.request", CoreL10n.argument(code), CoreL10n.argument(TelegramBotRedaction.redact(description))) //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.telegram.refused.the.request", CoreL10n.argument(code), CoreL10n.argument(TelegramBotRedaction.redact(description)))
         case let .server(code):
-            return CoreL10n.tr("telegramBotAPI.telegram.s.servers.answered", CoreL10n.argument(code)) //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.telegram.s.servers.answered", CoreL10n.argument(code))
         case let .network(message):
-            return CoreL10n.tr("telegramBotAPI.can.t.reach.telegram", CoreL10n.argument(TelegramBotRedaction.redact(message))) //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.can.t.reach.telegram", CoreL10n.argument(TelegramBotRedaction.redact(message)))
         case .cancelled:
-            return CoreL10n.tr("harness.TelegramBot.stopped") //TODOLANG
+            return CoreL10n.tr("harness.TelegramBot.stopped")
         case .malformed:
-            return CoreL10n.tr("telegramBotAPI.telegram.sent.an.answer.dictator.couldn.t.read") //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.telegram.sent.an.answer.dictator.couldn.t.read")
         case .tooBig:
-            return CoreL10n.tr("telegramBotAPI.the.file.is.bigger.than.a.bot.can") //TODOLANG
+            return CoreL10n.tr("telegramBotAPI.the.file.is.bigger.than.a.bot.can")
         }
     }
 

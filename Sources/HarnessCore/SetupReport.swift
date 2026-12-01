@@ -213,61 +213,61 @@ public struct SetupReport: Equatable {
     }
 
     static func telegramApp(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Telegram app" //TODOLANG
+        let title = "Telegram app"
         switch snapshot.telegramProblem {
         case .notInstalled:
-            return Step("telegram_app", title, .needsHuman, "The Telegram build that works with Dictator isn't installed.", required: true) //TODOLANG
-                .human("Install the Telegram build for Dictator: Dictator's Telegram page has the download link.") //TODOLANG
+            return Step("telegram_app", title, .needsHuman, "The Telegram build that works with Dictator isn't installed.", required: true)
+                .human("Install the Telegram build for Dictator: Dictator's Telegram page has the download link.")
                 .next(.setupCommand, command("open telegram"))
         case let .wrongBuildRunning(name):
-            return Step("telegram_app", title, .needsHuman, "\(name) is running, but it isn't the Telegram build that works with Dictator.", required: true) //TODOLANG
-                .human("Quit \(name) and open the Telegram build for Dictator.") //TODOLANG
+            return Step("telegram_app", title, .needsHuman, "\(name) is running, but it isn't the Telegram build that works with Dictator.", required: true)
+                .human("Quit \(name) and open the Telegram build for Dictator.")
                 .next(.setupCommand, command("open telegram"))
         case let .refused(name):
-            return Step("telegram_app", title, .needsHuman, "\(name) tried to connect but Dictator refused it: it is too old or not signed by Telegram.", required: true) //TODOLANG
-                .human("Update \(name) to the latest Telegram build for Dictator.") //TODOLANG
+            return Step("telegram_app", title, .needsHuman, "\(name) tried to connect but Dictator refused it: it is too old or not signed by Telegram.", required: true)
+                .human("Update \(name) to the latest Telegram build for Dictator.")
                 .next(.setupCommand, command("open telegram"))
         case nil:
             if snapshot.telegramConnected {
-                return Step("telegram_app", title, .done, "Telegram is running and talks to Dictator.", required: true) //TODOLANG
+                return Step("telegram_app", title, .done, "Telegram is running and talks to Dictator.", required: true)
             }
-            return Step("telegram_app", title, .needsHuman, "Telegram isn't running or hasn't reached Dictator yet.", required: true) //TODOLANG
-                .human("Open the Telegram build for Dictator and keep it running.") //TODOLANG
+            return Step("telegram_app", title, .needsHuman, "Telegram isn't running or hasn't reached Dictator yet.", required: true)
+                .human("Open the Telegram build for Dictator and keep it running.")
                 .next(.wait, "10")
         }
     }
 
     static func computer(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Agent computer (Linux VM)" //TODOLANG
+        let title = "Agent computer (Linux VM)"
         if snapshot.phase == .provisioning {
-            let detail = snapshot.setupStep ?? (snapshot.phaseDetail.isEmpty ? "Setting up the agent's computer." : snapshot.phaseDetail) //TODOLANG
+            let detail = snapshot.setupStep ?? (snapshot.phaseDetail.isEmpty ? "Setting up the agent's computer." : snapshot.phaseDetail)
             return Step("vm", title, .inProgress, detail, required: true).progress(snapshot.setupFraction).next(.wait, "30")
         }
         if snapshot.provisioned {
-            return Step("vm", title, .done, "The agent's Linux computer is set up.", required: true) //TODOLANG
+            return Step("vm", title, .done, "The agent's Linux computer is set up.", required: true)
         }
         if snapshot.phase == .failed || snapshot.setupFailure != nil {
             var step = Step("vm", title, .failed, snapshot.setupFailure ?? snapshot.phaseDetail, required: true).next(.setupCommand, command("provision"))
             if snapshot.networkProblem != nil {
-                step = step.human("Fix the Mac's internet connection (see the network step), then try the setup again.") //TODOLANG
+                step = step.human("Fix the Mac's internet connection (see the network step), then try the setup again.")
             }
             return step
         }
-        return Step("vm", title, .needsAction, "Not set up yet. Setup downloads Linux and installs the agent in about \(max(SetupProgress.typicalMinutes, 1)) minutes; it can run before a model is chosen.", required: true) //TODOLANG
+        return Step("vm", title, .needsAction, "Not set up yet. Setup downloads Linux and installs the agent in about \(max(SetupProgress.typicalMinutes, 1)) minutes; it can run before a model is chosen.", required: true)
             .next(.setupCommand, command("provision"))
     }
 
     static func network(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Network check" //TODOLANG
+        let title = "Network check"
         if let problem = snapshot.networkProblem {
             return Step("network", title, .failed, problem, required: false)
-                .human("Check the Mac's internet connection, VPN, proxy or firewall so the agent's computer can reach the sites named here, then ask to retry.") //TODOLANG
+                .human("Check the Mac's internet connection, VPN, proxy or firewall so the agent's computer can reach the sites named here, then ask to retry.")
                 .next(.setupCommand, command("provision"))
         }
         if snapshot.provisioned || snapshot.phase == .provisioning {
-            return Step("network", title, .done, "No network problems were seen during setup.", required: false) //TODOLANG
+            return Step("network", title, .done, "No network problems were seen during setup.", required: false)
         }
-        return Step("network", title, .notApplicable, "Checked while the agent's computer is set up.", required: false) //TODOLANG
+        return Step("network", title, .notApplicable, "Checked while the agent's computer is set up.", required: false)
     }
 
     static var keyPages: String {
@@ -275,207 +275,207 @@ public struct SetupReport: Equatable {
     }
 
     static func model(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Model provider" //TODOLANG
+        let title = "Model provider"
         if snapshot.chatGPTSignInWaiting {
-            return Step("model", title, .needsHuman, "A ChatGPT sign-in is waiting in the browser on this Mac.", required: true) //TODOLANG
-                .human("Sign in to ChatGPT in the browser window Dictator opened and allow plan usage.") //TODOLANG
+            return Step("model", title, .needsHuman, "A ChatGPT sign-in is waiting in the browser on this Mac.", required: true)
+                .human("Sign in to ChatGPT in the browser window Dictator opened and allow plan usage.")
                 .next(.wait, "15")
         }
         if snapshot.hasModelKey {
             let name = snapshot.providerTitle.isEmpty ? snapshot.provider : snapshot.providerTitle
             if let problem = snapshot.modelProblem {
                 return Step("model", title, .failed, problem, required: true)
-                    .human("Make sure \(name) is running and has the model loaded.") //TODOLANG
+                    .human("Make sure \(name) is running and has the model loaded.")
                     .next(.setupCommand, command("open model"))
             }
-            return Step("model", title, .done, "\(name), model \(snapshot.model).", required: true) //TODOLANG
+            return Step("model", title, .done, "\(name), model \(snapshot.model).", required: true)
         }
         if snapshot.signInEnded {
-            return Step("model", title, .needsHuman, "The ChatGPT session ended.", required: true) //TODOLANG
-                .human("Sign in to ChatGPT again in the browser when Dictator opens it.") //TODOLANG
+            return Step("model", title, .needsHuman, "The ChatGPT session ended.", required: true)
+                .human("Sign in to ChatGPT again in the browser when Dictator opens it.")
                 .next(.setupCommand, command("chatgpt"))
         }
-        return Step("model", title, .needsHuman, "No model is connected yet.", required: true) //TODOLANG
-            .human("Choose how the agent thinks: give an API key (OpenRouter, Anthropic, OpenAI, xAI or Ollama Cloud), sign in with a ChatGPT plan, or run Ollama or LM Studio on this Mac.") //TODOLANG
+        return Step("model", title, .needsHuman, "No model is connected yet.", required: true)
+            .human("Choose how the agent thinks: give an API key (OpenRouter, Anthropic, OpenAI, xAI or Ollama Cloud), sign in with a ChatGPT plan, or run Ollama or LM Studio on this Mac.")
             .next(.setupCommand, command("provider --provider <id> --api-key-stdin"))
             .docs(keyPages)
     }
 
     static func pairing(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Connection to Telegram" //TODOLANG
+        let title = "Connection to Telegram"
         if snapshot.paired {
-            return Step("pairing", title, .done, "Telegram is connected to Dictator.", required: true) //TODOLANG
+            return Step("pairing", title, .done, "Telegram is connected to Dictator.", required: true)
         }
         if snapshot.pairingUnverified {
-            return Step("pairing", title, .blocked, "Waiting for the Keychain: Dictator checks the connection to Telegram once the Mac is unlocked. Nothing to do.", required: true).next(.wait, "30") //TODOLANG
+            return Step("pairing", title, .blocked, "Waiting for the Keychain: Dictator checks the connection to Telegram once the Mac is unlocked. Nothing to do.", required: true).next(.wait, "30")
         }
         if snapshot.telegramProblem != nil {
-            return Step("pairing", title, .blocked, "Waits for the Telegram build for Dictator.", required: true) //TODOLANG
+            return Step("pairing", title, .blocked, "Waits for the Telegram build for Dictator.", required: true)
         }
         if snapshot.pairingRequested {
-            let detail = snapshot.pairingRenewal ? "After this update Telegram has to be connected again once: Telegram is asking whether to connect Dictator." : "Telegram is asking whether to connect Dictator." //TODOLANG
+            let detail = snapshot.pairingRenewal ? "After this update Telegram has to be connected again once: Telegram is asking whether to connect Dictator." : "Telegram is asking whether to connect Dictator."
             return Step("pairing", title, .needsHuman, detail, required: true)
-                .human("Click Allow in the Telegram window that asks to connect Dictator. Only you can approve it.") //TODOLANG
+                .human("Click Allow in the Telegram window that asks to connect Dictator. Only you can approve it.")
                 .next(.wait, "10")
         }
-        let detail = snapshot.pairingDeclined ? "The last request was declined in Telegram." : "Not connected yet." //TODOLANG
+        let detail = snapshot.pairingDeclined ? "The last request was declined in Telegram." : "Not connected yet."
         return Step("pairing", title, .needsAction, detail, required: true)
-            .human("When Telegram asks to connect Dictator, click Allow.") //TODOLANG
+            .human("When Telegram asks to connect Dictator, click Allow.")
             .next(.setupCommand, command("connect"))
     }
 
     static func agent(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Agent" //TODOLANG
+        let title = "Agent"
         if snapshot.agentReady {
-            return Step("agent", title, .done, "The agent is running.", required: true) //TODOLANG
+            return Step("agent", title, .done, "The agent is running.", required: true)
         }
         switch snapshot.phase {
         case .starting, .installingPlugin:
-            return Step("agent", title, .inProgress, snapshot.phaseDetail.isEmpty ? "Starting the agent." : snapshot.phaseDetail, required: true).next(.wait, "15") //TODOLANG
+            return Step("agent", title, .inProgress, snapshot.phaseDetail.isEmpty ? "Starting the agent." : snapshot.phaseDetail, required: true).next(.wait, "15")
         case .provisioning:
-            return Step("agent", title, .blocked, "Starts when the agent's computer is set up.", required: true) //TODOLANG
+            return Step("agent", title, .blocked, "Starts when the agent's computer is set up.", required: true)
         default:
             break
         }
         if !snapshot.provisioned {
-            return Step("agent", title, .blocked, "Starts when the agent's computer is set up.", required: true) //TODOLANG
+            return Step("agent", title, .blocked, "Starts when the agent's computer is set up.", required: true)
         }
         if !snapshot.hasModelKey {
-            return Step("agent", title, .blocked, "Starts when a model provider is connected.", required: true) //TODOLANG
+            return Step("agent", title, .blocked, "Starts when a model provider is connected.", required: true)
         }
         if snapshot.phase == .failed {
             return Step("agent", title, .failed, snapshot.phaseDetail, required: true).next(.setupCommand, command("provision"))
         }
-        return Step("agent", title, .needsAction, "The agent is stopped.", required: true).next(.setupCommand, command("provision")) //TODOLANG
+        return Step("agent", title, .needsAction, "The agent is stopped.", required: true).next(.setupCommand, command("provision"))
     }
 
     static func lockdown(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Lockdown" //TODOLANG
+        let title = "Lockdown"
         guard snapshot.lockdown else {
-            return Step("lockdown", title, .notApplicable, "Lockdown is off.", required: false) //TODOLANG
+            return Step("lockdown", title, .notApplicable, "Lockdown is off.", required: false)
         }
-        return Step("lockdown", title, .needsHuman, "Lockdown is on: the agent has no internet and asks before everything. This is the user's choice.", required: false) //TODOLANG
-            .human("Leave Lockdown on if you want it. Only you can turn it off, in Dictator.") //TODOLANG
+        return Step("lockdown", title, .needsHuman, "Lockdown is on: the agent has no internet and asks before everything. This is the user's choice.", required: false)
+            .human("Leave Lockdown on if you want it. Only you can turn it off, in Dictator.")
     }
 
     static func permission(_ permission: SetupSnapshot.MacPermission) -> Step {
         let id = "permission_" + permission.id
-        let title = "macOS permission: \(permission.name)" //TODOLANG
+        let title = "macOS permission: \(permission.name)"
         switch permission.state {
         case .granted:
-            return Step(id, title, .done, "Allowed. \(permission.purpose)", required: false) //TODOLANG
+            return Step(id, title, .done, "Allowed. \(permission.purpose)", required: false)
         case .notDetermined:
-            return Step(id, title, .needsHuman, "Not asked yet. \(permission.purpose)", required: false) //TODOLANG
-                .human("Click Allow when macOS asks whether Dictator may use \(permission.name).") //TODOLANG
+            return Step(id, title, .needsHuman, "Not asked yet. \(permission.purpose)", required: false)
+                .human("Click Allow when macOS asks whether Dictator may use \(permission.name).")
                 .next(.openSettings, permission.id)
         case .denied, .unknown:
-            return Step(id, title, .needsHuman, "Not allowed. \(permission.purpose)", required: false) //TODOLANG
-                .human("In System Settings → Privacy & Security → \(permission.name), turn on Dictator.") //TODOLANG
+            return Step(id, title, .needsHuman, "Not allowed. \(permission.purpose)", required: false)
+                .human("In System Settings → Privacy & Security → \(permission.name), turn on Dictator.")
                 .next(.openSettings, permission.id)
         }
     }
 
     static func dictation(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Dictation" //TODOLANG
+        let title = "Dictation"
         guard let ready = snapshot.dictationReady else {
-            return Step("dictation", title, .notApplicable, "Dictation isn't available in this build.", required: false) //TODOLANG
+            return Step("dictation", title, .notApplicable, "Dictation isn't available in this build.", required: false)
         }
         if ready {
-            return Step("dictation", title, .done, snapshot.dictationDetail ?? "Dictation is ready.", required: false) //TODOLANG
+            return Step("dictation", title, .done, snapshot.dictationDetail ?? "Dictation is ready.", required: false)
         }
-        return Step("dictation", title, .needsHuman, snapshot.dictationDetail ?? "Dictation isn't set up.", required: false) //TODOLANG
-            .human("Finish the dictation setup in Dictator: pick a shortcut and allow the microphone.") //TODOLANG
+        return Step("dictation", title, .needsHuman, snapshot.dictationDetail ?? "Dictation isn't set up.", required: false)
+            .human("Finish the dictation setup in Dictator: pick a shortcut and allow the microphone.")
             .next(.setupCommand, command("open dictation"))
     }
 
     static func loginItem(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Open at login" //TODOLANG
+        let title = "Open at login"
         guard let on = snapshot.opensAtLogin else {
-            return Step("login_item", title, .notApplicable, "Unknown in this mode.", required: false) //TODOLANG
+            return Step("login_item", title, .notApplicable, "Unknown in this mode.", required: false)
         }
         if on {
-            return Step("login_item", title, .done, "Dictator opens when the user logs in.", required: false) //TODOLANG
+            return Step("login_item", title, .done, "Dictator opens when the user logs in.", required: false)
         }
-        return Step("login_item", title, .needsAction, "Dictator doesn't open at login, so the agent isn't there after a restart until it is opened.", required: false) //TODOLANG
+        return Step("login_item", title, .needsAction, "Dictator doesn't open at login, so the agent isn't there after a restart until it is opened.", required: false)
             .next(.setupCommand, command("preferences --launch-at-login on"))
     }
 
     static func agentUpdates(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Agent updates" //TODOLANG
+        let title = "Agent updates"
         if snapshot.agentUpdateRunning {
-            return Step("agent_updates", title, .inProgress, "The agent is being updated.", required: false).next(.wait, "60") //TODOLANG
+            return Step("agent_updates", title, .inProgress, "The agent is being updated.", required: false).next(.wait, "60")
         }
-        let available = snapshot.agentUpdateAvailable.map { " Version \($0) is available." } ?? "" //TODOLANG
+        let available = snapshot.agentUpdateAvailable.map { " Version \($0) is available." } ?? ""
         guard let automatic = snapshot.autoUpdateAgent else {
-            return Step("agent_updates", title, .notApplicable, "Unknown in this mode.", required: false) //TODOLANG
+            return Step("agent_updates", title, .notApplicable, "Unknown in this mode.", required: false)
         }
         if automatic {
-            return Step("agent_updates", title, .done, "Agent updates install on their own." + available, required: false) //TODOLANG
+            return Step("agent_updates", title, .done, "Agent updates install on their own." + available, required: false)
         }
-        return Step("agent_updates", title, .needsAction, "Agent updates wait for the user." + available, required: false) //TODOLANG
+        return Step("agent_updates", title, .needsAction, "Agent updates wait for the user." + available, required: false)
             .next(.setupCommand, command("preferences --auto-update-agent on"))
     }
 
     static func appUpdates(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Dictator updates" //TODOLANG
+        let title = "Dictator updates"
         if let version = snapshot.appUpdateReady {
-            return Step("app_updates", title, .needsHuman, "Dictator \(version) is downloaded.", required: false) //TODOLANG
-                .human("Restart Dictator to install the update when it suits you.") //TODOLANG
+            return Step("app_updates", title, .needsHuman, "Dictator \(version) is downloaded.", required: false)
+                .human("Restart Dictator to install the update when it suits you.")
                 .next(.setupCommand, command("open updates"))
         }
         guard let automatic = snapshot.appAutoInstall else {
-            return Step("app_updates", title, .notApplicable, "Unknown in this mode.", required: false) //TODOLANG
+            return Step("app_updates", title, .notApplicable, "Unknown in this mode.", required: false)
         }
         if automatic {
-            return Step("app_updates", title, .done, "Dictator updates install on their own.", required: false) //TODOLANG
+            return Step("app_updates", title, .done, "Dictator updates install on their own.", required: false)
         }
-        return Step("app_updates", title, .needsAction, "Dictator updates wait for the user.", required: false) //TODOLANG
+        return Step("app_updates", title, .needsAction, "Dictator updates wait for the user.", required: false)
             .next(.setupCommand, command("preferences --auto-install-updates on"))
     }
 
     static func plugins(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Plugins" //TODOLANG
+        let title = "Plugins"
         if let installing = snapshot.pluginInstalling {
-            return Step("plugins", title, .inProgress, "Installing \(installing).", required: false).next(.wait, "30") //TODOLANG
+            return Step("plugins", title, .inProgress, "Installing \(installing).", required: false).next(.wait, "30")
         }
         if snapshot.installedPlugins.isEmpty {
-            return Step("plugins", title, .notApplicable, "No plugins installed. Plugins are optional; install them when the user asks for one.", required: false) //TODOLANG
+            return Step("plugins", title, .notApplicable, "No plugins installed. Plugins are optional; install them when the user asks for one.", required: false)
         }
-        return Step("plugins", title, .done, "Installed: \(snapshot.installedPlugins.joined(separator: ", ")).", required: false) //TODOLANG
+        return Step("plugins", title, .done, "Installed: \(snapshot.installedPlugins.joined(separator: ", ")).", required: false)
     }
 
     static func incidents(_ snapshot: SetupSnapshot) -> Step {
-        let title = "Problems" //TODOLANG
+        let title = "Problems"
         if snapshot.incidents.isEmpty {
-            return Step("incidents", title, .done, "No open problems.", required: false) //TODOLANG
+            return Step("incidents", title, .done, "No open problems.", required: false)
         }
         return Step("incidents", title, .needsHuman, snapshot.incidents.joined(separator: "; "), required: false)
-            .human("Look at the problems on Dictator's Home page.") //TODOLANG
+            .human("Look at the problems on Dictator's Home page.")
             .next(.setupCommand, command("open overview"))
     }
 
     public var text: String {
-        var lines = ["Dictator \(appVersion): \(ready ? "ready" : "not ready yet")"] //TODOLANG
+        var lines = ["Dictator \(appVersion): \(ready ? "ready" : "not ready yet")"]
         for step in steps {
             lines.append("[\(step.state.rawValue)] \(step.title): \(step.detail)")
             if let human = step.humanAction, step.state != .done {
-                lines.append("    the user: \(human)") //TODOLANG
+                lines.append("    the user: \(human)")
             }
             if let action = step.nextAction, step.state != .done {
                 switch action.kind {
                 case .setupCommand:
-                    lines.append("    next: \(action.value)") //TODOLANG
+                    lines.append("    next: \(action.value)")
                 case .openURL:
-                    lines.append("    open: \(action.value)") //TODOLANG
+                    lines.append("    open: \(action.value)")
                 case .openSettings:
-                    lines.append("    next: dictator setup open \(action.value)") //TODOLANG
+                    lines.append("    next: dictator setup open \(action.value)")
                 case .wait:
-                    lines.append("    wait about \(action.value) s and check again") //TODOLANG
+                    lines.append("    wait about \(action.value) s and check again")
                 }
             }
         }
         if let next {
-            lines.append("Next step: \(next.title)") //TODOLANG
+            lines.append("Next step: \(next.title)")
         }
         return lines.joined(separator: "\n")
     }

@@ -150,7 +150,7 @@ public enum LLMProviders {
     public static let customId = "custom"
 
     public static let customTemplate: LLMProvider = {
-        var provider = LLMProvider(id: customId, title: CoreL10n.tr("lLMProviders.custom.openai.compatible"), baseURL: "", defaultModel: "", preferredModels: [], keyPage: "") //TODOLANG
+        var provider = LLMProvider(id: customId, title: CoreL10n.tr("lLMProviders.custom.openai.compatible"), baseURL: "", defaultModel: "", preferredModels: [], keyPage: "")
         provider.isCustom = true
         return provider
     }()
@@ -159,7 +159,7 @@ public enum LLMProviders {
     public static let omniRouteName = "OmniRoute"
 
     public static let omniRouteTemplate: LLMProvider = {
-        var provider = LLMProvider(id: omniRouteId, title: CoreL10n.tr("lLMProviders.omniroute.ai.gateway"), baseURL: "http://127.0.0.1:20128/v1", defaultModel: "", preferredModels: [], keyPage: "https://github.com/diegosouzapw/OmniRoute") //TODOLANG
+        var provider = LLMProvider(id: omniRouteId, title: CoreL10n.tr("lLMProviders.omniroute.ai.gateway"), baseURL: "http://127.0.0.1:20128/v1", defaultModel: "", preferredModels: [], keyPage: "https://github.com/diegosouzapw/OmniRoute")
         provider.isCustom = true
         return provider
     }()
@@ -229,7 +229,7 @@ public enum LLMProviders {
             return "\(title) rejected the model key. Paste a working key in Dictator → Model\(provider.flatMap { $0.keyPage.isEmpty ? nil : " (\($0.keyPage))" } ?? "")." //TODOLANG
         }
         if lowered.contains("http 429") && lowered.contains("rate") {
-            return "\(title) is rate limiting requests. Try again in a minute." //TODOLANG
+            return "\(title) is rate limiting requests. Try again in a minute."
         }
         return reply
     }
@@ -347,14 +347,14 @@ public struct LLMKeyValidator {
         let provider = LLMProviders.custom(CustomLLMEndpoint(id: LLMProviders.customId, name: host, baseURL: baseURL, model: model, hasKey: key != nil))
         let headers = provider.headers(key: key ?? "")
         guard let url = URL(string: baseURL + "/models") else {
-            return .rejected(CoreL10n.tr("modelConnection.enter.the.endpoint.s.address.like.https.api.example")) //TODOLANG
+            return .rejected(CoreL10n.tr("modelConnection.enter.the.endpoint.s.address.like.https.api.example"))
         }
         var listing = URLRequest(url: url, timeoutInterval: 15)
         for (name, value) in headers {
             listing.setValue(value, forHTTPHeaderField: name)
         }
         guard let listed = fetch(listing) else {
-            return .unreachable(CoreL10n.tr("modelConnection.couldn.t.reach.check.the.address.and.the.connection", CoreL10n.argument(host))) //TODOLANG
+            return .unreachable(CoreL10n.tr("modelConnection.couldn.t.reach.check.the.address.and.the.connection", CoreL10n.argument(host)))
         }
         switch listed.status {
         case 200:
@@ -363,19 +363,19 @@ public struct LLMKeyValidator {
             }
             let ids = ResponsesBridge.modelIds(fromResponse: listed.body)
             guard let first = ids.first(where: { !$0.lowercased().contains("embed") }) ?? ids.first else {
-                return .rejected(CoreL10n.tr("modelConnection.lists.no.models.enter.the.model.name", CoreL10n.argument(host))) //TODOLANG
+                return .rejected(CoreL10n.tr("modelConnection.lists.no.models.enter.the.model.name", CoreL10n.argument(host)))
             }
             return .valid(model: first)
         case 401, 403:
-            return .rejected(key == nil ? CoreL10n.tr("modelConnection.needs.an.api.key", CoreL10n.argument(host)) : CoreL10n.tr("modelConnection.rejected.this.api.key", CoreL10n.argument(host))) //TODOLANG
+            return .rejected(key == nil ? CoreL10n.tr("modelConnection.needs.an.api.key", CoreL10n.argument(host)) : CoreL10n.tr("modelConnection.rejected.this.api.key", CoreL10n.argument(host)))
         default:
             break
         }
         guard !model.isEmpty else {
-            return .rejected(CoreL10n.tr("modelConnection.doesn.t.list.its.models.http.enter.the.model", CoreL10n.argument(host), CoreL10n.argument(listed.status))) //TODOLANG
+            return .rejected(CoreL10n.tr("modelConnection.doesn.t.list.its.models.http.enter.the.model", CoreL10n.argument(host), CoreL10n.argument(listed.status)))
         }
         guard let completions = URL(string: baseURL + "/chat/completions") else {
-            return .rejected(CoreL10n.tr("modelConnection.enter.the.endpoint.s.address.like.https.api.example")) //TODOLANG
+            return .rejected(CoreL10n.tr("modelConnection.enter.the.endpoint.s.address.like.https.api.example"))
         }
         var probe = URLRequest(url: completions, timeoutInterval: 30)
         probe.httpMethod = "POST"
@@ -385,15 +385,15 @@ public struct LLMKeyValidator {
         }
         probe.httpBody = try? JSONSerialization.data(withJSONObject: ["model": model, "messages": [["role": "user", "content": "Hi"]], LLMPolicy.wantsCompletionTokens(provider: provider.id, model: model) ? "max_completion_tokens" : "max_tokens": 16])
         guard let answered = fetch(probe) else {
-            return .unreachable(CoreL10n.tr("modelConnection.couldn.t.reach.check.the.address.and.the.connection", CoreL10n.argument(host))) //TODOLANG
+            return .unreachable(CoreL10n.tr("modelConnection.couldn.t.reach.check.the.address.and.the.connection", CoreL10n.argument(host)))
         }
         switch answered.status {
         case 200:
             return .valid(model: model)
         case 401, 403:
-            return .rejected(key == nil ? CoreL10n.tr("modelConnection.needs.an.api.key", CoreL10n.argument(host)) : CoreL10n.tr("modelConnection.rejected.this.api.key", CoreL10n.argument(host))) //TODOLANG
+            return .rejected(key == nil ? CoreL10n.tr("modelConnection.needs.an.api.key", CoreL10n.argument(host)) : CoreL10n.tr("modelConnection.rejected.this.api.key", CoreL10n.argument(host)))
         case 404:
-            return .rejected(CoreL10n.tr("modelConnection.there.s.no.openai.compatible.api.at.the.address", CoreL10n.argument(baseURL))) //TODOLANG
+            return .rejected(CoreL10n.tr("modelConnection.there.s.no.openai.compatible.api.at.the.address", CoreL10n.argument(baseURL)))
         default:
             let object = (try? JSONSerialization.jsonObject(with: answered.body)) as? [String: Any]
             let message = ((object?["error"] as? [String: Any])?["message"] as? String) ?? (object?["error"] as? String) ?? (object?["message"] as? String)

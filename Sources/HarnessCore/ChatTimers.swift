@@ -199,7 +199,7 @@ public final class ChatTimers {
 
     static func lateText(_ timer: ChatTimer) -> String {
         let when = timer.due.formatted(date: Calendar.current.isDateInToday(timer.due) ? .omitted : .abbreviated, time: .shortened)
-        return CoreL10n.tr("chatTimers.due.at.telegram.wasn.t.open.then", CoreL10n.argument(timer.message), CoreL10n.argument(when)) //TODOLANG
+        return CoreL10n.tr("chatTimers.due.at.telegram.wasn.t.open.then", CoreL10n.argument(timer.message), CoreL10n.argument(when))
     }
 
     private func finish(_ id: Int) {

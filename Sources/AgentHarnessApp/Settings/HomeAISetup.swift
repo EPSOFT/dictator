@@ -30,7 +30,7 @@ extension HomeSettingsPage {
         let snippets = AISetupSnippets.current
         let copied = state.copiedAISetup
         let copy: (String, String) -> SettingsAccessory = { id, text in
-            let title = copied == id ? L10n.tr("dictationHUD.copied") : L10n.tr("computerPage.copy") //TODOLANG
+            let title = copied == id ? L10n.tr("dictationHUD.copied") : L10n.tr("computerPage.copy")
             return .button(title, destructive: false, enabled: true, {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(text, forType: .string)
@@ -38,12 +38,12 @@ extension HomeSettingsPage {
                 invalidate()
             })
         }
-        let header = SettingsRowSpec("aiSetup", snippets.executable, icon: ("sparkles", SettingsColors.violet), title: L10n.tr("homePage.set.up.with.an.ai.agent"), subtitle: L10n.tr("homePage.claude.code.claude.desktop.chatgpt.or.codex.can"), titleLines: 0) //TODOLANG
-        let claude = SettingsRowSpec("aiSetup.claude", [snippets.claudeCode, copied == "claude"] as [AnyHashable], title: L10n.tr("homePage.add.to.claude.code"), subtitle: snippets.claudeCode, accessory: copy("claude", snippets.claudeCode)) //TODOLANG
-        let mcp = SettingsRowSpec("aiSetup.mcp", [snippets.mcpServers, copied == "mcp"] as [AnyHashable], title: L10n.tr("homePage.add.to.claude.desktop.chatgpt.or.another"), subtitle: L10n.tr("homePage.an.mcpservers.entry.for.the.app.s.settings"), accessory: copy("mcp", snippets.mcpServers)) //TODOLANG
-        let doctor = SettingsRowSpec("aiSetup.doctor", [snippets.doctor, copied == "doctor"] as [AnyHashable], title: L10n.tr("homePage.check.the.setup.in.terminal"), subtitle: snippets.doctor, accessory: copy("doctor", snippets.doctor)) //TODOLANG
-        let guide = SettingsRowSpec("aiSetup.guide", [snippets.executable, copied == "guide"] as [AnyHashable], title: L10n.tr("homePage.instructions.for.the.agent"), subtitle: L10n.tr("homePage.what.to.do.in.which.order.what.needs"), accessory: copy("guide", snippets.guide)) //TODOLANG
+        let header = SettingsRowSpec("aiSetup", snippets.executable, icon: ("sparkles", SettingsColors.violet), title: L10n.tr("homePage.set.up.with.an.ai.agent"), subtitle: L10n.tr("homePage.claude.code.claude.desktop.chatgpt.or.codex.can"), titleLines: 0)
+        let claude = SettingsRowSpec("aiSetup.claude", [snippets.claudeCode, copied == "claude"] as [AnyHashable], title: L10n.tr("homePage.add.to.claude.code"), subtitle: snippets.claudeCode, accessory: copy("claude", snippets.claudeCode))
+        let mcp = SettingsRowSpec("aiSetup.mcp", [snippets.mcpServers, copied == "mcp"] as [AnyHashable], title: L10n.tr("homePage.add.to.claude.desktop.chatgpt.or.another"), subtitle: L10n.tr("homePage.an.mcpservers.entry.for.the.app.s.settings"), accessory: copy("mcp", snippets.mcpServers))
+        let doctor = SettingsRowSpec("aiSetup.doctor", [snippets.doctor, copied == "doctor"] as [AnyHashable], title: L10n.tr("homePage.check.the.setup.in.terminal"), subtitle: snippets.doctor, accessory: copy("doctor", snippets.doctor))
+        let guide = SettingsRowSpec("aiSetup.guide", [snippets.executable, copied == "guide"] as [AnyHashable], title: L10n.tr("homePage.instructions.for.the.agent"), subtitle: L10n.tr("homePage.what.to.do.in.which.order.what.needs"), accessory: copy("guide", snippets.guide))
         entries.gap("aiSetupGap", 12)
-        entries.section("aiSetup", [header, claude, mcp, doctor, guide], summary: L10n.tr("homePage.let.an.ai.agent.set.up.and.check"), opensByDefault: !done, invalidate) //TODOLANG
+        entries.section("aiSetup", [header, claude, mcp, doctor, guide], summary: L10n.tr("homePage.let.an.ai.agent.set.up.and.check"), opensByDefault: !done, invalidate)
     }
 }

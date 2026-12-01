@@ -220,7 +220,7 @@ public final class SecretVault {
             return [:]
         }
         guard let values = try? JSONDecoder().decode([String: String].self, from: Data(text.utf8)) else {
-            throw HarnessFailure(CoreL10n.message("vault.unreadable")) //TODOLANG
+            throw HarnessFailure(CoreL10n.message("vault.unreadable"))
         }
         return values
     }

@@ -188,13 +188,13 @@ public final class GoogleAccount {
 
     public func completeSignIn(_ authorization: Authorization, callback query: [String: String]) -> Result<GoogleCredentials, HarnessFailure> {
         guard query["state"] == authorization.state else {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.sign.in.answer.didn.t.match.this"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.sign.in.answer.didn.t.match.this")))
         }
         if let error = query["error"] {
-            return .failure(HarnessFailure(error == "access_denied" ? CoreL10n.message("google.the.google.sign.in.was.cancelled") : CoreL10n.message("google.google.sign.in.failed", query["error_description"] ?? error))) //TODOLANG
+            return .failure(HarnessFailure(error == "access_denied" ? CoreL10n.message("google.the.google.sign.in.was.cancelled") : CoreL10n.message("google.google.sign.in.failed", query["error_description"] ?? error)))
         }
         guard let code = query["code"], !code.isEmpty else {
-            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.return.a.sign.in.code.try"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.return.a.sign.in.code.try")))
         }
         var fields = [
             "grant_type": "authorization_code",
@@ -207,28 +207,28 @@ public final class GoogleAccount {
             fields["client_secret"] = authorization.client.clientSecret
         }
         guard let response = fetch(ChatGPTAccount.formRequest(GoogleAccount.tokenURL, fields)) else {
-            return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.check.the.internet.connection"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.check.the.internet.connection")))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
         guard response.status == 200, let access = object["access_token"] as? String else {
-            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.finish.the.sign.in.try.again", object["error"] as? String ?? "HTTP \(response.status)"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.finish.the.sign.in.try.again", object["error"] as? String ?? "HTTP \(response.status)")))
         }
         lock.lock()
         defer { lock.unlock() }
         guard let refresh = (object["refresh_token"] as? String) ?? loadLocked()?.refreshToken else {
-            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.allow.offline.access.try.again.and"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.allow.offline.access.try.again.and")))
         }
         let granted = (object["scope"] as? String ?? "").split(separator: " ").map(String.init)
         let missing = scopes.filter { !granted.contains($0) }
         guard granted.isEmpty || missing.isEmpty else {
-            return .failure(HarnessFailure(CoreL10n.message("google.needs.every.permission.on.google.s.screen.sign.in", title))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.needs.every.permission.on.google.s.screen.sign.in", title)))
         }
         let email = (object["id_token"] as? String).flatMap(GoogleAccount.email(idToken:))
         let credentials = GoogleCredentials(email: email ?? loadLocked()?.email, refreshToken: refresh, accessToken: access, expiresAt: now().addingTimeInterval(TimeInterval((object["expires_in"] as? NSNumber)?.intValue ?? 3600)), scopes: granted.isEmpty ? scopes : granted)
         do {
             try saveLocked(credentials)
         } catch {
-            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.save.the.sign.in.in.the", error))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.save.the.sign.in.in.the", error)))
         }
         journal?.log("google", "\(service): signed in")
         return .success(credentials)
@@ -243,7 +243,7 @@ public final class GoogleAccount {
     }
 
     public var signInAgain: String {
-        return "The \(title) sign-in ended. Sign in with Google again in Dictator → Plugins." //TODOLANG
+        return "The \(title) sign-in ended. Sign in with Google again in Dictator → Plugins."
     }
 
     public func accessToken() -> Result<String, HarnessFailure> {
@@ -254,7 +254,7 @@ public final class GoogleAccount {
         let failedAt = renewalFailedAt
         lock.unlock()
         guard var credentials = loaded else {
-            return .failure(HarnessFailure(CoreL10n.message("google.isn.t.connected.ask.the.user.to.sign.in", title))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.isn.t.connected.ask.the.user.to.sign.in", title)))
         }
         if let token = credentials.accessToken, let expires = credentials.expiresAt {
             let left = expires.timeIntervalSince(now())
@@ -266,7 +266,7 @@ public final class GoogleAccount {
             }
         }
         if let failedAt, now().timeIntervalSince(failedAt) < ChatGPTAccount.renewalBackoff {
-            return .failure(HarnessFailure(CoreL10n.message("google.renewing.the.sign.in.failed.a.moment.ago.it", title), retryable: true)) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.renewing.the.sign.in.failed.a.moment.ago.it", title), retryable: true))
         }
         let used = credentials.refreshToken
         guard let client = client() else {
@@ -278,7 +278,7 @@ public final class GoogleAccount {
         }
         guard let response = fetch(ChatGPTAccount.formRequest(GoogleAccount.tokenURL, fields)) else {
             noteRenewalFailed()
-            return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.to.renew.the.sign.in", title))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.to.renew.the.sign.in", title)))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
         guard response.status == 200, let access = object["access_token"] as? String else {
@@ -295,7 +295,7 @@ public final class GoogleAccount {
             }
             noteRenewalFailed()
             journal?.log("google", "\(service): renewing the sign-in failed: HTTP \(response.status) \(code)")
-            return .failure(HarnessFailure(CoreL10n.message("google.google.couldn.t.renew.the.sign.in.right.now", title, response.status))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.google.couldn.t.renew.the.sign.in.right.now", title, response.status)))
         }
         credentials.accessToken = access
         credentials.expiresAt = now().addingTimeInterval(TimeInterval((object["expires_in"] as? NSNumber)?.intValue ?? 3600))
@@ -307,7 +307,7 @@ public final class GoogleAccount {
         renewalFailedAt = nil
         guard let current = loadLocked(), current.refreshToken == used else {
             guard let token = loadLocked()?.accessToken else {
-                return .failure(HarnessFailure(CoreL10n.message("google.isn.t.connected.ask.the.user.to.sign.in", title))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("google.isn.t.connected.ask.the.user.to.sign.in", title)))
             }
             return .success(token)
         }
@@ -347,7 +347,7 @@ public final class GoogleAccount {
         journal?.log("google", "\(service): signed out")
     }
 
-    public static let notConfigured = "Sign in with Google needs a Google OAuth client. Add google-oauth.json to Dictator's settings folder, or use a Gmail app password." //TODOLANG
+    public static let notConfigured = "Sign in with Google needs a Google OAuth client. Add google-oauth.json to Dictator's settings folder, or use a Gmail app password."
 }
 
 public final class GoogleSignIn {
@@ -380,7 +380,7 @@ public final class GoogleSignIn {
         lock.lock()
         guard !running else {
             lock.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("google.a.google.sign.in.is.already.open.in.the"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.a.google.sign.in.is.already.open.in.the")))
         }
         running = true
         cancelRequested = false
@@ -410,7 +410,7 @@ public final class GoogleSignIn {
             defer { self.lock.unlock() }
             return self.cancelRequested
         }) else {
-            return .failure(HarnessFailure(CoreL10n.message("google.the.google.sign.in.wasn.t.finished.in.the"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("google.the.google.sign.in.wasn.t.finished.in.the")))
         }
         return account.completeSignIn(authorization, callback: query)
     }

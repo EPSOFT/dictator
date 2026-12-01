@@ -160,7 +160,7 @@ public enum CLISignIn {
 
     static func failure(_ output: String, code: Int) -> String {
         let line = lastLine(output).map(redact) ?? "exit \(code)"
-        return CoreL10n.tr("cLISignIn.sign.in.didn.t.finish", CoreL10n.argument(line)) //TODOLANG
+        return CoreL10n.tr("cLISignIn.sign.in.didn.t.finish", CoreL10n.argument(line))
     }
 }
 
@@ -268,7 +268,7 @@ public final class CLISignInSession: @unchecked Sendable {
                 }
                 continue
             case let .success(result) where result.code != 0:
-                return fail(result.code == CLISignIn.missingCLI ? CoreL10n.tr("cLISignIn.the.tools.aren.t.in.the.vm.after", CoreL10n.argument(spec.plugin)) : CLISignIn.failure(result.output, code: result.code)) //TODOLANG
+                return fail(result.code == CLISignIn.missingCLI ? CoreL10n.tr("cLISignIn.the.tools.aren.t.in.the.vm.after", CoreL10n.argument(spec.plugin)) : CLISignIn.failure(result.output, code: result.code))
             case .success:
                 break
             }
@@ -279,7 +279,7 @@ public final class CLISignInSession: @unchecked Sendable {
             guard !isCancelled else { return }
             guard Date() < deadline else {
                 _ = run(CLISignIn.cancelScript(spec), 15)
-                return fail(CoreL10n.tr("cLISignIn.sign.in.timed.out.try.again.and.finish", CoreL10n.argument(Int(timeout / 60)))) //TODOLANG
+                return fail(CoreL10n.tr("cLISignIn.sign.in.timed.out.try.again.and.finish", CoreL10n.argument(Int(timeout / 60))))
             }
             guard case let .success(result) = run(CLISignIn.pollScript(spec), 15) else {
                 Thread.sleep(forTimeInterval: pollInterval)
@@ -314,10 +314,10 @@ public final class CLISignInSession: @unchecked Sendable {
         _ = run(CLISignIn.cleanupScript(spec), 15)
         if let secret = spec.secret, let command = spec.token {
             guard case let .success(result) = run(CLISignIn.commandScript(spec, command), 30), let token = CLISignIn.token(result.output) else {
-                return fail(CoreL10n.tr("cLISignIn.signed.in.but.dictator.couldn.t.read.the")) //TODOLANG
+                return fail(CoreL10n.tr("cLISignIn.signed.in.but.dictator.couldn.t.read.the"))
             }
             guard save(secret, token) else {
-                return fail(CoreL10n.tr("cLISignIn.signed.in.but.the.token.couldn.t.be")) //TODOLANG
+                return fail(CoreL10n.tr("cLISignIn.signed.in.but.the.token.couldn.t.be"))
             }
         }
         var account: String?
@@ -337,7 +337,7 @@ public final class CLISignInSession: @unchecked Sendable {
         return run(CLISignIn.commandScript(spec, spec.logout), 30).flatMap { result in
             guard result.code == 0 || account(spec, run: run) == nil else {
                 let detail = CLISignIn.lastLine(result.output).map(CLISignIn.redact) ?? "exit code \(result.code)"
-                return .failure(HarnessFailure(CoreL10n.message("cLISignIn.the.logout.in.the.vm.failed", detail))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("cLISignIn.the.logout.in.the.vm.failed", detail)))
             }
             return .success(())
         }

@@ -55,7 +55,7 @@ extension HarnessController {
                 return
             }
             guard !instances.contains(where: { !$0.isTerminated }) else {
-                self.message = L10n.tr("harnessController.TelegramApp.quit.first.then.open.the.telegram.build.for", L10n.argument(wrong.title)) //TODOLANG
+                self.message = L10n.tr("harnessController.TelegramApp.quit.first.then.open.the.telegram.build.for", L10n.argument(wrong.title))
                 return
             }
             NSWorkspace.shared.openApplication(at: harness.url, configuration: NSWorkspace.OpenConfiguration()) { _, error in
@@ -63,7 +63,7 @@ extension HarnessController {
                     return
                 }
                 Task { @MainActor [weak self] in
-                    self?.message = L10n.tr("harnessController.TelegramApp.couldn.t.open.the.telegram.build.for.dictator", L10n.argument(error.localizedDescription)) //TODOLANG
+                    self?.message = L10n.tr("harnessController.TelegramApp.couldn.t.open.the.telegram.build.for.dictator", L10n.argument(error.localizedDescription))
                 }
             }
             self.refreshTelegramApp(connected: self.telegramConnected, force: true)

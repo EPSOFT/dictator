@@ -179,7 +179,7 @@ public enum SetupNetwork {
         switch vpn {
         case let .fullTunnel(name), let .splitTunnel(name):
             let named = name.hasPrefix("utun") || name.hasPrefix("ipsec") || name.hasPrefix("ppp") ? CoreL10n.string("setupNetwork.vpn.name", language: language) : name
-            return CoreL10n.string("setupNetwork.vpn.hint", language: language, arguments: [CoreL10n.argument(named)]) //TODOLANG
+            return CoreL10n.string("setupNetwork.vpn.hint", language: language, arguments: [CoreL10n.argument(named)])
         case .none:
             return ""
         }
@@ -199,33 +199,33 @@ public enum SetupNetwork {
     public static func describe(_ kind: Kind, language: String? = nil) -> String {
         switch kind {
         case .dns:
-            return CoreL10n.string("setupNetwork.failure.dns", language: language) //TODOLANG
+            return CoreL10n.string("setupNetwork.failure.dns", language: language)
         case .connect:
-            return CoreL10n.string("setupNetwork.failure.connect", language: language) //TODOLANG
+            return CoreL10n.string("setupNetwork.failure.connect", language: language)
         case .tls:
-            return CoreL10n.string("setupNetwork.failure.tls", language: language) //TODOLANG
+            return CoreL10n.string("setupNetwork.failure.tls", language: language)
         case .timeout:
-            return CoreL10n.string("setupNetwork.failure.timeout", language: language) //TODOLANG
+            return CoreL10n.string("setupNetwork.failure.timeout", language: language)
         case .http:
-            return CoreL10n.string("setupNetwork.failure.http", language: language) //TODOLANG
+            return CoreL10n.string("setupNetwork.failure.http", language: language)
         case .unknown:
-            return CoreL10n.string("setupNetwork.failure.unknown", language: language) //TODOLANG
+            return CoreL10n.string("setupNetwork.failure.unknown", language: language)
         }
     }
 
     public static var gitHubHint: String { CoreL10n.tr("setupNetwork.github") }
-    static func gitHubMessage(language: String?) -> String { return CoreL10n.string("setupNetwork.github", language: language) } //TODOLANG
+    static func gitHubMessage(language: String?) -> String { return CoreL10n.string("setupNetwork.github", language: language) }
     public static var proxyHint: String { CoreL10n.tr("setupNetwork.proxy") }
-    static func proxyMessage(language: String?) -> String { return CoreL10n.string("setupNetwork.proxy", language: language) } //TODOLANG
+    static func proxyMessage(language: String?) -> String { return CoreL10n.string("setupNetwork.proxy", language: language) }
     public static var offlineMessage: String { CoreL10n.tr("setupNetwork.offline") }
-    static func offlineText(language: String?) -> String { return CoreL10n.string("setupNetwork.offline", language: language) } //TODOLANG
+    static func offlineText(language: String?) -> String { return CoreL10n.string("setupNetwork.offline", language: language) }
 
     public static func message(_ failures: [Failure], vpn: VPN, guest: Bool, language: String? = nil) -> String {
         guard let first = failures.first else {
-            return guest ? CoreL10n.string("setupNetwork.download", language: language) : "" //TODOLANG
+            return guest ? CoreL10n.string("setupNetwork.download", language: language) : ""
         }
         let listed = failures.prefix(3).map { "\($0.host) \(describe($0.kind, language: language))" }.joined(separator: ", ")
-        var parts = [CoreL10n.string("setupNetwork.download.detail", language: language, arguments: [CoreL10n.argument(purpose(of: first.host, language: language)), CoreL10n.argument(listed)])] //TODOLANG
+        var parts = [CoreL10n.string("setupNetwork.download.detail", language: language, arguments: [CoreL10n.argument(purpose(of: first.host, language: language)), CoreL10n.argument(listed)])]
         let gitHubOnly = failures.allSatisfy { failure in hosts.first(where: { $0.name == failure.host })?.isGitHub ?? failure.host.contains("github") }
         if vpn.isActive && (guest || !gitHubOnly) {
             parts.append(vpnHint(vpn, language: language))
@@ -234,7 +234,7 @@ public enum SetupNetwork {
         } else if failures.contains(where: { $0.kind == .tls }) {
             parts.append(proxyMessage(language: language))
         } else if guest {
-            parts.append(CoreL10n.string("setupNetwork.firewall", language: language)) //TODOLANG
+            parts.append(CoreL10n.string("setupNetwork.firewall", language: language))
         }
         return parts.joined(separator: " ")
     }

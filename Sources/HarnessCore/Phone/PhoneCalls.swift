@@ -129,13 +129,13 @@ public final class PhoneCalls {
     public func connect(key rawKey: String) -> Result<String, HarnessFailure> {
         let key = rawKey.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !key.isEmpty else {
-            return .failure(HarnessFailure(CoreL10n.message("phone.pasteKey", provider.title))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("phone.pasteKey", provider.title)))
         }
         return provider.validate(key: key).flatMap { summary in
             do {
                 try writeKey(key)
             } catch {
-                return .failure(HarnessFailure(CoreL10n.message("phone.saveKey", error.localizedDescription))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("phone.saveKey", error.localizedDescription)))
             }
             journal?.log("phone", "\(provider.title) connected (\(summary))")
             return .success(summary)
@@ -166,7 +166,7 @@ public final class PhoneCalls {
     }
 
     public static func disclosure(caller: String) -> String {
-        return "Hi, this is an AI assistant calling on behalf of \(caller)." //TODOLANG
+        return "Hi, this is an AI assistant calling on behalf of \(caller)."
     }
 
     static func mentionsAI(_ text: String) -> Bool {
@@ -196,7 +196,7 @@ public final class PhoneCalls {
         - If you reach voicemail or an answering machine, leave one short message only when the goal asks for it; otherwise hang up.
         - Never threaten, pressure, impersonate a real person or claim to be human.
         - When the goal is reached or clearly can't be reached, thank them and end the call.
-        """ //TODOLANG
+        """
     }
 
     static func callsToday(_ records: [PhoneCallRecord], now: Date) -> Int {
@@ -206,7 +206,7 @@ public final class PhoneCalls {
 
     public func place(to raw: String, goal rawGoal: String, caller rawCaller: String?, firstSentence: String?, language: String?, voice: String?, maxMinutes: Int?, confirm: (MacConfirmation) -> Bool) -> Result<PhoneCallRecord, HarnessFailure> {
         guard let key = readKey(), !key.isEmpty else {
-            return .failure(HarnessFailure(CoreL10n.message("phone.setupKey", provider.title))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("phone.setupKey", provider.title)))
         }
         let to: String
         switch PhoneNumbers.normalize(raw) {
@@ -224,7 +224,7 @@ public final class PhoneCalls {
             return .failure(HarnessFailure(CoreL10n.message("phone.goalLong", PhoneCalls.maximumGoal)))
         }
         let named = (rawCaller ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        let caller = named.isEmpty ? "the person I assist" : named //TODOLANG
+        let caller = named.isEmpty ? "the person I assist" : named
         let minutes = max(1, min(PhoneCalls.maximumMinutes, maxMinutes ?? PhoneCalls.defaultMinutes))
         lock.lock()
         let stale = now().addingTimeInterval(-TimeInterval((PhoneCalls.maximumMinutes + 10) * 60))
@@ -237,11 +237,11 @@ public final class PhoneCalls {
         let from = settings.from
         guard limit == 0 || today < limit else {
             lock.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("phone.dailyLimit", limit))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("phone.dailyLimit", limit)))
         }
         guard running < concurrent else {
             lock.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("phone.concurrent", running))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("phone.concurrent", running)))
         }
         placing += 1
         lock.unlock()
@@ -261,9 +261,9 @@ public final class PhoneCalls {
             CoreL10n.tr("phone.preview.duration", CoreL10n.argument(minutes), provider.title, provider.priceNote)
         ].joined(separator: "\n")
         if ask {
-            guard confirm(MacConfirmation(script: "phone-call", title: CoreL10n.tr("phoneCalls.let.the.agent.call", CoreL10n.argument(to)), text: preview)) else { //TODOLANG
+            guard confirm(MacConfirmation(script: "phone-call", title: CoreL10n.tr("phoneCalls.let.the.agent.call", CoreL10n.argument(to)), text: preview)) else {
                 journal?.log("phone", "the user didn't allow a call to \(PhoneNumbers.masked(to))")
-                return .failure(HarnessFailure(CoreL10n.message("phone.declined"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("phone.declined")))
             }
         } else {
             journal?.log("phone", "calling \(PhoneNumbers.masked(to)) without asking: Ask before each call is off")

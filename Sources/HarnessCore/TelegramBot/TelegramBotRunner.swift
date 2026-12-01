@@ -90,8 +90,8 @@ public final class TelegramBotRunner {
     public static let albumPoll = 1
     public static let typingInterval: TimeInterval = 4.5
     public static let conflictMemory: TimeInterval = 3 * 3600
-    public static let pairedReply = CoreL10n.tr("telegramBotRunner.paired.messages.you.send.here.now.go.to") //TODOLANG
-    public static let helloReply = CoreL10n.tr("telegramBotRunner.dictator.is.listening.send.a.message.and.the") //TODOLANG
+    public static let pairedReply = CoreL10n.tr("telegramBotRunner.paired.messages.you.send.here.now.go.to")
+    public static let helloReply = CoreL10n.tr("telegramBotRunner.dictator.is.listening.send.a.message.and.the")
 
     struct Settings: Codable, Equatable {
         var enabled = false
@@ -254,7 +254,7 @@ public final class TelegramBotRunner {
     public func setToken(_ raw: String) -> Result<Void, HarnessFailure> {
         let value = TelegramBotToken.normalize(raw)
         guard TelegramBotToken.isPlausible(value) else {
-            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.that.doesn.t.look.like.a.bot.token"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.that.doesn.t.look.like.a.bot.token")))
         }
         condition.lock()
         loadLocked()
@@ -276,7 +276,7 @@ public final class TelegramBotRunner {
                 finishRevoking(dropped)
             }
             notify()
-            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.the.token.couldn.t.be.saved.in.the", error))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.the.token.couldn.t.be.saved.in.the", error)))
         }
         if changed {
             revoked = revokeLocked()
@@ -349,11 +349,11 @@ public final class TelegramBotRunner {
         loadLocked()
         guard token != nil else {
             condition.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.add.the.bot.token.first"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.add.the.bot.token.first")))
         }
         guard owner == nil else {
             condition.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.the.bot.is.already.paired.unpair.it.first"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.the.bot.is.already.paired.unpair.it.first")))
         }
         let code = pairing.begin(now: now())
         journal.log("telegram-bot", "a pairing code was shown; it works once, for \(Int(TelegramBotPairing.lifetime / 60)) minutes")
@@ -472,7 +472,7 @@ public final class TelegramBotRunner {
         turnConfirmations.insert(title)
         condition.unlock()
         let api = TelegramBotAPI(transport: transport, token: token)
-        let text = CoreL10n.tr("telegramBotRunner.dictator.is.asking.on.your.mac.confirm.or", CoreL10n.argument(title.prefix(200))) //TODOLANG
+        let text = CoreL10n.tr("telegramBotRunner.dictator.is.asking.on.your.mac.confirm.or", CoreL10n.argument(title.prefix(200)))
         outbox.async { [weak self] in
             self?.send([text], to: target.chatId, api: api)
         }
@@ -948,15 +948,15 @@ public final class TelegramBotRunner {
     static func text(for notice: TelegramBotNotice) -> String {
         switch notice {
         case .forwarded:
-            return CoreL10n.tr("telegramBotRunner.forwarded.messages.aren.t.run.because.someone.else") //TODOLANG
+            return CoreL10n.tr("telegramBotRunner.forwarded.messages.aren.t.run.because.someone.else")
         case .viaBot:
-            return CoreL10n.tr("telegramBotRunner.messages.sent.through.other.bots.aren.t.run") //TODOLANG
+            return CoreL10n.tr("telegramBotRunner.messages.sent.through.other.bots.aren.t.run")
         case .unsupported:
-            return CoreL10n.tr("telegramBotRunner.this.kind.of.message.can.t.go.to") //TODOLANG
+            return CoreL10n.tr("telegramBotRunner.this.kind.of.message.can.t.go.to")
         case .stale:
-            return CoreL10n.tr("telegramBotRunner.this.message.arrived.while.dictator.was.offline.so") //TODOLANG
+            return CoreL10n.tr("telegramBotRunner.this.message.arrived.while.dictator.was.offline.so")
         case .alreadyPaired:
-            return CoreL10n.tr("telegramBotRunner.this.bot.is.already.paired.with.you") //TODOLANG
+            return CoreL10n.tr("telegramBotRunner.this.bot.is.already.paired.with.you")
         }
     }
 
@@ -1071,7 +1071,7 @@ public final class TelegramBotRunner {
             return
         }
         guard let ask else {
-            send([CoreL10n.tr("telegramBotRunner.dictator.can.t.take.messages.right.now")], to: target.chatId, api: api) //TODOLANG
+            send([CoreL10n.tr("telegramBotRunner.dictator.can.t.take.messages.right.now")], to: target.chatId, api: api)
             return
         }
         guard beginTurn(asking: nil, active: nil, owner: target, generation: current) else {
@@ -1164,7 +1164,7 @@ public final class TelegramBotRunner {
         }
         for file in incoming.files {
             guard request.files.count < UploadStore.maximumFiles else {
-                problems.append(CoreL10n.tr("telegramBotRunner.wasn.t.passed.on.one.message.takes.up", CoreL10n.argument(file.name), CoreL10n.argument(UploadStore.maximumFiles))) //TODOLANG
+                problems.append(CoreL10n.tr("telegramBotRunner.wasn.t.passed.on.one.message.takes.up", CoreL10n.argument(file.name), CoreL10n.argument(UploadStore.maximumFiles)))
                 skipped.append(file.name)
                 continue
             }
@@ -1182,19 +1182,19 @@ public final class TelegramBotRunner {
             return (nil, problems)
         }
         if !skipped.isEmpty {
-            request.text += (request.text.isEmpty ? "" : "\n\n") + "[These attachments couldn't be downloaded from Telegram and are missing: \(skipped.map { "“\($0)”" }.joined(separator: ", ")). The user was told.]" //TODOLANG
+            request.text += (request.text.isEmpty ? "" : "\n\n") + "[These attachments couldn't be downloaded from Telegram and are missing: \(skipped.map { "“\($0)”" }.joined(separator: ", ")). The user was told.]"
         }
         return (request, problems)
     }
 
     private func fetch(_ attachment: TelegramBotAttachment, api: TelegramBotAPI, room: Int) -> Result<Data, HarnessFailure> {
-        let name = attachment.kind == .voice ? CoreL10n.tr("telegramBotRunner.the.voice.message") : "“\(attachment.name)”" //TODOLANG
+        let name = attachment.kind == .voice ? CoreL10n.tr("telegramBotRunner.the.voice.message") : "“\(attachment.name)”"
         let limit = min(TelegramBotMedia.downloadLimit, room)
         func tooBig(_ bytes: Int?) -> HarnessFailure {
             if let bytes, bytes <= TelegramBotMedia.downloadLimit {
-                return HarnessFailure(CoreL10n.message("telegramBotRunner.wasn.t.passed.on.one.message.takes.up.529", name, UploadStore.maximumBytes / 1_048_576)) //TODOLANG
+                return HarnessFailure(CoreL10n.message("telegramBotRunner.wasn.t.passed.on.one.message.takes.up.529", name, UploadStore.maximumBytes / 1_048_576))
             }
-            return HarnessFailure(CoreL10n.message("telegramBotRunner.is.over.the.20.mb.a.bot.can", name, bytes.map { "\(TelegramBotMedia.megabytes($0)) MB, " } ?? "")) //TODOLANG
+            return HarnessFailure(CoreL10n.message("telegramBotRunner.is.over.the.20.mb.a.bot.can", name, bytes.map { "\(TelegramBotMedia.megabytes($0)) MB, " } ?? ""))
         }
         if let size = attachment.size, size > limit {
             return .failure(tooBig(size))
@@ -1206,7 +1206,7 @@ public final class TelegramBotRunner {
         case .failure(.tooBig):
             return .failure(tooBig(attachment.size))
         case let .failure(error):
-            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.couldn.t.download", name, error.description))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.couldn.t.download", name, error.description)))
         }
         if let size = file.size, size > limit {
             return .failure(tooBig(size))
@@ -1217,7 +1217,7 @@ public final class TelegramBotRunner {
         case .failure(.tooBig):
             return .failure(tooBig(file.size ?? attachment.size))
         case let .failure(error):
-            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.couldn.t.download", name, error.description))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.couldn.t.download", name, error.description)))
         }
     }
 
@@ -1859,7 +1859,7 @@ extension TelegramBotRunner {
         }
         guard let ask else {
             replies.sync {
-                stream.stop(CoreL10n.tr("telegramBotRunner.dictator.can.t.take.messages.right.now")) //TODOLANG
+                stream.stop(CoreL10n.tr("telegramBotRunner.dictator.can.t.take.messages.right.now"))
             }
             return
         }
@@ -2249,7 +2249,7 @@ extension TelegramBotRunner {
             result = sendToChat(chat, entry.text)
             endTurn()
         } else {
-            result = .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.dictator.can.t.take.messages.right.now"))) //TODOLANG
+            result = .failure(HarnessFailure(CoreL10n.message("telegramBotRunner.dictator.can.t.take.messages.right.now")))
         }
         condition.lock()
         answers[token]?.send = result.isSuccess ? .sent : .ready

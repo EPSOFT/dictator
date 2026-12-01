@@ -114,7 +114,7 @@ final class GmailToolHandler: ToolHandler {
             case let .failure(error):
                 return .fail(error.message)
             case let .success(composed):
-                guard confirm(MacConfirmation(script: "gmail-send", title: CoreL10n.tr("gmailTools.send.this.email.from.gmail"), text: GmailToolHandler.preview(composed.message))) else { //TODOLANG
+                guard confirm(MacConfirmation(script: "gmail-send", title: CoreL10n.tr("gmailTools.send.this.email.from.gmail"), text: GmailToolHandler.preview(composed.message))) else {
                     journal.log("gmail", "the user didn't allow sending an email")
                     return .fail("The user didn't allow sending this email. Nothing was sent.")
                 }
@@ -128,7 +128,7 @@ final class GmailToolHandler: ToolHandler {
             }
             let action = arguments.trimmed("action")
             if action == "trash" {
-                guard confirm(MacConfirmation(script: "gmail-trash", title: CoreL10n.tr("gmailTools.move.this.email.to.the.trash"), text: CoreL10n.tr("gmailTools.the.agent.wants.to.move.a.gmail.message"))) else { //TODOLANG
+                guard confirm(MacConfirmation(script: "gmail-trash", title: CoreL10n.tr("gmailTools.move.this.email.to.the.trash"), text: CoreL10n.tr("gmailTools.the.agent.wants.to.move.a.gmail.message"))) else {
                     return .fail("The user didn't allow moving it to the trash.")
                 }
                 return .from(api.trash(id: id)) { $0 }

@@ -142,7 +142,7 @@ public final class PendingRequests {
 
     static func staleNote(_ entry: Entry) -> String {
         let when = entry.received.formatted(date: Calendar.current.isDateInToday(entry.received) ? .omitted : .abbreviated, time: .shortened)
-        return CoreL10n.tr("notice.i.couldn.t.get.back.to.your.message.from.please", CoreL10n.argument(when)) //TODOLANG
+        return CoreL10n.tr("notice.i.couldn.t.get.back.to.your.message.from.please", CoreL10n.argument(when))
     }
 
     private func isFree(_ entry: Entry) -> Bool {
@@ -234,7 +234,7 @@ public final class PendingRequests {
             if !PendingRequests.isInterruption(error) || (counts && entry.attempts >= PendingRequests.maxAttempts) {
                 remove(entry.id)
                 journal.log("client", "chat \(entry.chat): gave up on a cut-off message: \(error)")
-                deliver(entry.chat, CoreL10n.tr("notice.i.couldn.t.finish.answering.your.message.after.a.restart", CoreL10n.argument(HarnessMessage.text(error)))) //TODOLANG
+                deliver(entry.chat, CoreL10n.tr("notice.i.couldn.t.finish.answering.your.message.after.a.restart", CoreL10n.argument(HarnessMessage.text(error))))
                 onDropped?(entry.chat)
                 return nil
             }

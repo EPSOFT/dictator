@@ -160,7 +160,7 @@ final class SettingsPickerController: ModalViewController {
     private var pickerView: SettingsPickerView { view as! SettingsPickerView }
 
     override var modalHeader: (left: ModalHeaderData?, center: ModalHeaderData?, right: ModalHeaderData?)? {
-        let close = ModalHeaderData(handler: { [weak self] in self?.close() }, isCloseButton: true, accessibilityLabel: L10n.tr("settingsAbout.close")) //TODOLANG
+        let close = ModalHeaderData(handler: { [weak self] in self?.close() }, isCloseButton: true, accessibilityLabel: L10n.tr("settingsAbout.close"))
         return (left: close, center: ModalHeaderData(title: pickerTitle), right: nil)
     }
 

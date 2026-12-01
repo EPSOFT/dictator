@@ -34,7 +34,7 @@ extension Harness {
 
     public func removeVM() -> Result<Int64, HarnessFailure> {
         guard !isRunning else {
-            return .failure(HarnessFailure(CoreL10n.message("storage.stop.the.agent.before.removing.the.vm"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("storage.stop.the.agent.before.removing.the.vm")))
         }
         if case let .missing(volume) = paths.storageAvailability {
             return .failure(HarnessFailure(CoreL10n.Message(english: VMStorage.missingMessage(volume: volume, language: "en"), localized: VMStorage.missingMessage(volume: volume))))
@@ -46,7 +46,7 @@ extension Harness {
                 try FileManager.default.removeItem(at: url)
             }
         } catch {
-            return .failure(HarnessFailure(CoreL10n.message("storage.the.vm.couldn.t.be.removed", error.localizedDescription))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("storage.the.vm.couldn.t.be.removed", error.localizedDescription)))
         }
         try? FileManager.default.removeItem(at: paths.sessions)
         journal.log("reset", "the VM was removed from \(paths.storageRoot.path) (\(VMStorage.bytes(freed)) freed); settings, keys and memory are kept, Set Up VM builds a new one")
@@ -86,16 +86,16 @@ extension Harness {
 
     static var movingText: CoreL10n.Message { CoreL10n.message("storage.dictator.is.moving.the.agent.s.files.it.can") }
 
-    static let movingMessage = "Dictator is moving the agent's files; it can start once that's done." //TODOLANG
+    static let movingMessage = "Dictator is moving the agent's files; it can start once that's done."
 
     public func moveStorage(to folder: URL?, progress: @escaping (Double) -> Void) -> Result<URL, HarnessFailure> {
         guard !isRunning else {
-            return .failure(HarnessFailure(CoreL10n.message("storage.stop.the.agent.before.moving.its.vm"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("storage.stop.the.agent.before.moving.its.vm")))
         }
         stateLock.lock()
         guard !storageMoving, !updateRunning, phaseValue != .provisioning, phaseValue != .installingPlugin, phaseValue != .starting else {
             stateLock.unlock()
-            return .failure(HarnessFailure(CoreL10n.message("storage.wait.until.the.agent.s.setup.or.update.finishes"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("storage.wait.until.the.agent.s.setup.or.update.finishes")))
         }
         storageMoving = true
         stateLock.unlock()
@@ -105,7 +105,7 @@ extension Harness {
             stateLock.unlock()
         }
         guard !isRunning else {
-            return .failure(HarnessFailure(CoreL10n.message("storage.stop.the.agent.before.moving.its.vm"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("storage.stop.the.agent.before.moving.its.vm")))
         }
         if let problem = paths.storageProblem {
             return .failure(HarnessFailure(CoreL10n.Message(english: problem, localized: paths.localizedStorageProblem ?? problem)))
@@ -145,10 +145,10 @@ extension Harness {
                 let status = copyfile(file.from.path, file.to.path, nil, copyfile_flags_t(COPYFILE_ALL | COPYFILE_CLONE | COPYFILE_DATA_SPARSE))
                 finished()
                 guard status == 0 else {
-                    throw HarnessFailure(CoreL10n.message("storage.couldn.t.copy", file.from.lastPathComponent, String(cString: strerror(errno)))) //TODOLANG
+                    throw HarnessFailure(CoreL10n.message("storage.couldn.t.copy", file.from.lastPathComponent, String(cString: strerror(errno))))
                 }
                 guard Harness.logicalSize(file.to) == file.size else {
-                    throw HarnessFailure(CoreL10n.message("storage.the.copy.of.came.out.a.different.size", file.from.lastPathComponent)) //TODOLANG
+                    throw HarnessFailure(CoreL10n.message("storage.the.copy.of.came.out.a.different.size", file.from.lastPathComponent))
                 }
                 done += file.size
                 progress(Double(done) / Double(total))
@@ -157,7 +157,7 @@ extension Harness {
                 let from = source.appendingPathComponent(directory, isDirectory: true)
                 let to = target.appendingPathComponent(directory, isDirectory: true)
                 for relative in Harness.regularFiles(in: from) where Harness.logicalSize(to.appendingPathComponent(relative)) != Harness.logicalSize(from.appendingPathComponent(relative)) || !manager.fileExists(atPath: to.appendingPathComponent(relative).path) {
-                    throw HarnessFailure(CoreL10n.message("storage.the.copy.of.is.missing.or.incomplete", relative)) //TODOLANG
+                    throw HarnessFailure(CoreL10n.message("storage.the.copy.of.is.missing.or.incomplete", relative))
                 }
             }
             try changeConfig { $0.vmLocation = folder == nil ? "" : target.path }

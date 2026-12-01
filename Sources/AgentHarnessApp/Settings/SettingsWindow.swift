@@ -253,7 +253,7 @@ private final class SidebarSearchView: TableRowView {
     override func set(item: TableRowItem, animated: Bool = false) {
         super.set(item: item, animated: animated)
         guard let item = item as? SidebarSearchItem else { return }
-        search.update(placeholder: L10n.tr("settingsWindow.search"), text: item.text(), fill: presentation.colors.text.withAlphaComponent(0.07), change: item.change) //TODOLANG
+        search.update(placeholder: L10n.tr("settingsWindow.search"), text: item.text(), fill: presentation.colors.text.withAlphaComponent(0.07), change: item.change)
         needsLayout = true
     }
 
@@ -770,7 +770,7 @@ private final class SettingsToastView: View {
         close.set(background: presentation.colors.text.withAlphaComponent(0.16), for: .Highlight)
         close.setFrameSize(NSMakeSize(24, 24))
         close.set(handler: { _ in dismiss() }, for: .Click)
-        close.setAccessibilityLabel(L10n.tr("settingsAbout.close")) //TODOLANG
+        close.setAccessibilityLabel(L10n.tr("settingsAbout.close"))
         addSubview(close)
         setAccessibilityRole(.staticText)
         setAccessibilityLabel(text)
@@ -1493,7 +1493,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         SettingsDustRenderer.warm()
         let rect = NSMakeRect(0, 0, 980, 680)
         window = Window(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
-        window.title = "Dictator" //TODOLANG
+        window.title = "Dictator"
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         window.minSize = NSMakeSize(880, 600)
@@ -1503,7 +1503,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         super.init()
         window.delegate = self
         window.center()
-        window.setFrameAutosaveName("Teleharness.main") //TODOLANG
+        window.setFrameAutosaveName("Teleharness.main")
         root.layoutSubtreeIfNeeded()
         root.topBar.set(section.title, icon: SettingsTheme.icon(section.symbol, section.nsColor))
         root.setHosted(HostedPages.view(section))
@@ -2067,8 +2067,8 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     private func updateStatus() {
         let controller = staged
         let failed = controller.setup?.isFailed == true && !controller.isProvisioned
-        let title = failed ? L10n.tr("homePage.setup.needs.attention") : HomeSettingsPage.signedOut(controller) && !controller.stopping ? L10n.tr("settingsWindow.needs.sign.in") : controller.phaseTitle //TODOLANG
-        let subtitle = controller.telegramConnected ? L10n.tr("settingsWindow.telegram.connected") : controller.paired ? L10n.tr("settingsWindow.waiting.for.telegram.to.open") : L10n.tr("settingsWindow.telegram.not.connected") //TODOLANG
+        let title = failed ? L10n.tr("homePage.setup.needs.attention") : HomeSettingsPage.signedOut(controller) && !controller.stopping ? L10n.tr("settingsWindow.needs.sign.in") : controller.phaseTitle
+        let subtitle = controller.telegramConnected ? L10n.tr("settingsWindow.telegram.connected") : controller.paired ? L10n.tr("settingsWindow.waiting.for.telegram.to.open") : L10n.tr("settingsWindow.telegram.not.connected")
         var symbol: String?
         var label = ""
         var action = {}
@@ -2076,20 +2076,20 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if controller.paired {
             if controller.stopping {
                 symbol = "stop.fill"
-                label = L10n.tr("settingsWindow.stop.now") //TODOLANG
+                label = L10n.tr("settingsWindow.stop.now")
                 action = { [weak controller] in controller?.stop() }
             } else if controller.isRunning && controller.phase != .provisioning && controller.phase != .installingPlugin {
                 symbol = "stop.fill"
-                label = L10n.tr("settingsWindow.stop.the.agent") //TODOLANG
+                label = L10n.tr("settingsWindow.stop.the.agent")
                 action = { [weak controller] in controller?.stop() }
             } else if controller.canStart {
                 symbol = "play.fill"
-                label = L10n.tr("settingsWindow.start.the.agent") //TODOLANG
+                label = L10n.tr("settingsWindow.start.the.agent")
                 action = { [weak controller] in controller?.start() }
             }
         }
         let color = HomeSettingsPage.statusColor(controller)
-        let hint = controller.paired ? (controller.telegramConnected ? L10n.tr("settingsWindow.show.telegram") : L10n.tr("homePage.open.telegram")) : nil //TODOLANG
+        let hint = controller.paired ? (controller.telegramConnected ? L10n.tr("settingsWindow.show.telegram") : L10n.tr("homePage.open.telegram")) : nil
         let open = controller.paired ? { [weak controller] in controller?.showTelegram() } as (() -> Void) : nil
         root.status.update(color: color, title: title, subtitle: subtitle, symbol: symbol, busy: busy, ready: controller.phase == .ready && !controller.stopping, label: label, action: action, hint: hint, open: open, key: [title, subtitle, symbol ?? "", "\(busy)", color.hexString, presentation.colors.name].joined(separator: "|"))
     }
@@ -2106,7 +2106,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
         if !search.isEmpty {
             let results = SettingsSearch.results(for: search)
             if results.isEmpty {
-                entries.add("noResults", search) { SidebarItem($0, id: $1, section: nil, title: L10n.tr("settingsWindow.no.settings.match", L10n.argument(search)), selected: false, badge: 0, select: {}) } //TODOLANG
+                entries.add("noResults", search) { SidebarItem($0, id: $1, section: nil, title: L10n.tr("settingsWindow.no.settings.match", L10n.argument(search)), selected: false, badge: 0, select: {}) }
             }
             for result in results {
                 entries.add("result.\(result.id)", result.title) { [weak self] in
@@ -2189,21 +2189,21 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
 enum TelegramSettingsPage {
     static func botStatus(_ bot: TelegramBotStatus) -> String {
-        guard bot.hasToken else { return L10n.tr("settingsWindow.add.a.bot.token.to.start") } //TODOLANG
-        guard bot.enabled else { return L10n.tr("dictationPage.off") } //TODOLANG
-        let name = bot.bot.map { "@\($0)" } ?? L10n.tr("settingsWindow.the.bot") //TODOLANG
+        guard bot.hasToken else { return L10n.tr("settingsWindow.add.a.bot.token.to.start") }
+        guard bot.enabled else { return L10n.tr("dictationPage.off") }
+        let name = bot.bot.map { "@\($0)" } ?? L10n.tr("settingsWindow.the.bot")
         switch bot.state {
         case .off:
-            return L10n.tr("dictationPage.off") //TODOLANG
+            return L10n.tr("dictationPage.off")
         case .validating:
-            return L10n.tr("pluginsPage.connecting") //TODOLANG
+            return L10n.tr("pluginsPage.connecting")
         case .polling:
-            let connected = bot.busy ? L10n.tr("settingsWindow.connected.as.answering", L10n.argument(name)) : L10n.tr("settingsWindow.connected.as", L10n.argument(name)) //TODOLANG
+            let connected = bot.busy ? L10n.tr("settingsWindow.connected.as.answering", L10n.argument(name)) : L10n.tr("settingsWindow.connected.as", L10n.argument(name))
             guard let conflict = bot.conflict else { return connected }
-            return connected + " · " + L10n.tr("settingsWindow.bot.conflict.at", L10n.argument(conflict.formatted(date: .omitted, time: .shortened))) //TODOLANG
+            return connected + " · " + L10n.tr("settingsWindow.bot.conflict.at", L10n.argument(conflict.formatted(date: .omitted, time: .shortened)))
         case let .backoff(until):
             let at = until.formatted(date: .omitted, time: .standard)
-            return L10n.tr("settingsWindow.reconnecting.at", L10n.argument(at), L10n.argument(bot.error ?? "")) //TODOLANG
+            return L10n.tr("settingsWindow.reconnecting.at", L10n.argument(at), L10n.argument(bot.error ?? ""))
         case let .failed(reason):
             return reason
         }
@@ -2214,53 +2214,53 @@ enum TelegramSettingsPage {
         let bot = controller.telegramBot
         let status = botStatus(bot)
         let count = bot.hasToken ? 3 : 2
-        entries.caption("botCaption", L10n.tr("section.remote.control.bot")) //TODOLANG
-        entries.row("botSwitch", [bot.enabled, bot.hasToken, status] as [AnyHashable], icon: ("iphone.radiowaves.left.and.right", SettingsColors.accent), title: L10n.tr("settingsWindow.reach.dictator.from.your.phone"), subtitle: status, accessory: .toggle(bot.enabled, enabled: bot.hasToken, { value in //TODOLANG
+        entries.caption("botCaption", L10n.tr("section.remote.control.bot"))
+        entries.row("botSwitch", [bot.enabled, bot.hasToken, status] as [AnyHashable], icon: ("iphone.radiowaves.left.and.right", SettingsColors.accent), title: L10n.tr("settingsWindow.reach.dictator.from.your.phone"), subtitle: status, accessory: .toggle(bot.enabled, enabled: bot.hasToken, { value in
             controller.setTelegramBotEnabled(value)
         }), position: .first)
         if bot.hasToken {
             let name = bot.bot.map { "@\($0) · " } ?? ""
-            entries.row("botToken", name, title: L10n.tr("settingsWindow.bot.token"), subtitle: L10n.tr("settingsWindow.stored.in.your.keychain", L10n.argument(name)), accessory: .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, { //TODOLANG
-                SettingsAlert.confirm(L10n.tr("settingsWindow.remove.the.bot.token"), L10n.tr("settingsWindow.the.bot.stops.and.forgets.who.it.is"), ok: L10n.tr("modelPage.remove"), destructive: true) { //TODOLANG
+            entries.row("botToken", name, title: L10n.tr("settingsWindow.bot.token"), subtitle: L10n.tr("settingsWindow.stored.in.your.keychain", L10n.argument(name)), accessory: .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, {
+                SettingsAlert.confirm(L10n.tr("settingsWindow.remove.the.bot.token"), L10n.tr("settingsWindow.the.bot.stops.and.forgets.who.it.is"), ok: L10n.tr("modelPage.remove"), destructive: true) {
                     controller.removeTelegramBotToken()
                 }
             }), position: .inner)
             ownerRow(&entries, controller, bot, position: .of(count - 1, in: count))
             botSetup(&entries, controller, bot)
         } else {
-            let save = SettingsInputButton(title: L10n.tr("hUDLabView.save")) { values in //TODOLANG
+            let save = SettingsInputButton(title: L10n.tr("hUDLabView.save")) { values in
                 guard let token = values.first, !token.isEmpty else { return false }
                 return controller.saveTelegramBotToken(token)
             }
-            entries.row("botTokenInput", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("settingsWindow.bot.token.from.botfather"), secure: true)], [save]), position: .last) //TODOLANG
+            entries.row("botTokenInput", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("settingsWindow.bot.token.from.botfather"), secure: true)], [save]), position: .last)
         }
-        entries.note("botNote", L10n.tr("settingsWindow.create.a.bot.with.botfather.newbot.paste.its")) //TODOLANG
+        entries.note("botNote", L10n.tr("settingsWindow.create.a.bot.with.botfather.newbot.paste.its"))
     }
 
     @MainActor
     static func botSetup(_ entries: inout SettingsEntries, _ controller: HarnessController, _ bot: TelegramBotStatus) {
-        let name = bot.bot.map { "@\($0)" } ?? L10n.tr("settingsWindow.the.bot") //TODOLANG
+        let name = bot.bot.map { "@\($0)" } ?? L10n.tr("settingsWindow.the.bot")
         let done = SettingsAccessory.mark("checkmark.circle.fill", SettingsColors.mint)
-        let botFather = SettingsInputButton(title: L10n.tr("telegramBotSetup.open.botfather"), submits: false) { _ in //TODOLANG
+        let botFather = SettingsInputButton(title: L10n.tr("telegramBotSetup.open.botfather"), submits: false) { _ in
             controller.openTelegramLink("https://t.me/BotFather")
             return true
         }
-        let botFatherApp = SettingsInputButton(title: L10n.tr("telegramBotSetup.open.botfather"), submits: false) { _ in //TODOLANG
+        let botFatherApp = SettingsInputButton(title: L10n.tr("telegramBotSetup.open.botfather"), submits: false) { _ in
             controller.openTelegramLink("https://t.me/BotFather?startapp")
             return true
         }
-        let checkAgain = SettingsInputButton(title: L10n.tr("telegramBotSetup.check.again"), submits: false) { _ in //TODOLANG
+        let checkAgain = SettingsInputButton(title: L10n.tr("telegramBotSetup.check.again"), submits: false) { _ in
             controller.refreshTelegramBotIdentity()
             return true
         }
         let inline = bot.inline == true
         let guest = bot.guest == true
-        entries.caption("botSetupCaption", L10n.tr("telegramBotSetup.caption")) //TODOLANG
-        entries.row("botGuest", [guest, name] as [AnyHashable], icon: ("person.crop.circle.badge.plus", guest ? SettingsColors.mint : SettingsColors.violet), title: L10n.tr("telegramBotSetup.guest"), subtitle: guest ? L10n.tr("telegramBotSetup.guest.on", L10n.argument(name)) : L10n.tr("telegramBotSetup.guest.off", L10n.argument(name)), accessory: guest ? done : .buttons([checkAgain, botFatherApp]), position: .first) //TODOLANG
-        entries.row("botInline", [inline, name] as [AnyHashable], icon: ("at", inline ? SettingsColors.mint : SettingsColors.amber), title: L10n.tr("telegramBotSetup.inline"), subtitle: inline ? L10n.tr("telegramBotSetup.inline.on", L10n.argument(name)) : L10n.tr("telegramBotSetup.inline.off", L10n.argument(name)), accessory: inline ? done : .buttons([checkAgain, botFather]), position: .inner) //TODOLANG
+        entries.caption("botSetupCaption", L10n.tr("telegramBotSetup.caption"))
+        entries.row("botGuest", [guest, name] as [AnyHashable], icon: ("person.crop.circle.badge.plus", guest ? SettingsColors.mint : SettingsColors.violet), title: L10n.tr("telegramBotSetup.guest"), subtitle: guest ? L10n.tr("telegramBotSetup.guest.on", L10n.argument(name)) : L10n.tr("telegramBotSetup.guest.off", L10n.argument(name)), accessory: guest ? done : .buttons([checkAgain, botFatherApp]), position: .first)
+        entries.row("botInline", [inline, name] as [AnyHashable], icon: ("at", inline ? SettingsColors.mint : SettingsColors.amber), title: L10n.tr("telegramBotSetup.inline"), subtitle: inline ? L10n.tr("telegramBotSetup.inline.on", L10n.argument(name)) : L10n.tr("telegramBotSetup.inline.off", L10n.argument(name)), accessory: inline ? done : .buttons([checkAgain, botFather]), position: .inner)
         let feedback = bot.inlineFeedback
-        entries.row("botInlineFeedback", [feedback, name] as [AnyHashable], icon: ("text.bubble.fill", feedback ? SettingsColors.mint : SettingsColors.amber), title: L10n.tr("telegramBotSetup.feedback"), subtitle: feedback ? L10n.tr("telegramBotSetup.feedback.on") : L10n.tr("telegramBotSetup.feedback.off", L10n.argument(name)), accessory: feedback ? done : .buttons([botFather]), position: .inner) //TODOLANG
-        entries.row("botGroups", name, icon: ("person.3.fill", SettingsColors.accent), title: L10n.tr("telegramBotSetup.groups"), subtitle: L10n.tr("telegramBotSetup.groups.subtitle", L10n.argument(name)), accessory: .button(L10n.tr("telegramBotSetup.add.to.group"), destructive: false, enabled: bot.bot != nil, { //TODOLANG
+        entries.row("botInlineFeedback", [feedback, name] as [AnyHashable], icon: ("text.bubble.fill", feedback ? SettingsColors.mint : SettingsColors.amber), title: L10n.tr("telegramBotSetup.feedback"), subtitle: feedback ? L10n.tr("telegramBotSetup.feedback.on") : L10n.tr("telegramBotSetup.feedback.off", L10n.argument(name)), accessory: feedback ? done : .buttons([botFather]), position: .inner)
+        entries.row("botGroups", name, icon: ("person.3.fill", SettingsColors.accent), title: L10n.tr("telegramBotSetup.groups"), subtitle: L10n.tr("telegramBotSetup.groups.subtitle", L10n.argument(name)), accessory: .button(L10n.tr("telegramBotSetup.add.to.group"), destructive: false, enabled: bot.bot != nil, {
             guard let username = bot.bot else { return }
             controller.openTelegramLink("https://t.me/\(username)?startgroup=true")
         }), position: .last)
@@ -2274,34 +2274,34 @@ enum TelegramSettingsPage {
     @MainActor
     static func ownerRow(_ entries: inout SettingsEntries, _ controller: HarnessController, _ bot: TelegramBotStatus, position: SettingsPosition) {
         if let owner = bot.owner {
-            entries.row("botOwner", owner.title, title: L10n.tr("settingsWindow.paired.with", L10n.argument(owner.title)), subtitle: L10n.tr("settingsWindow.only.this.account.can.use.the.bot"), accessory: .button(L10n.tr("settingsWindow.unpair"), destructive: true, enabled: true, { //TODOLANG
-                SettingsAlert.confirm(L10n.tr("settingsWindow.unpair.1132", L10n.argument(owner.name)), L10n.tr("settingsWindow.the.bot.stops.answering.this.account.until.you"), ok: L10n.tr("settingsWindow.unpair"), destructive: true) { //TODOLANG
+            entries.row("botOwner", owner.title, title: L10n.tr("settingsWindow.paired.with", L10n.argument(owner.title)), subtitle: L10n.tr("settingsWindow.only.this.account.can.use.the.bot"), accessory: .button(L10n.tr("settingsWindow.unpair"), destructive: true, enabled: true, {
+                SettingsAlert.confirm(L10n.tr("settingsWindow.unpair.1132", L10n.argument(owner.name)), L10n.tr("settingsWindow.the.bot.stops.answering.this.account.until.you"), ok: L10n.tr("settingsWindow.unpair"), destructive: true) {
                     controller.unpairTelegramBot()
                 }
             }), position: position)
         } else if let code = bot.pairing {
-            let name = bot.bot.map { "@\($0)" } ?? L10n.tr("settingsWindow.the.bot") //TODOLANG
+            let name = bot.bot.map { "@\($0)" } ?? L10n.tr("settingsWindow.the.bot")
             let until = code.expires.formatted(date: .omitted, time: .shortened)
-            let wrong = code.failures > 0 ? L10n.tr("bot.pairing.wrongCodes", code.failures) : "" //TODOLANG
-            var buttons = [SettingsInputButton(title: L10n.tr("computerPage.copy"), submits: false) { _ in //TODOLANG
+            let wrong = code.failures > 0 ? L10n.tr("bot.pairing.wrongCodes", code.failures) : ""
+            var buttons = [SettingsInputButton(title: L10n.tr("computerPage.copy"), submits: false) { _ in
                 copyToPasteboard("/pair \(code.display)")
                 return true
             }]
             if let username = bot.bot {
-                buttons.append(SettingsInputButton(title: L10n.tr("settingsWindow.copy.link"), submits: false) { _ in //TODOLANG
+                buttons.append(SettingsInputButton(title: L10n.tr("settingsWindow.copy.link"), submits: false) { _ in
                     copyToPasteboard("https://t.me/\(username)?start=\(code.value)")
                     return true
                 })
             }
-            buttons.append(SettingsInputButton(title: L10n.tr("hUDLabView.cancel"), submits: false) { _ in //TODOLANG
+            buttons.append(SettingsInputButton(title: L10n.tr("hUDLabView.cancel"), submits: false) { _ in
                 controller.cancelTelegramBotPairing()
                 return true
             })
-            entries.row("botOwner", [code.value, code.failures] as [AnyHashable], title: L10n.tr("settingsWindow.send.pair.to", L10n.argument(code.display), L10n.argument(name)), subtitle: L10n.tr("settingsWindow.works.once.until.copy.link.opens.the.bot", L10n.argument(until), L10n.argument(wrong)), accessory: .buttons(buttons), position: position) //TODOLANG
+            entries.row("botOwner", [code.value, code.failures] as [AnyHashable], title: L10n.tr("settingsWindow.send.pair.to", L10n.argument(code.display), L10n.argument(name)), subtitle: L10n.tr("settingsWindow.works.once.until.copy.link.opens.the.bot", L10n.argument(until), L10n.argument(wrong)), accessory: .buttons(buttons), position: position)
         } else {
             let ready = bot.enabled && bot.state == .polling
-            let hint = ready ? L10n.tr("settingsWindow.pair.the.telegram.account.that.may.use.the") : L10n.tr("settingsWindow.turn.the.bot.on.to.pair.your.account") //TODOLANG
-            entries.row("botOwner", [ready, bot.pairingBurned] as [AnyHashable], title: L10n.tr("settingsWindow.not.paired"), subtitle: bot.pairingBurned ? L10n.tr("settingsWindow.pairing.burned") : hint, accessory: .button(L10n.tr("settingsWindow.pair"), destructive: false, enabled: ready, { //TODOLANG
+            let hint = ready ? L10n.tr("settingsWindow.pair.the.telegram.account.that.may.use.the") : L10n.tr("settingsWindow.turn.the.bot.on.to.pair.your.account")
+            entries.row("botOwner", [ready, bot.pairingBurned] as [AnyHashable], title: L10n.tr("settingsWindow.not.paired"), subtitle: bot.pairingBurned ? L10n.tr("settingsWindow.pairing.burned") : hint, accessory: .button(L10n.tr("settingsWindow.pair"), destructive: false, enabled: ready, {
                 controller.beginTelegramBotPairing()
             }), position: position)
         }
@@ -2309,13 +2309,13 @@ enum TelegramSettingsPage {
 
     static let titles: [String: (String, String)] = Dictionary(uniqueKeysWithValues: TelegramCatalog.tools.map { ($0.name, ($0.localizedTitle, $0.localizedSubtitle)) })
     static let rules = ["allow", "confirm", "deny"]
-    static let ruleTitles = [L10n.tr("dictationOnboardingView.allow"), L10n.tr("memoryPage.ask"), L10n.tr("pluginsPage.never")] //TODOLANG
+    static let ruleTitles = [L10n.tr("dictationOnboardingView.allow"), L10n.tr("memoryPage.ask"), L10n.tr("pluginsPage.never")]
 
     @MainActor
     static func build(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: TelegramPageState, _ activity: TelegramActivityFeed, _ invalidate: @escaping () -> Void) {
         let telegram = controller.telegram
-        entries.header("Telegram", L10n.tr("settingsWindow.what.the.agent.may.do.in.telegram.for")) //TODOLANG
-        entries.tabs("tabs", [L10n.tr("section.permissions"), L10n.tr("settingsTips.activity.log")], selected: state.activity ? 1 : 0) { index in //TODOLANG
+        entries.header("Telegram", L10n.tr("settingsWindow.what.the.agent.may.do.in.telegram.for"))
+        entries.tabs("tabs", [L10n.tr("section.permissions"), L10n.tr("settingsTips.activity.log")], selected: state.activity ? 1 : 0) { index in
             state.activity = index == 1
             state.showAll = false
             invalidate()
@@ -2325,22 +2325,22 @@ enum TelegramSettingsPage {
             return
         }
         remoteBot(&entries, controller)
-        entries.caption("accessCaption", L10n.tr("settingsWindow.agent.in.telegram")) //TODOLANG
-        entries.row("access", telegram.enabled, icon: ("paperplane.fill", Section.telegram.nsColor), title: L10n.tr("section.let.the.agent.use.telegram"), subtitle: L10n.tr("settingsWindow.read.chats.send.messages.and.more.by.the"), accessory: .toggle(telegram.enabled, enabled: true, { value in //TODOLANG
+        entries.caption("accessCaption", L10n.tr("settingsWindow.agent.in.telegram"))
+        entries.row("access", telegram.enabled, icon: ("paperplane.fill", Section.telegram.nsColor), title: L10n.tr("section.let.the.agent.use.telegram"), subtitle: L10n.tr("settingsWindow.read.chats.send.messages.and.more.by.the"), accessory: .toggle(telegram.enabled, enabled: true, { value in
             controller.changeTelegram { $0.enabled = value }
         }), position: .first)
-        entries.row("fullAccess", [telegram.fullAccess, telegram.enabled], icon: ("lock.open.fill", SettingsColors.amber), title: L10n.tr("section.full.access"), subtitle: L10n.tr("settingsWindow.what.you.ask.for.runs.without.asking.sending"), accessory: .toggle(telegram.fullAccess, enabled: telegram.enabled, { value in //TODOLANG
+        entries.row("fullAccess", [telegram.fullAccess, telegram.enabled], icon: ("lock.open.fill", SettingsColors.amber), title: L10n.tr("section.full.access"), subtitle: L10n.tr("settingsWindow.what.you.ask.for.runs.without.asking.sending"), accessory: .toggle(telegram.fullAccess, enabled: telegram.enabled, { value in
             guard value else {
                 controller.changeTelegram { $0.fullAccess = false }
                 return
             }
-            SettingsAlert.confirm(L10n.tr("settingsWindow.give.the.agent.full.access.to.telegram"), L10n.tr("settingsWindow.it.will.send.messages.and.files.forward.react"), ok: L10n.tr("settingsWindow.give.full.access")) { //TODOLANG
+            SettingsAlert.confirm(L10n.tr("settingsWindow.give.the.agent.full.access.to.telegram"), L10n.tr("settingsWindow.it.will.send.messages.and.files.forward.react"), ok: L10n.tr("settingsWindow.give.full.access")) {
                 controller.changeTelegram { $0.fullAccess = true }
             }
         }), position: .last)
-        entries.note("accessNote", telegram.fullAccess ? L10n.tr("settingsWindow.the.agent.can.read.send.forward.react.pin") : L10n.tr("settingsWindow.telegram.enforces.the.rules.below.itself.secret.chats")) //TODOLANG
+        entries.note("accessNote", telegram.fullAccess ? L10n.tr("settingsWindow.the.agent.can.read.send.forward.react.pin") : L10n.tr("settingsWindow.telegram.enforces.the.rules.below.itself.secret.chats"))
 
-        entries.caption("actionsCaption", L10n.tr("settingsWindow.actions")) //TODOLANG
+        entries.caption("actionsCaption", L10n.tr("settingsWindow.actions"))
         let actions = telegram.fullAccess ? [] : TelegramCatalog.tools.map(\.name)
         let count = actions.count + 1
         for (index, action) in actions.enumerated() {
@@ -2349,19 +2349,19 @@ enum TelegramSettingsPage {
                 controller.changeTelegram { $0.actions[action] = rules[choice] }
             }), position: .of(index, in: count))
         }
-        entries.row("maxMessages", telegram.maxMessages, title: L10n.tr("settingsWindow.messages.per.read"), subtitle: L10n.tr("settingsWindow.at.most", L10n.argument(telegram.maxMessages)), accessory: .stepper(telegram.maxMessages, 5 ... 100, step: 5, { value in //TODOLANG
+        entries.row("maxMessages", telegram.maxMessages, title: L10n.tr("settingsWindow.messages.per.read"), subtitle: L10n.tr("settingsWindow.at.most", L10n.argument(telegram.maxMessages)), accessory: .stepper(telegram.maxMessages, 5 ... 100, step: 5, { value in
             controller.changeTelegram { $0.maxMessages = value }
         }), position: .of(count - 1, in: count))
 
-        entries.caption("blockedCaption", L10n.tr("settingsWindow.blocked.chats")) //TODOLANG
+        entries.caption("blockedCaption", L10n.tr("settingsWindow.blocked.chats"))
         let blocked = telegram.blockedChats
         for (index, chat) in blocked.enumerated() {
-            entries.row("blocked.\(chat)", chat, title: chat, accessory: .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, { //TODOLANG
+            entries.row("blocked.\(chat)", chat, title: chat, accessory: .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, {
                 SettingsDust.arm()
                 controller.changeTelegram { try? $0.apply(["unblock", chat]) }
             }), position: .of(index, in: blocked.count + 1))
         }
-        entries.row("blockInput", blocked.count, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("settingsWindow.username.or.chat.id"))], [SettingsInputButton(title: L10n.tr("settingsWindow.block")) { values in //TODOLANG
+        entries.row("blockInput", blocked.count, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("settingsWindow.username.or.chat.id"))], [SettingsInputButton(title: L10n.tr("settingsWindow.block")) { values in
             guard let chat = values.first, !chat.isEmpty else { return false }
             controller.changeTelegram { try? $0.apply(["block", chat]) }
             return true

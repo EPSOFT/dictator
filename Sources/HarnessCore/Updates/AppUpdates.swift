@@ -459,7 +459,7 @@ public final class AppUpdates {
             return false
         }
         journal?.log("update", "Telegram couldn't download Dictator \(item.title): \(message)")
-        set(.failed(item, "Telegram couldn't download it: \(message). Trying again soon.")) //TODOLANG
+        set(.failed(item, "Telegram couldn't download it: \(message). Trying again soon."))
         return true
     }
 
@@ -587,7 +587,7 @@ public final class AppUpdates {
         guard set(.ready(item, app), ifVerifying: item) else {
             try? FileManager.default.removeItem(at: folder)
             journal?.log("update", "Dictator \(item.title) was checked, but a newer update was offered meanwhile; dropped it")
-            return .failure(HarnessFailure("A newer update was offered while this one was checked.")) //TODOLANG
+            return .failure(HarnessFailure("A newer update was offered while this one was checked."))
         }
         journal?.log("update", "Dictator \(item.title) is verified and ready to install")
         var saved = item.json
@@ -671,7 +671,7 @@ public final class AppUpdates {
             installBlocked = true
             attemptsExhausted = item.build
             lock.unlock()
-            set(.failed(item, "Dictator couldn't replace itself with \(item.title) after \(attempts) tries. Download it again and move it to Applications.")) //TODOLANG
+            set(.failed(item, "Dictator couldn't replace itself with \(item.title) after \(attempts) tries. Download it again and move it to Applications."))
             return
         }
         journal?.log("update", "Dictator \(item.title) was downloaded before the restart and is ready to install")
@@ -691,7 +691,7 @@ public final class AppUpdates {
             return
         }
         journal?.log("update", "Dictator \(item.title) didn't install after \(attempts) tries; not trying again on its own")
-        set(.failed(item, "Dictator couldn't replace itself with \(item.title) after \(attempts) tries. Download it again and move it to Applications.")) //TODOLANG
+        set(.failed(item, "Dictator couldn't replace itself with \(item.title) after \(attempts) tries. Download it again and move it to Applications."))
     }
 
     private func failVerifying(_ item: HarnessAppcastItem, _ message: String) -> Result<HarnessAppcastItem, HarnessFailure> {

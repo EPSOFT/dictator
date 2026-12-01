@@ -10,9 +10,9 @@ extension HarnessController {
         guard let harness, let spec = CLISignIn.spec(plugin.id), signInSessions[plugin.id] == nil else { return }
         let id = plugin.id
         let session = CLISignInSession(spec: spec, run: { [weak harness] command, timeout in
-            harness?.vmRun(command, timeout: timeout, logged: false) ?? .failure(HarnessFailure(L10n.tr("harnessController.SignIn.start.the.agent.first"))) //TODOLANG
+            harness?.vmRun(command, timeout: timeout, logged: false) ?? .failure(HarnessFailure(L10n.tr("harnessController.SignIn.start.the.agent.first")))
         }, install: { [weak harness] in
-            harness?.installIntegration(id: id) ?? .failure(HarnessFailure(L10n.tr("harnessController.SignIn.start.the.agent.first"))) //TODOLANG
+            harness?.installIntegration(id: id) ?? .failure(HarnessFailure(L10n.tr("harnessController.SignIn.start.the.agent.first")))
         }, save: { [weak harness] name, value in
             (try? harness?.vault.set(name, value: value)) != nil
         }, log: { [weak harness] line in
@@ -49,9 +49,9 @@ extension HarnessController {
                 switch loggedOut {
                 case .success:
                     self.setSignedIn(id, account: nil)
-                    self.message = L10n.tr("harnessController.SignIn.is.signed.out", L10n.argument(plugin.localizedName)) //TODOLANG
+                    self.message = L10n.tr("harnessController.SignIn.is.signed.out", L10n.argument(plugin.localizedName))
                 case let .failure(error):
-                    self.message = L10n.tr("harnessController.SignIn.s.token.was.removed.but.the.agent.s", L10n.argument(plugin.localizedName), L10n.argument(error.localizedMessage)) //TODOLANG
+                    self.message = L10n.tr("harnessController.SignIn.s.token.was.removed.but.the.agent.s", L10n.argument(plugin.localizedName), L10n.argument(error.localizedMessage))
                 }
                 self.refreshIntegrations()
             }
@@ -84,7 +84,7 @@ extension HarnessController {
             if installedIntegrations[plugin.id] == nil && !installingIntegrations.contains(plugin.id) {
                 installIntegration(plugin)
             }
-            message = L10n.tr("harnessController.SignIn.is.signed.in.the.agent.can.use.it", L10n.argument(plugin.localizedName), L10n.argument(account.map { L10n.tr("common.account.as", $0) } ?? "")) //TODOLANG
+            message = L10n.tr("harnessController.SignIn.is.signed.in.the.agent.can.use.it", L10n.argument(plugin.localizedName), L10n.argument(account.map { L10n.tr("common.account.as", $0) } ?? ""))
         case .failed:
             signInSessions[plugin.id] = nil
         case .cancelled:

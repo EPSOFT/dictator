@@ -17,7 +17,7 @@ final class AgentAskProgress {
     }
 
     static func title(_ agent: String) -> String {
-        return CoreL10n.tr("agentAskProgress.asking") + String(agent.prefix(30)) //TODOLANG
+        return CoreL10n.tr("agentAskProgress.asking") + String(agent.prefix(30))
     }
 
     static func line(_ event: [String: Any]) -> String? {

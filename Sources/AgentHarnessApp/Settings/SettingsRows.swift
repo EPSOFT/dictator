@@ -1054,10 +1054,10 @@ final class SettingsRowItem: TableRowItem {
             parts.append(text)
         }
         if action != nil, let isOn = accessory.isOn {
-            parts.append(isOn ? L10n.tr("settingsRows.on") : L10n.tr("dictationPage.off")) //TODOLANG
+            parts.append(isOn ? L10n.tr("settingsRows.on") : L10n.tr("dictationPage.off"))
         }
         if let disclosure {
-            parts.append(disclosure ? L10n.tr("settingsRows.expanded") : L10n.tr("settingsRows.collapsed")) //TODOLANG
+            parts.append(disclosure ? L10n.tr("settingsRows.expanded") : L10n.tr("settingsRows.collapsed"))
         }
         return parts.isEmpty ? nil : parts.joined(separator: ", ")
     }
@@ -1229,7 +1229,7 @@ final class SettingsRowView: TableRowView {
         }
         slot.update(item.accessory, in: block, reuse: reuse, animated: animated)
         if let isOn = item.accessory.isOn, let view = slot.view {
-            let name = item.action == nil ? item.title.attributedString.string : isOn ? L10n.tr("pluginsPage.turn.off") : L10n.tr("settingsRows.turn.on") //TODOLANG
+            let name = item.action == nil ? item.title.attributedString.string : isOn ? L10n.tr("pluginsPage.turn.off") : L10n.tr("settingsRows.turn.on")
             ((view as? SwitchView) ?? view.subviews.lazy.compactMap { $0 as? SwitchView }.first)?.setAccessibilityLabel(name)
         }
         needsLayout = true
@@ -2060,7 +2060,7 @@ final class SettingsStepperView: View, SettingsAccessoryUpdating {
             button.set(background: presentation.colors.text.withAlphaComponent(0.16), for: .Highlight)
             button.set(handler: { [weak self] _ in self?.bump(direction) }, for: .Click)
             _ = button.sizeToFit(NSZeroSize, NSMakeSize(30, 26), thatFit: true)
-            button.setAccessibilityLabel(direction < 0 ? L10n.tr("settingsRows.decrease") : L10n.tr("settingsRows.increase")) //TODOLANG
+            button.setAccessibilityLabel(direction < 0 ? L10n.tr("settingsRows.decrease") : L10n.tr("settingsRows.increase"))
             addSubview(button)
         }
         minus.setFrameOrigin(.zero)
@@ -2681,7 +2681,7 @@ final class SettingsMoreButton: ImageButton {
             layer?.cornerRadius = 14
         }
         setAccessibilityRole(.popUpButton)
-        setAccessibilityLabel(L10n.tr("settingsRows.more")) //TODOLANG
+        setAccessibilityLabel(L10n.tr("settingsRows.more"))
         set(handler: { control in
             SettingsMenu.show(actions(), from: control)
         }, for: .Click)
@@ -2700,7 +2700,7 @@ final class SettingsMoreButton: ImageButton {
 }
 
 final class SettingsGoogleButton: Control {
-    private static let title = L10n.tr("settingsRows.sign.in.with.google") //TODOLANG
+    private static let title = L10n.tr("settingsRows.sign.in.with.google")
 
     private static func layout() -> TextViewLayout {
         let color = presentation.colors.isDark ? NSColor(red: 0.89, green: 0.89, blue: 0.89, alpha: 1) : NSColor(red: 0.12, green: 0.12, blue: 0.12, alpha: 1)

@@ -514,10 +514,10 @@ public final class Missions {
             let failures = settle(due, failed: true)
             journal.log("missions", "#\(mission.id) couldn't wake (\(failures) of \(Missions.maximumFailedWakes)): \(error.message)")
             if failures >= Missions.maximumFailedWakes {
-                text = CoreL10n.tr("notice.follow.ups.keep.failing.so.they.re.paused.ask.me", CoreL10n.argument(mission.title), CoreL10n.argument(error.localizedMessage)) //TODOLANG
+                text = CoreL10n.tr("notice.follow.ups.keep.failing.so.they.re.paused.ask.me", CoreL10n.argument(mission.title), CoreL10n.argument(error.localizedMessage))
                 _ = update(mission.id, note: "Follow-ups paused after \(failures) failed tries: \(error.message.prefix(200))")
             } else if failures == 1 {
-                text = CoreL10n.tr("notice.a.follow.up.couldn.t.run.i.ll.try.again", CoreL10n.argument(mission.title), CoreL10n.argument(error.localizedMessage)) //TODOLANG
+                text = CoreL10n.tr("notice.a.follow.up.couldn.t.run.i.ll.try.again", CoreL10n.argument(mission.title), CoreL10n.argument(error.localizedMessage))
             } else {
                 text = nil
             }

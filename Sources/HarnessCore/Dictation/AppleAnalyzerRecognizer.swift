@@ -90,7 +90,7 @@ public final class AppleAnalyzerRecognizer: DictationRecognizer, @unchecked Send
     func makePrepared(locale: Locale) async throws -> Prepared {
         let module = Self.module(kind, locale: locale)
         guard await AssetInventory.status(forModules: [module]) == .installed else {
-            throw DictationRecognitionError.unavailable("The speech model isn't downloaded yet.")//TODOLANG
+            throw DictationRecognitionError.unavailable("The speech model isn't downloaded yet.")
         }
         let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [module], considering: DictationResampler.canonical) ?? DictationResampler.canonical
         let analyzer = SpeechAnalyzer(modules: [module], options: SpeechAnalyzer.Options(priority: .userInitiated, modelRetention: .lingering))

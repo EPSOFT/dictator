@@ -166,9 +166,9 @@ public final class MCPStdioClient: MCPConnection {
 
     static func explain(_ message: String) -> String {
         if message.contains("Xcode MCP access is disabled") || message.contains("no Xcode tool service could be reached") {
-            return "Xcode isn't letting agents in yet. Open Xcode → Settings → Intelligence → Model Context Protocol and turn on Xcode Tools (or run sudo xcrun mcp-server enable in Terminal), keep Xcode open with your project, then press Connect." //TODOLANG
+            return "Xcode isn't letting agents in yet. Open Xcode → Settings → Intelligence → Model Context Protocol and turn on Xcode Tools (or run sudo xcrun mcp-server enable in Terminal), keep Xcode open with your project, then press Connect."
         }
-        return "the server stopped: \(message.prefix(400))" //TODOLANG
+        return "the server stopped: \(message.prefix(400))"
     }
 
     static func installHint(_ program: String) -> String {
@@ -608,14 +608,14 @@ public final class MacMCPServers {
         }
         guard let server = stored.servers.first(where: { $0.id == requested.id }), server.enabled else {
             lock.unlock()
-            throw HarnessFailure("\(requested.name) was removed or turned off in Dictator") //TODOLANG
+            throw HarnessFailure("\(requested.name) was removed or turned off in Dictator")
         }
         let generation = (epoch, generations[server.id, default: 0])
         if let failed = startFailures[server.id] {
             let wait = MacMCPServers.startBackoff(failures: failed.count) - Date().timeIntervalSince(failed.at)
             if wait > 0 {
                 lock.unlock()
-                throw HarnessFailure("\(failed.error) (Dictator tries starting it again in \(Int(wait.rounded(.up))) s)") //TODOLANG
+                throw HarnessFailure("\(failed.error) (Dictator tries starting it again in \(Int(wait.rounded(.up))) s)")
             }
         }
         lock.unlock()
@@ -657,7 +657,7 @@ public final class MacMCPServers {
             lock.unlock()
             client.stop()
             journal.log("mcp", "\(server.id) was changed or removed while it started; that start was dropped")
-            throw HarnessFailure("\(server.name) was changed in Dictator while it was starting; try again") //TODOLANG
+            throw HarnessFailure("\(server.name) was changed in Dictator while it was starting; try again")
         }
         if let racing = clients[server.id], racing.isRunning {
             lock.unlock()
@@ -704,7 +704,7 @@ public final class MacMCPServers {
         }
         if let lastFailure, Date().timeIntervalSince(lastFailure) < 60 {
             if refresh {
-                throw HarnessFailure("Couldn't renew the \(id) sign-in a moment ago; try again in a minute") //TODOLANG
+                throw HarnessFailure("Couldn't renew the \(id) sign-in a moment ago; try again in a minute")
             }
             return current.accessToken
         }
@@ -739,7 +739,7 @@ public final class MacMCPServers {
             refreshFailedAt[id] = Date()
             lock.unlock()
             if refresh {
-                throw HarnessFailure("Couldn't renew the \(id) sign-in right now (\(error)); try again in a minute") //TODOLANG
+                throw HarnessFailure("Couldn't renew the \(id) sign-in right now (\(error)); try again in a minute")
             }
             return current.accessToken
         }

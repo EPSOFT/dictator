@@ -185,18 +185,18 @@ extension Harness {
             guard report.after >= GuestHealth.warnPercent else {
                 return
             }
-            var detail = CoreL10n.tr("notice.the.vm.disk.is.full.even.after.clearing.caches.freed", CoreL10n.argument(report.after), CoreL10n.argument(report.freedMB)) //TODOLANG
+            var detail = CoreL10n.tr("notice.the.vm.disk.is.full.even.after.clearing.caches.freed", CoreL10n.argument(report.after), CoreL10n.argument(report.freedMB))
             if let grown = autoGrowDisk() {
-                detail += CoreL10n.tr("notice.dictator.raised.the.disk.to.gb.it.grows.the.next", CoreL10n.argument(grown)) //TODOLANG
+                detail += CoreL10n.tr("notice.dictator.raised.the.disk.to.gb.it.grows.the.next", CoreL10n.argument(grown))
             } else {
-                detail += CoreL10n.tr("notice.free.space.in.the.vm.or.give.it.a.bigger") //TODOLANG
+                detail += CoreL10n.tr("notice.free.space.in.the.vm.or.give.it.a.bigger")
             }
-            incidents.report(CoreL10n.tr("notice.the.agent.s.disk.is.almost.full"), detail, lasting: true) //TODOLANG
+            incidents.report(CoreL10n.tr("notice.the.agent.s.disk.is.almost.full"), detail, lasting: true)
             return
         }
         if line.hasPrefix("disk: "), let process = GuestHealth.oomKill(line) {
             journal.log("agent", "the VM ran out of memory and stopped \(process); the agent kept running")
-            incidents.report(CoreL10n.tr("notice.a.task.ran.out.of.memory"), CoreL10n.tr("notice.the.vm.stopped.so.the.agent.could.keep.running.if", CoreL10n.argument(process)), lasting: true) //TODOLANG
+            incidents.report(CoreL10n.tr("notice.a.task.ran.out.of.memory"), CoreL10n.tr("notice.the.vm.stopped.so.the.agent.could.keep.running.if", CoreL10n.argument(process)), lasting: true)
         }
     }
 

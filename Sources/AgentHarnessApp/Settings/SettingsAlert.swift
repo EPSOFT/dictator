@@ -130,7 +130,7 @@ final class SettingsAlertController: ModalViewController {
 
 @MainActor
 enum SettingsAlert {
-    static func confirm(_ title: String, _ text: String? = nil, ok: String, cancel: String = L10n.tr("hUDLabView.cancel"), destructive: Bool = false, declined: @escaping () -> Void = {}, _ accept: @escaping () -> Void) { //TODOLANG
+    static func confirm(_ title: String, _ text: String? = nil, ok: String, cancel: String = L10n.tr("hUDLabView.cancel"), destructive: Bool = false, declined: @escaping () -> Void = {}, _ accept: @escaping () -> Void) {
         NSApp.activate(ignoringOtherApps: true)
         let window = SettingsWindow.present()
         showModal(with: SettingsAlertController(title: title, text: text, ok: ok, cancel: cancel, destructive: destructive, accept: accept, dismissed: declined), for: window)

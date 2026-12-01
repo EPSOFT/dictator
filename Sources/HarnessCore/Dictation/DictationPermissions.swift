@@ -93,11 +93,11 @@ public enum DictationPermissions {
     public static func listName(_ kind: DictationPermissionKind, osMajor: Int) -> String {
         switch kind {
         case .accessibility:
-            return osMajor >= 27 ? CoreL10n.tr("dictationPermissions.device.control.and.data.access") : CoreL10n.tr("dictationPermissions.accessibility")//TODOLANG
+            return osMajor >= 27 ? CoreL10n.tr("dictationPermissions.device.control.and.data.access") : CoreL10n.tr("dictationPermissions.accessibility")
         case .microphone:
-            return CoreL10n.tr("dictationPermissions.microphone")//TODOLANG
+            return CoreL10n.tr("dictationPermissions.microphone")
         case .speechRecognition:
-            return CoreL10n.tr("dictationPermissions.speech.recognition")//TODOLANG
+            return CoreL10n.tr("dictationPermissions.speech.recognition")
         }
     }
 
@@ -108,9 +108,9 @@ public enum DictationPermissions {
     public static func guideText(_ kind: DictationPermissionKind, appName: String, osMajor: Int) -> String {
         let list = listName(kind, osMajor: osMajor)
         if draggable(kind) {
-            return CoreL10n.tr("dictationPermissions.drag.into.the.list.above", CoreL10n.argument(appName), CoreL10n.argument(list))//TODOLANG
+            return CoreL10n.tr("dictationPermissions.drag.into.the.list.above", CoreL10n.argument(appName), CoreL10n.argument(list))
         }
-        return CoreL10n.tr("dictationPermissions.switch.on.in.the.list.above", CoreL10n.argument(appName), CoreL10n.argument(list))//TODOLANG
+        return CoreL10n.tr("dictationPermissions.switch.on.in.the.list.above", CoreL10n.argument(appName), CoreL10n.argument(list))
     }
 
     public static func tccutilArguments(bundleIdentifier: String) -> [String] {

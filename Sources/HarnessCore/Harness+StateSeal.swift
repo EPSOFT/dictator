@@ -26,7 +26,7 @@ extension Harness {
             return ConfigGuards(loaded)
         }
         seal.onRejected = { [weak self] file, aside in
-            self?.incidents.report(CoreL10n.tr("notice.a.settings.file.was.changed.outside.dictator"), CoreL10n.tr("notice.in.what.would.let.the.agent.do.more.without", CoreL10n.argument(file), CoreL10n.argument(aside ?? file))) //TODOLANG
+            self?.incidents.report(CoreL10n.tr("notice.a.settings.file.was.changed.outside.dictator"), CoreL10n.tr("notice.in.what.would.let.the.agent.do.more.without", CoreL10n.argument(file), CoreL10n.argument(aside ?? file)))
         }
         if !seal.wasSealedBefore, let current = try? loadConfig(), !current.providerConfigured, hasModelKey || current.showsConfiguredProvider {
             _ = try? changeConfig { $0.providerConfigured = true }
@@ -60,7 +60,7 @@ extension Harness {
         SecretStore.onForeignItem = { [weak self] service, account in
             guard let self else { return }
             self.journal.log("keychain", "the Keychain item \(service) / \(account) doesn't trust Dictator; it is left alone and Dictator uses a new item instead")
-            self.incidents.report(CoreL10n.tr("notice.a.keychain.item.was.made.by.another.app"), CoreL10n.tr("notice.dictator.left.it.alone.and.uses.a.new", CoreL10n.argument(service), CoreL10n.argument(account))) //TODOLANG
+            self.incidents.report(CoreL10n.tr("notice.a.keychain.item.was.made.by.another.app"), CoreL10n.tr("notice.dictator.left.it.alone.and.uses.a.new", CoreL10n.argument(service), CoreL10n.argument(account)))
         }
     }
 

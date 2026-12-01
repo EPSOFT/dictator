@@ -84,9 +84,9 @@ public enum DictationDegradation: Equatable, Sendable {
     public var message: String {
         switch self {
         case .secureInput:
-            return CoreL10n.tr("dictationSetup.a.password.field.is.blocking.the.dictation.shortcut")//TODOLANG
+            return CoreL10n.tr("dictationSetup.a.password.field.is.blocking.the.dictation.shortcut")
         case .tapFailure:
-            return CoreL10n.tr("dictationSetup.dictator.s.shortcut.didn.t.start")//TODOLANG
+            return CoreL10n.tr("dictationSetup.dictator.s.shortcut.didn.t.start")
         }
     }
 }
@@ -109,15 +109,15 @@ public enum DictationReadiness: Equatable, Sendable {
     public var statusLine: String {
         switch self {
         case .off:
-            return CoreL10n.tr("dictationControllerRules.dictation.off")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.off")
         case .needsSetup(let items) where items.first == .microphone:
-            return CoreL10n.tr("dictationControllerRules.dictation.needs.microphone.access")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.needs.microphone.access")
         case .needsSetup(let items) where items.first == .accessibility:
-            return CoreL10n.tr("dictationControllerRules.dictation.needs.accessibility.access")//TODOLANG
+            return CoreL10n.tr("dictationControllerRules.dictation.needs.accessibility.access")
         case .needsSetup:
-            return CoreL10n.tr("dictationSetup.dictation.needs.setup")//TODOLANG
+            return CoreL10n.tr("dictationSetup.dictation.needs.setup")
         case .ready, .degraded:
-            return CoreL10n.tr("dictationSetup.dictation.hold.to.talk")//TODOLANG
+            return CoreL10n.tr("dictationSetup.dictation.hold.to.talk")
         }
     }
 }

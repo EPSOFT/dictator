@@ -82,17 +82,17 @@ public enum PhoneNumbers {
     public static func message(_ problem: Problem) -> String {
         switch problem {
         case .notInternational:
-            return "Give the number in international format with the country code, like +1 415 555 0123." //TODOLANG
+            return "Give the number in international format with the country code, like +1 415 555 0123."
         case .invalid:
-            return "That isn't a phone number Dictator can call." //TODOLANG
+            return "That isn't a phone number Dictator can call."
         case .tooShort:
-            return "Short numbers and service codes can't be called. Give the full number with the country code." //TODOLANG
+            return "Short numbers and service codes can't be called. Give the full number with the country code."
         case .emergency:
-            return "Dictator never calls emergency numbers. If this is an emergency, the user must call them directly." //TODOLANG
+            return "Dictator never calls emergency numbers. If this is an emergency, the user must call them directly."
         case .serviceNumber:
-            return "Dictator doesn't call N11 service numbers (211, 311, 411, 911 and so on)." //TODOLANG
+            return "Dictator doesn't call N11 service numbers (211, 311, 411, 911 and so on)."
         case .premium:
-            return "Dictator doesn't call premium-rate or satellite numbers." //TODOLANG
+            return "Dictator doesn't call premium-rate or satellite numbers."
         }
     }
 

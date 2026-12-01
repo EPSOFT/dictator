@@ -21,19 +21,19 @@ extension Harness {
             return VMStorage.missingMessage(volume: volume, language: "en")
         }
         guard paths.isProvisioned else {
-            return "set up the VM first" //TODOLANG
+            return "set up the VM first"
         }
         switch phase {
         case .provisioning:
-            return "the VM is being set up" //TODOLANG
+            return "the VM is being set up"
         case .installingPlugin:
-            return "a plugin is being installed" //TODOLANG
+            return "a plugin is being installed"
         case .ready:
             return nil
         case .failed where (try? loadConfig())?.gatewayBlocked == true:
             return nil
         default:
-            return "start the agent first" //TODOLANG
+            return "start the agent first"
         }
     }
 
@@ -139,7 +139,7 @@ extension Harness {
 
     public func makeUpdateRestorePoint() -> Result<Void, HarnessFailure> {
         guard !isRunning else {
-            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.vm.is.still.running"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.vm.is.still.running")))
         }
         let target = paths.diskBeforeUpdate
         try? FileManager.default.removeItem(at: target)
@@ -147,7 +147,7 @@ extension Harness {
         guard status == 0, Harness.logicalSize(target) == Harness.logicalSize(paths.disk) else {
             let reason = String(cString: strerror(errno))
             try? FileManager.default.removeItem(at: target)
-            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.copying.the.vm.disk.failed", reason))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.copying.the.vm.disk.failed", reason)))
         }
         let made = Date()
         try? FileManager.default.setAttributes([.creationDate: made, .modificationDate: made], ofItemAtPath: target.path)
@@ -167,7 +167,7 @@ extension Harness {
         switch restoreUpdateRestorePoint() {
         case .success:
             journal.log("update", "an agent update was cut off (Dictator quit or the Mac lost power); the agent's disk from before it is back")
-            incidents.report(CoreL10n.tr("agentUpdate.an.agent.update.was.interrupted"), CoreL10n.tr("agentUpdate.dictator.put.the.agent.back.the.way.it")) //TODOLANG
+            incidents.report(CoreL10n.tr("agentUpdate.an.agent.update.was.interrupted"), CoreL10n.tr("agentUpdate.dictator.put.the.agent.back.the.way.it"))
         case let .failure(error):
             journal.log("update", "an agent update was cut off and the disk from before it couldn't be put back: \(error.message)")
         }
@@ -175,13 +175,13 @@ extension Harness {
 
     public func restoreUpdateRestorePoint() -> Result<Void, HarnessFailure> {
         guard !isRunning else {
-            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.vm.is.still.running"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.vm.is.still.running")))
         }
         guard FileManager.default.fileExists(atPath: paths.diskBeforeUpdate.path) else {
-            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.restore.point.is.missing"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.restore.point.is.missing")))
         }
         guard rename(paths.diskBeforeUpdate.path, paths.disk.path) == 0 else {
-            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.putting.the.vm.disk.back.failed", String(cString: strerror(errno))))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.putting.the.vm.disk.back.failed", String(cString: strerror(errno)))))
         }
         journal.log("update", "the VM disk from before the update is back")
         return .success(())
@@ -237,16 +237,16 @@ extension Harness {
         let link = currentLink
         stateLock.unlock()
         guard let link, link.waitUntilReady(timeout: 120) else {
-            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.agent.isn.t.answering.health"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.agent.isn.t.answering.health")))
         }
         let key = EvalChats.prefix + String(format: "%016d", Int(Date().timeIntervalSince1970))
         do {
             let reply = try link.message(chat: key, text: "This is Dictator checking that you work after an update. Reply with the single word ok and nothing else.", remember: false, record: false)
             guard reply.sessionId != nil else {
-                return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.reply.had.no.session.id"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.reply.had.no.session.id")))
             }
             guard reply.text.lowercased().contains("ok") else {
-                return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.reply.was", reply.text.prefix(80)))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.reply.was", reply.text.prefix(80))))
             }
             return .success(())
         } catch {

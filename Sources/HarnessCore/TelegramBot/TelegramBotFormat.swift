@@ -697,8 +697,8 @@ public enum TelegramBotThinking {
         case off
     }
 
-    public static let title = CoreL10n.tr("telegramBotFormat.thinking") //TODOLANG
-    public static let draftTitle = CoreL10n.tr("telegramBotFormat.thinking.505") //TODOLANG
+    public static let title = CoreL10n.tr("telegramBotFormat.thinking")
+    public static let draftTitle = CoreL10n.tr("telegramBotFormat.thinking.505")
     public static let shownSteps = 6
     public static let richSteps = 3
 

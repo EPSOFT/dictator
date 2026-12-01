@@ -48,8 +48,8 @@ public enum TelegramBotTurnEvent: Equatable {
 
 public enum TelegramBotTurn {
     public static let replyWait = 900
-    public static let lateReply = CoreL10n.tr("harness.TelegramBot.this.is.taking.a.while.the.answer.will") //TODOLANG
-    public static let stopped = CoreL10n.tr("harness.TelegramBot.stopped") //TODOLANG
+    public static let lateReply = CoreL10n.tr("harness.TelegramBot.this.is.taking.a.while.the.answer.will")
+    public static let stopped = CoreL10n.tr("harness.TelegramBot.stopped")
 
     public final class Reader {
         public private(set) var body = Data()
@@ -142,7 +142,7 @@ public enum TelegramBotTurn {
 
     public static func outcome(status: Int, lines: [[String: Any]]) -> Result<String, HarnessFailure> {
         guard status == 200 else {
-            return .failure(HarnessFailure(lines.last?["error"] as? String ?? CoreL10n.tr("harness.TelegramBot.dictator.couldn.t.take.the.message.http", CoreL10n.argument(status)))) //TODOLANG
+            return .failure(HarnessFailure(lines.last?["error"] as? String ?? CoreL10n.tr("harness.TelegramBot.dictator.couldn.t.take.the.message.http", CoreL10n.argument(status))))
         }
         for line in lines.reversed() {
             if let reply = line["reply"] as? String {
@@ -169,7 +169,7 @@ extension Harness {
         bot.serverlessConsent = TelegramBotServerlessConsent(url: paths.root.appendingPathComponent(TelegramBotServerlessConsent.fileName), journal: journal)
         TelegramBotLanguages.refreshKeyboards()
         bot.ask = { [weak self] request, onEvent in
-            self?.askFromTelegramBot(request, onEvent: onEvent) ?? .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down"))) //TODOLANG
+            self?.askFromTelegramBot(request, onEvent: onEvent) ?? .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down")))
         }
         bot.stopTurn = { [weak self, weak bot] in
             guard let self else { return }
@@ -200,7 +200,7 @@ extension Harness {
         }
         bot.readChat = { [weak self] chat in
             guard let self else {
-                return .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down")))
             }
             if self.isLockdown, !LockdownPolicy.allows(service: "telegram", tool: "read_messages") {
                 return .failure(HarnessFailure(LockdownPolicy.refusal(service: "telegram", tool: "read_messages")))
@@ -250,7 +250,7 @@ extension Harness {
             _ = link?.cancel(chat: key, dropQueued: true, upcoming: false)
         }
         bot.sendToChat = { [weak self] chat, text in
-            self?.sendFromTelegramBot(chat: chat, text: text) ?? .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down"))) //TODOLANG
+            self?.sendFromTelegramBot(chat: chat, text: text) ?? .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down")))
         }
         tasks.divert = { [weak bot] chat, text in
             guard TelegramBotRunner.isBotChat(chat) else { return false }
@@ -270,7 +270,7 @@ extension Harness {
             return .failure(HarnessFailure(LockdownPolicy.refusal(service: "telegram", tool: "send_message")))
         }
         guard let params = try? JSONSerialization.data(withJSONObject: TelegramBotRunner.sendParameters(chat: chat, text: text)) else {
-            return .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down")))
         }
         switch broker.call(action: "send_message", paramsJSON: params, account: TelegramBotRunner.chat) {
         case .success:
@@ -294,7 +294,7 @@ extension Harness {
 
     func askFromTelegramBot(_ request: TelegramBotRequest, onEvent: @escaping (TelegramBotTurnEvent) -> Void) -> Result<String, HarnessFailure> {
         guard let server = primaryClientServer else {
-            return .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.isn.t.ready.to.take.messages.yet"))) //TODOLANG
+            return .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.isn.t.ready.to.take.messages.yet")))
         }
         if request.fresh {
             let key = request.chat ?? TelegramBotRunner.chat

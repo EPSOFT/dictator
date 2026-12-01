@@ -212,7 +212,7 @@ public struct AgentSender: Codable, Equatable {
     public let name: String
     public let emoji: String?
 
-    public static let assistant = AgentSender(agent: nil, name: CoreL10n.tr("common.assistant"), emoji: nil) //TODOLANG
+    public static let assistant = AgentSender(agent: nil, name: CoreL10n.tr("common.assistant"), emoji: nil)
 
     public init(agent: Int?, name: String, emoji: String?) {
         self.agent = agent
@@ -1079,11 +1079,11 @@ public final class BackgroundTasks {
     }
 
     static func restartNote(_ task: BackgroundTask) -> [String: Any] {
-        return ["type": "status", "text": CoreL10n.tr("backgroundTasks.agent.restarted.resuming"), "reset": true] //TODOLANG
+        return ["type": "status", "text": CoreL10n.tr("backgroundTasks.agent.restarted.resuming"), "reset": true]
     }
 
     static func resumedNote(_ task: BackgroundTask) -> [String: Any] {
-        return ["type": "status", "text": CoreL10n.tr("backgroundTasks.resumed.after.a.restart.attempt", CoreL10n.argument(task.attempts)), "reset": true] //TODOLANG
+        return ["type": "status", "text": CoreL10n.tr("backgroundTasks.resumed.after.a.restart.attempt", CoreL10n.argument(task.attempts)), "reset": true]
     }
 
     private func work(_ task: BackgroundTask, link: AgentLink, text: String) -> Result<String, Error> {
@@ -1306,7 +1306,7 @@ public final class BackgroundTasks {
         case let .answered(reply):
             post(chat: chat, text: clipped(reply), agent: agent)
         case let .failed(reason):
-            post(chat: chat, text: CoreL10n.tr("backgroundTasks.couldn.t.answer", CoreL10n.argument(String(reason.prefix(300)))), agent: agent) //TODOLANG
+            post(chat: chat, text: CoreL10n.tr("backgroundTasks.couldn.t.answer", CoreL10n.argument(String(reason.prefix(300)))), agent: agent)
         }
     }
 

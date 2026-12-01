@@ -870,7 +870,7 @@ public final class DictationMicrophone: @unchecked Sendable {
         var shape = DictationInputFormat(format)
         guard shape.isUsable, DictationResampler(input: format) != nil else {
             log?("dictation microphone has no usable format (\(shape)) on \(choice?.device.name ?? "no input")")
-            throw HarnessFailure(CoreL10n.message("dictation.error.microphoneUnavailable"))//TODOLANG
+            throw HarnessFailure(CoreL10n.message("dictation.error.microphoneUnavailable"))
         }
         do {
             try installTap(input, format: format)
@@ -884,7 +884,7 @@ public final class DictationMicrophone: @unchecked Sendable {
                 try installTap(input, format: shape.isUsable ? format : nil)
             } catch {
                 log?("dictation microphone refused \(shape) again on \(choice?.device.name ?? "the default input"): \(HarnessMessage.diagnostic(error))")
-                throw HarnessFailure(CoreL10n.message("dictation.error.microphoneUnavailableDetail", error.localizedDescription))//TODOLANG
+                throw HarnessFailure(CoreL10n.message("dictation.error.microphoneUnavailableDetail", error.localizedDescription))
             }
         }
         do {
@@ -893,7 +893,7 @@ public final class DictationMicrophone: @unchecked Sendable {
             input.removeTap(onBus: 0)
             tapInstalled = false
             log?("dictation microphone didn't \(restart ? "restart" : "start") on \(choice?.device.name ?? "the default input"): \(HarnessMessage.diagnostic(error))")
-            throw HarnessFailure(CoreL10n.message("dictation.error.microphoneStart", error.localizedDescription))//TODOLANG
+            throw HarnessFailure(CoreL10n.message("dictation.error.microphoneStart", error.localizedDescription))
         }
         let now = DictationClock.now()
         startedAt = now
@@ -982,7 +982,7 @@ public final class DictationMicrophone: @unchecked Sendable {
                     if !gaveUp {
                         gaveUp = true
                         log?("dictation microphone gave up after \(failures) failed restarts")
-                        onGaveUp?(CoreL10n.tr("dictation.error.microphoneFailed")) //TODOLANG
+                        onGaveUp?(CoreL10n.tr("dictation.error.microphoneFailed"))
                     }
                 } else {
                     scheduleRestart(after: Self.rebuildDelay(failures: failures))

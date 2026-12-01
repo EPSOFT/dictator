@@ -43,27 +43,27 @@ public enum ModelEffortCatalog {
 
     public static func title(_ id: String) -> String {
         switch id {
-        case "none": return CoreL10n.tr("modelEfforts.none") //TODOLANG
-        case "minimal": return CoreL10n.tr("modelEfforts.minimal") //TODOLANG
-        case "low": return CoreL10n.tr("modelEfforts.low") //TODOLANG
-        case "medium": return CoreL10n.tr("modelEfforts.medium") //TODOLANG
-        case "high": return CoreL10n.tr("modelEfforts.high") //TODOLANG
-        case "xhigh": return CoreL10n.tr("modelEfforts.extra.high") //TODOLANG
-        case "max": return CoreL10n.tr("modelEfforts.max") //TODOLANG
-        case "": return CoreL10n.tr("modelEfforts.default") //TODOLANG
+        case "none": return CoreL10n.tr("modelEfforts.none")
+        case "minimal": return CoreL10n.tr("modelEfforts.minimal")
+        case "low": return CoreL10n.tr("modelEfforts.low")
+        case "medium": return CoreL10n.tr("modelEfforts.medium")
+        case "high": return CoreL10n.tr("modelEfforts.high")
+        case "xhigh": return CoreL10n.tr("modelEfforts.extra.high")
+        case "max": return CoreL10n.tr("modelEfforts.max")
+        case "": return CoreL10n.tr("modelEfforts.default")
         default: return id.prefix(1).uppercased() + id.dropFirst()
         }
     }
 
     public static func detail(_ id: String) -> String {
         switch id {
-        case "none": return CoreL10n.tr("modelEfforts.answers.right.away.without.thinking") //TODOLANG
-        case "minimal": return CoreL10n.tr("modelEfforts.barely.thinks.fastest.answers") //TODOLANG
-        case "low": return CoreL10n.tr("modelEfforts.quick.answers.light.thinking") //TODOLANG
-        case "medium": return CoreL10n.tr("modelEfforts.thinks.before.answering") //TODOLANG
-        case "high": return CoreL10n.tr("modelEfforts.thinks.longer.for.hard.tasks") //TODOLANG
-        case "xhigh": return CoreL10n.tr("modelEfforts.thinks.much.longer.for.complex.work") //TODOLANG
-        case "max": return CoreL10n.tr("modelEfforts.thinks.as.long.as.it.needs.uses.the") //TODOLANG
+        case "none": return CoreL10n.tr("modelEfforts.answers.right.away.without.thinking")
+        case "minimal": return CoreL10n.tr("modelEfforts.barely.thinks.fastest.answers")
+        case "low": return CoreL10n.tr("modelEfforts.quick.answers.light.thinking")
+        case "medium": return CoreL10n.tr("modelEfforts.thinks.before.answering")
+        case "high": return CoreL10n.tr("modelEfforts.thinks.longer.for.hard.tasks")
+        case "xhigh": return CoreL10n.tr("modelEfforts.thinks.much.longer.for.complex.work")
+        case "max": return CoreL10n.tr("modelEfforts.thinks.as.long.as.it.needs.uses.the")
         default: return ""
         }
     }

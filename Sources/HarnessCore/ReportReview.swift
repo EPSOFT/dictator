@@ -82,12 +82,12 @@ public enum ReportReview {
     static func footer(_ verdict: Verdict) -> String {
         switch verdict {
         case .approve:
-            return CoreL10n.tr("notice.checked.by.a.reviewer.agent") //TODOLANG
+            return CoreL10n.tr("notice.checked.by.a.reviewer.agent")
         case .revise:
-            return CoreL10n.tr("notice.improved.after.a.reviewer.agent.s.check") //TODOLANG
+            return CoreL10n.tr("notice.improved.after.a.reviewer.agent.s.check")
         }
     }
 
-    static let checking: [String: Any] = ["type": "status", "text": CoreL10n.tr("notice.reviewer.agent.is.checking.the.report")] //TODOLANG
-    static let improving: [String: Any] = ["type": "status", "text": CoreL10n.tr("notice.fixing.what.the.reviewer.found")] //TODOLANG
+    static let checking: [String: Any] = ["type": "status", "text": CoreL10n.tr("notice.reviewer.agent.is.checking.the.report")]
+    static let improving: [String: Any] = ["type": "status", "text": CoreL10n.tr("notice.fixing.what.the.reviewer.found")]
 }

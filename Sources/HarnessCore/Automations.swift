@@ -364,7 +364,7 @@ public final class Automations {
                     }
                 case let .failure(error):
                     lastSeen = previous
-                    result = "The agent couldn't check \(fresh.count) new message(s); the next run looks at them again: \(error.message)" //TODOLANG
+                    result = "The agent couldn't check \(fresh.count) new message(s); the next run looks at them again: \(error.message)"
                 }
             }
         case .schedule:
@@ -378,7 +378,7 @@ public final class Automations {
             case let .failure(error):
                 if automation.everyMinutes == 0, error.retryable, automation.runs + 1 < Automations.oneOffAttempts {
                     retryOneOff = true
-                    result = "Interrupted (\(error.message)); trying again in \(Int(Automations.oneOffRetryDelay / 60)) minutes." //TODOLANG
+                    result = "Interrupted (\(error.message)); trying again in \(Int(Automations.oneOffRetryDelay / 60)) minutes."
                 } else {
                     result = "Failed: \(error.message)"
                     notification = CoreL10n.tr("automation.notice.failed", automation.title, error.localizedMessage)

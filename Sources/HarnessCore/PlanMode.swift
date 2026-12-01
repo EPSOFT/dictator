@@ -1,7 +1,7 @@
 import Foundation
 
 enum PlanMode {
-    static let command = (command: "plan", description: CoreL10n.tr("plan.command.description")) //TODOLANG
+    static let command = (command: "plan", description: CoreL10n.tr("plan.command.description"))
 
     static func task(_ text: String) -> String? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)

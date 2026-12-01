@@ -21,26 +21,26 @@ public enum DictationShortcutMode: String, Codable, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .holdOrDoubleTap:
-            return CoreL10n.tr("dictationSettings.hold.or.double.tap")//TODOLANG
+            return CoreL10n.tr("dictationSettings.hold.or.double.tap")
         case .hold:
-            return CoreL10n.tr("dictationSettings.hold")//TODOLANG
+            return CoreL10n.tr("dictationSettings.hold")
         case .tap:
-            return CoreL10n.tr("dictationSettings.tap")//TODOLANG
+            return CoreL10n.tr("dictationSettings.tap")
         case .doubleTap:
-            return CoreL10n.tr("dictationSettings.double.tap")//TODOLANG
+            return CoreL10n.tr("dictationSettings.double.tap")
         }
     }
 
     public var caption: String {
         switch self {
         case .holdOrDoubleTap:
-            return CoreL10n.tr("dictationSettings.hold.to.talk.or.double.tap.to.talk")//TODOLANG
+            return CoreL10n.tr("dictationSettings.hold.to.talk.or.double.tap.to.talk")
         case .hold:
-            return CoreL10n.tr("dictationSettings.hold.to.talk.let.go.to.paste")//TODOLANG
+            return CoreL10n.tr("dictationSettings.hold.to.talk.let.go.to.paste")
         case .tap:
-            return CoreL10n.tr("dictationSettings.tap.to.talk.hands.free.tap.again.to")//TODOLANG
+            return CoreL10n.tr("dictationSettings.tap.to.talk.hands.free.tap.again.to")
         case .doubleTap:
-            return CoreL10n.tr("dictationSettings.double.tap.to.talk.hands.free.tap.again")//TODOLANG
+            return CoreL10n.tr("dictationSettings.double.tap.to.talk.hands.free.tap.again")
         }
     }
 
@@ -51,7 +51,7 @@ public enum DictationShortcutMode: String, Codable, CaseIterable, Sendable {
         var example = binding
         example.keyCode = ShortcutKeys.space
         example.keyLabel = "Space"
-        return CoreL10n.tr("dictationSettings.needs.a.shortcut.with.a.key.like", CoreL10n.argument(example.display))//TODOLANG
+        return CoreL10n.tr("dictationSettings.needs.a.shortcut.with.a.key.like", CoreL10n.argument(example.display))
     }
 
     public func effective(for binding: ShortcutBinding) -> DictationShortcutMode {

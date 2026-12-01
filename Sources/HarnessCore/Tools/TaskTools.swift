@@ -288,7 +288,7 @@ final class TaskToolHandler: ToolHandler {
             depths[key] = caller.depth + 1
         }
         lock.unlock()
-        let progress = AgentAskProgress(tool: tool, agent: agent.name, title: count > 1 ? CoreL10n.tr("task.askAgents", count) : nil, prefixed: count > 1) //TODOLANG
+        let progress = AgentAskProgress(tool: tool, agent: agent.name, title: count > 1 ? CoreL10n.tr("task.askAgents", count) : nil, prefixed: count > 1)
         progress.begin()
         defer {
             progress.end()

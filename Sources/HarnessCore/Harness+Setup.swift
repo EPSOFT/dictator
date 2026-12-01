@@ -87,7 +87,7 @@ extension Harness {
         case let .success(request):
             if let provider = (request["provider"] as? String).flatMap(LLMProviders.provider(id:)), provider.isLocal {
                 let address = request["baseURL"] as? String ?? provider.baseURL
-                let approved = confirmMacScript(MacConfirmation(script: "harness", title: CoreL10n.tr("setupScope.let.an.ai.agent.connect", CoreL10n.argument(provider.title)), text: CoreL10n.tr("setupScope.the.dictator.setup.tool.asks.to.use", CoreL10n.argument(provider.title), CoreL10n.argument(address)))) //TODOLANG
+                let approved = confirmMacScript(MacConfirmation(script: "harness", title: CoreL10n.tr("setupScope.let.an.ai.agent.connect", CoreL10n.argument(provider.title)), text: CoreL10n.tr("setupScope.the.dictator.setup.tool.asks.to.use", CoreL10n.argument(provider.title), CoreL10n.argument(address))))
                 journal.log("setup", "local model \(provider.title) at \(address): \(approved ? "approved" : "declined") on the Mac")
                 guard approved else {
                     return (403, ["error": "the user declined on the Mac"])
@@ -112,7 +112,7 @@ extension Harness {
             return (200, ["state": "signed_in", "model": config.model])
         }
         if providerEverConfigured, !chatGPTSignIn.isRunning {
-            let approved = confirmMacScript(MacConfirmation(script: "harness", title: CoreL10n.tr("setupScope.let.an.ai.agent.connect", CoreL10n.argument("ChatGPT")), text: CoreL10n.tr("setupScope.the.dictator.setup.tool.asks.to.sign.in", CoreL10n.argument("ChatGPT")))) //TODOLANG
+            let approved = confirmMacScript(MacConfirmation(script: "harness", title: CoreL10n.tr("setupScope.let.an.ai.agent.connect", CoreL10n.argument("ChatGPT")), text: CoreL10n.tr("setupScope.the.dictator.setup.tool.asks.to.sign.in", CoreL10n.argument("ChatGPT"))))
             journal.log("setup", "ChatGPT sign-in from setup: \(approved ? "approved" : "declined") on the Mac")
             guard approved else {
                 return (403, ["error": "the user declined on the Mac"])

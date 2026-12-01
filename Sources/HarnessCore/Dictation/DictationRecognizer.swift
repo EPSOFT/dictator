@@ -42,13 +42,13 @@ public enum DictationRecognitionError: Error, Equatable, Sendable {
     public var message: String {
         switch self {
         case .noSpeech:
-            return "Dictator didn't hear any words."//TODOLANG
+            return "Dictator didn't hear any words."
         case .unavailable(let reason):
             return reason
         case .permissionUndetermined:
-            return "Speech Recognition isn't allowed yet."//TODOLANG
+            return "Speech Recognition isn't allowed yet."
         case .timedOut:
-            return "Transcribing took too long."//TODOLANG
+            return "Transcribing took too long."
         case .failed(let reason):
             return reason
         case .truncated:
@@ -263,10 +263,10 @@ public struct DictationEnginePlan: Equatable, Sendable {
         return Array(result.prefix(DictationLanguageCandidates.parallel))
     }
 
-    public static let whisperUnavailable = "Install Whisper and start the agent to use Whisper."//TODOLANG
-    public static let appleUnavailable = "This Mac can't transcribe your language."//TODOLANG
-    public static let tinyUnavailable = "Install tinyasr and start the agent to use tinyasr."//TODOLANG
-    public static let tinyLanguageUnavailable = "tinyasr has no model for your language."//TODOLANG
+    public static let whisperUnavailable = "Install Whisper and start the agent to use Whisper."
+    public static let appleUnavailable = "This Mac can't transcribe your language."
+    public static let tinyUnavailable = "Install tinyasr and start the agent to use tinyasr."
+    public static let tinyLanguageUnavailable = "tinyasr has no model for your language."
     public static let tinyPreferred = ["ru", "uk"]
 
     public static func tinyLocales(_ apple: [DictationEngineOption], languages: [String]) -> [String] {
@@ -333,11 +333,11 @@ public struct DictationEnginePlan: Equatable, Sendable {
         for option in apple {
             switch option.readiness {
             case .downloading:
-                return "The speech model is still downloading."//TODOLANG
+                return "The speech model is still downloading."
             case .needsDownload:
-                return "The speech model isn't downloaded yet."//TODOLANG
+                return "The speech model isn't downloaded yet."
             case .needsPermission:
-                return "Speech Recognition is off. Turn it on in System Settings › Privacy & Security."//TODOLANG
+                return "Speech Recognition is off. Turn it on in System Settings › Privacy & Security."
             case .unsupported(let reason):
                 return reason
             case .ready:

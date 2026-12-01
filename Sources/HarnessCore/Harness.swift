@@ -137,7 +137,7 @@ public final class Harness {
             return self.currentLink
         }
         tasks.onGaveUp = { [weak self] task in
-            self?.incidents.report(CoreL10n.tr("notice.a.background.task.gave.up"), CoreL10n.tr("notice.was.interrupted.by.restarts.retry.it.from.the.chat.when", CoreL10n.argument(task.id), CoreL10n.argument(task.title), CoreL10n.argument(task.attempts)), lasting: true) //TODOLANG
+            self?.incidents.report(CoreL10n.tr("notice.a.background.task.gave.up"), CoreL10n.tr("notice.was.interrupted.by.restarts.retry.it.from.the.chat.when", CoreL10n.argument(task.id), CoreL10n.argument(task.title), CoreL10n.argument(task.attempts)), lasting: true)
         }
         tasks.review = { [weak self] task, report in
             guard let self, (try? self.loadConfig())?.reviewReports ?? true, let proxy = self.currentProxy else {
@@ -528,7 +528,7 @@ public final class Harness {
                 return config
             }
             journal.log("config", "config.json couldn't be read (\(error)); kept it as \(aside.lastPathComponent) and went on with the default settings")
-            incidents.report(CoreL10n.tr("notice.dictator.s.settings.couldn.t.be.read"), CoreL10n.tr("notice.they.were.set.aside.as.and.dictator.went.on.with", CoreL10n.argument(aside.lastPathComponent))) //TODOLANG
+            incidents.report(CoreL10n.tr("notice.dictator.s.settings.couldn.t.be.read"), CoreL10n.tr("notice.they.were.set.aside.as.and.dictator.went.on.with", CoreL10n.argument(aside.lastPathComponent)))
             var config = HarnessConfig.default
             if let seal = activeSeal {
                 seal.resolveVerified(ConfigGuards(config), at: paths.config, rewrite: nil).state.apply(to: &config)
@@ -606,7 +606,7 @@ public final class Harness {
         stateLock.lock()
         if var setup = setupValue, !setup.isFinished, setup.isFailed {
             setup.recover()
-            setup.begin(.start, CoreL10n.tr("setup.bootAgent")) //TODOLANG
+            setup.begin(.start, CoreL10n.tr("setup.bootAgent"))
             setupValue = setup
         }
         stateLock.unlock()
@@ -647,7 +647,7 @@ public final class Harness {
         } else if var setup = setupValue, !setup.isFinished, !setup.isFailed {
             switch phase {
             case .starting:
-                setup.begin(.start, CoreL10n.tr("setup.bootAgent")) //TODOLANG
+                setup.begin(.start, CoreL10n.tr("setup.bootAgent"))
             case .installingPlugin:
                 setup.begin(.start, detail)
             case .ready:
@@ -656,7 +656,7 @@ public final class Harness {
                 setup.failSetup(detail)
             case .stopped:
                 if setup[.start].state == .active {
-                    setup.begin(.start, CoreL10n.tr("setup.cleanSnapshot")) //TODOLANG
+                    setup.begin(.start, CoreL10n.tr("setup.cleanSnapshot"))
                 }
             case .notProvisioned, .provisioning:
                 break
@@ -667,7 +667,7 @@ public final class Harness {
         notify(onPhaseChange)
         switch phase {
         case .failed:
-            incidents.report(CoreL10n.tr("incident.agentError"), detail.isEmpty ? CoreL10n.tr("incident.seeLog") : detail) //TODOLANG
+            incidents.report(CoreL10n.tr("incident.agentError"), detail.isEmpty ? CoreL10n.tr("incident.seeLog") : detail)
         case .ready, .provisioning:
             incidents.resolveOpen()
         default:
@@ -1180,7 +1180,7 @@ public final class Harness {
         switch outcome {
         case .success:
             guard integrations.markInstalled(plugin.id, true, startedAt: started) else {
-                return .failure(HarnessFailure("\(plugin.name) was removed while it installed")) //TODOLANG
+                return .failure(HarnessFailure("\(plugin.name) was removed while it installed"))
             }
             return .success(())
         case let .failure(message):

@@ -131,7 +131,7 @@ public enum TelegramBotMedia {
             incoming.files.append(attachment(.audio, audio, name: mime == "audio/mp4" || mime == "audio/x-m4a" ? "audio.m4a" : "audio.mp3", mime: mime))
             let title = [audio["performer"] as? String, audio["title"] as? String].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " – ")
             if !title.isEmpty {
-                incoming.notes.append("[Audio file: \(title)\(duration(audio).map { ", \($0)" } ?? "")]") //TODOLANG
+                incoming.notes.append("[Audio file: \(title)\(duration(audio).map { ", \($0)" } ?? "")]")
             }
         }
         if let voice = message["voice"] as? [String: Any], voice["file_id"] is String {
@@ -143,20 +143,20 @@ public enum TelegramBotMedia {
             incoming.files.append(attachment(.sticker, sticker, name: animated ? "sticker.tgs" : video ? "sticker.webm" : "sticker.webp", mime: animated ? "application/x-tgsticker" : video ? "video/webm" : "image/webp", fixed: true))
             let emoji = (sticker["emoji"] as? String).map { " \($0)" } ?? ""
             let set = (sticker["set_name"] as? String).map { " from the set “\($0)”" } ?? ""
-            incoming.notes.append("[A sticker\(emoji)\(set)]") //TODOLANG
+            incoming.notes.append("[A sticker\(emoji)\(set)]")
         }
         if let venue = message["venue"] as? [String: Any] {
             let point = coordinates(venue["location"] as? [String: Any])
             let title = [venue["title"] as? String, venue["address"] as? String].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
-            incoming.notes.append("[A shared place: \(title)\(point.map { " — \($0)" } ?? "")]") //TODOLANG
+            incoming.notes.append("[A shared place: \(title)\(point.map { " — \($0)" } ?? "")]")
         } else if let location = message["location"] as? [String: Any], let point = coordinates(location) {
             let live = (location["live_period"] as? NSNumber).map { _ in "live " } ?? ""
             let accuracy = (location["horizontal_accuracy"] as? NSNumber).map { " (±\(Int($0.doubleValue)) m)" } ?? ""
-            incoming.notes.append("[A shared \(live)location: \(point)\(accuracy)]") //TODOLANG
+            incoming.notes.append("[A shared \(live)location: \(point)\(accuracy)]")
         }
         if let contact = message["contact"] as? [String: Any] {
             let name = [contact["first_name"] as? String, contact["last_name"] as? String].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-            var line = "[A shared contact: \(name.isEmpty ? "no name" : name)\((contact["phone_number"] as? String).map { ", \($0)" } ?? "")" //TODOLANG
+            var line = "[A shared contact: \(name.isEmpty ? "no name" : name)\((contact["phone_number"] as? String).map { ", \($0)" } ?? "")"
             if let vcard = contact["vcard"] as? String, !vcard.isEmpty {
                 line += "\nvCard:\n" + String(vcard.prefix(vcardLimit))
             }
@@ -166,20 +166,20 @@ public enum TelegramBotMedia {
             let options = (poll["options"] as? [[String: Any]] ?? []).map { option in
                 "- \(option["text"] as? String ?? "")\((option["voter_count"] as? NSNumber).map { " (\($0.intValue))" } ?? "")"
             }
-            var traits = [poll["type"] as? String == "quiz" ? "quiz" : "poll"] //TODOLANG
+            var traits = [poll["type"] as? String == "quiz" ? "quiz" : "poll"]
             if poll["is_anonymous"] as? Bool == true {
-                traits.append("anonymous") //TODOLANG
+                traits.append("anonymous")
             }
             if poll["allows_multiple_answers"] as? Bool == true {
-                traits.append("several answers allowed") //TODOLANG
+                traits.append("several answers allowed")
             }
             if poll["is_closed"] as? Bool == true {
-                traits.append("closed") //TODOLANG
+                traits.append("closed")
             }
-            incoming.notes.append((["[A shared \(traits.joined(separator: ", ")): \(poll["question"] as? String ?? "")"] + options).joined(separator: "\n") + "]") //TODOLANG
+            incoming.notes.append((["[A shared \(traits.joined(separator: ", ")): \(poll["question"] as? String ?? "")"] + options).joined(separator: "\n") + "]")
         }
         if let dice = message["dice"] as? [String: Any], let value = (dice["value"] as? NSNumber)?.intValue {
-            incoming.notes.append("[Sent \(dice["emoji"] as? String ?? "🎲"), it landed on \(value)]") //TODOLANG
+            incoming.notes.append("[Sent \(dice["emoji"] as? String ?? "🎲"), it landed on \(value)]")
         }
         return incoming.isPlainText ? nil : incoming
     }
@@ -276,7 +276,7 @@ public enum TelegramBotOutgoing {
         let caption = (params["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if let widget = params["widget"] as? [String: Any] {
             let title = caption.isEmpty ? (widget["name"] as? String).flatMap { $0.isEmpty ? nil : "“\($0)”" } ?? "A widget" : caption //TODOLANG
-            return [.text(CoreL10n.tr("telegramBotMedia.this.is.an.interactive.widget.only.telegram.on", CoreL10n.argument(title)))] //TODOLANG
+            return [.text(CoreL10n.tr("telegramBotMedia.this.is.an.interactive.widget.only.telegram.on", CoreL10n.argument(title)))]
         }
         guard let file = params["file"] as? [String: Any] else {
             return caption.isEmpty ? [] : [.text(caption)]

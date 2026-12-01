@@ -24,8 +24,8 @@ public final class TelegramBotReplyStream {
     public static let retries = 2
     public static let longestWait: TimeInterval = 30
     public static let draftRefresh: TimeInterval = 20
-    public static let stoppedNote = CoreL10n.tr("telegramBotStream.stopped") //TODOLANG
-    public static let emptyReply = CoreL10n.tr("telegramBotStream.no.reply") //TODOLANG
+    public static let stoppedNote = CoreL10n.tr("telegramBotStream.stopped")
+    public static let emptyReply = CoreL10n.tr("telegramBotStream.no.reply")
 
     private let api: TelegramBotAPI
     private let chat: Int64

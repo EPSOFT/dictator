@@ -123,7 +123,7 @@ public final class GmailAPI {
                 request.httpBody = try? JSONSerialization.data(withJSONObject: json)
             }
             guard let response = fetch(request) else {
-                return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.gmail.check.the.internet.connection"))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.gmail.check.the.internet.connection")))
             }
             if response.status == 401, attempt == 0 {
                 expire()
@@ -132,11 +132,11 @@ public final class GmailAPI {
             let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
             guard (200 ..< 300).contains(response.status) else {
                 let message = (object["error"] as? [String: Any])?["message"] as? String ?? "HTTP \(response.status)"
-                return .failure(HarnessFailure(CoreL10n.message("google.gmail.answered", message))) //TODOLANG
+                return .failure(HarnessFailure(CoreL10n.message("google.gmail.answered", message)))
             }
             return .success(object)
         }
-        return .failure(HarnessFailure(CoreL10n.message("google.gmail.didn.t.accept.the.sign.in.sign.in"))) //TODOLANG
+        return .failure(HarnessFailure(CoreL10n.message("google.gmail.didn.t.accept.the.sign.in.sign.in")))
     }
 
     static func headers(_ payload: [String: Any]?) -> [String: String] {

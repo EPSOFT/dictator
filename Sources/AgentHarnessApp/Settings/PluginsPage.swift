@@ -28,9 +28,9 @@ final class PluginsPageState {
 }
 
 enum PluginsSettingsPage {
-    static let connectedTitle = L10n.tr("homePage.connected") //TODOLANG
-    static let onlineTitle = L10n.tr("pluginsPage.online.apps") //TODOLANG
-    static let localTitle = L10n.tr("pluginsPage.on.this.mac") //TODOLANG
+    static let connectedTitle = L10n.tr("homePage.connected")
+    static let onlineTitle = L10n.tr("pluginsPage.online.apps")
+    static let localTitle = L10n.tr("pluginsPage.on.this.mac")
     static let claudeColor = NSColor(red: 0.85, green: 0.47, blue: 0.34, alpha: 1)
 
     static func addOnColor(_ id: String) -> NSColor {
@@ -59,13 +59,13 @@ enum PluginsSettingsPage {
 
     static func gmailStatus(account: String?, configured: Bool, signingIn: Bool, summary: String) -> String {
         if let account {
-            return L10n.tr("pluginsPage.connected.as.with.google.sending.always.asks.you", L10n.argument(account)) //TODOLANG
+            return L10n.tr("pluginsPage.connected.as.with.google.sending.always.asks.you", L10n.argument(account))
         }
         if signingIn {
-            return L10n.tr("pluginsPage.finish.signing.in.with.google.in.your.browser") //TODOLANG
+            return L10n.tr("pluginsPage.finish.signing.in.with.google.in.your.browser")
         }
         if !configured {
-            return L10n.tr("pluginsPage.sign.in.with.google.needs.a.google.oauth") //TODOLANG
+            return L10n.tr("pluginsPage.sign.in.with.google.needs.a.google.oauth")
         }
         return summary
     }
@@ -76,10 +76,10 @@ enum PluginsSettingsPage {
     }
 
     private static let shownApps = 6
-    private static let filters = [L10n.tr("pluginsPage.all.services"), L10n.tr("dictationOnboardingView.installed"), L10n.tr("pluginsPage.not.installed")] //TODOLANG
-    private static let claudeModels: [(String, String)] = [("", L10n.tr("pluginsPage.default")), ("opus", "Opus"), ("sonnet", "Sonnet"), ("fable", "Fable")] //TODOLANG
+    private static let filters = [L10n.tr("pluginsPage.all.services"), L10n.tr("dictationOnboardingView.installed"), L10n.tr("pluginsPage.not.installed")]
+    private static let claudeModels: [(String, String)] = [("", L10n.tr("pluginsPage.default")), ("opus", "Opus"), ("sonnet", "Sonnet"), ("fable", "Fable")]
     private static let dailyCalls = [3, 5, 10, 20, 50, 100]
-    private static let ruleTitles = [L10n.tr("dictationOnboardingView.allow"), L10n.tr("memoryPage.ask"), L10n.tr("pluginsPage.never")] //TODOLANG
+    private static let ruleTitles = [L10n.tr("dictationOnboardingView.allow"), L10n.tr("memoryPage.ask"), L10n.tr("pluginsPage.never")]
 
     @MainActor
     static func refresh(_ controller: HarnessController, _ tab: PluginsPageState.Tab) {
@@ -100,7 +100,7 @@ enum PluginsSettingsPage {
     @MainActor
     static func build(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: PluginsPageState, _ select: @escaping (Section) -> Void, _ invalidate: @escaping () -> Void) {
         state.ticks = false
-        entries.header(L10n.tr("homePage.plugins"), L10n.tr("pluginsPage.give.the.agent.new.abilities.you.can.also")) //TODOLANG
+        entries.header(L10n.tr("homePage.plugins"), L10n.tr("pluginsPage.give.the.agent.new.abilities.you.can.also"))
         entries.tabs("tabs", tabTitles(controller), selected: state.tab.rawValue) { index in
             guard let tab = PluginsPageState.Tab(rawValue: index) else { return }
             state.tab = tab
@@ -111,14 +111,14 @@ enum PluginsSettingsPage {
             state.filter = index
             invalidate()
         }) : .none
-        entries.search("search", placeholder: L10n.tr("pluginsPage.search.apps.services.and.add.ons"), text: state.query, key: [state.tab == .services, state.filter] as [AnyHashable], accessory: filter) { text in //TODOLANG
+        entries.search("search", placeholder: L10n.tr("pluginsPage.search.apps.services.and.add.ons"), text: state.query, key: [state.tab == .services, state.filter] as [AnyHashable], accessory: filter) { text in
             state.query = text
             invalidate()
         }
 
         if controller.isProvisioned, let paths = controller.paths, paths.imageVersion < GuestScripts.imageVersion {
             entries.gap("rebuildGap", 8)
-            entries.block([SettingsRowSpec("rebuild", [controller.isBusy, controller.isRunning] as [AnyHashable], icon: ("arrow.triangle.2.circlepath", SettingsColors.amber), title: L10n.tr("pluginsPage.this.vm.was.set.up.before.plugins.existed"), titleLines: 0, accessory: .button(L10n.tr("computerPage.rebuild.vm"), destructive: false, enabled: !controller.isBusy && !controller.isRunning, { controller.provision(thenStart: controller.paired) }))]) //TODOLANG
+            entries.block([SettingsRowSpec("rebuild", [controller.isBusy, controller.isRunning] as [AnyHashable], icon: ("arrow.triangle.2.circlepath", SettingsColors.amber), title: L10n.tr("pluginsPage.this.vm.was.set.up.before.plugins.existed"), titleLines: 0, accessory: .button(L10n.tr("computerPage.rebuild.vm"), destructive: false, enabled: !controller.isBusy && !controller.isRunning, { controller.provision(thenStart: controller.paired) }))])
         }
 
         let query = state.query.trimmingCharacters(in: .whitespaces)
@@ -140,10 +140,10 @@ enum PluginsSettingsPage {
         let services = controller.installedIntegrations.count
         let addOns = HarnessPlugins.all.filter { controller.installedPlugins.contains($0.id) }.count
         return [
-            L10n.tr("pluginsPage.for.you"), //TODOLANG
-            controller.mcpServers.isEmpty ? L10n.tr("permissionPages.apps") : L10n.tr("pluginsPage.apps", L10n.argument(controller.mcpServers.count)), //TODOLANG
-            services > 0 ? L10n.tr("pluginsPage.services", L10n.argument(services)) : L10n.tr("pluginsPage.services.707"), //TODOLANG
-            addOns > 0 ? L10n.tr("pluginsPage.vm.add.ons", L10n.argument(addOns)) : L10n.tr("pluginsPage.vm.add.ons.709") //TODOLANG
+            L10n.tr("pluginsPage.for.you"),
+            controller.mcpServers.isEmpty ? L10n.tr("permissionPages.apps") : L10n.tr("pluginsPage.apps", L10n.argument(controller.mcpServers.count)),
+            services > 0 ? L10n.tr("pluginsPage.services", L10n.argument(services)) : L10n.tr("pluginsPage.services.707"),
+            addOns > 0 ? L10n.tr("pluginsPage.vm.add.ons", L10n.argument(addOns)) : L10n.tr("pluginsPage.vm.add.ons.709")
         ]
     }
 
@@ -152,13 +152,13 @@ enum PluginsSettingsPage {
     }
 
     private static func empty(_ entries: inout SettingsEntries, _ query: String) {
-        entries.note("empty", query.isEmpty ? L10n.tr("pluginsPage.nothing.here.yet") : L10n.tr("pluginsPage.no.integrations.match", L10n.argument(query))) //TODOLANG
+        entries.note("empty", query.isEmpty ? L10n.tr("pluginsPage.nothing.here.yet") : L10n.tr("pluginsPage.no.integrations.match", L10n.argument(query)))
     }
 
     @MainActor
     private static func forYou(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: PluginsPageState, _ query: String, _ invalidate: @escaping () -> Void) {
         let selected = AddonPreferences.decode(UserDefaults.standard.string(forKey: AddonPreferences.profilesKey) ?? "")
-        entries.note("forYouNote", L10n.tr("pluginsPage.pick.what.you.do.to.put.it.first")) //TODOLANG
+        entries.note("forYouNote", L10n.tr("pluginsPage.pick.what.you.do.to.put.it.first"))
         entries.block([SettingsRowSpec("profiles", selected, title: "", accessory: .chips(HomeSettingsPage.profileChips(selected, detected: [:], invalidate)))])
         let ordered = AddonProfiles.all.filter { selected.contains($0.id) } + AddonProfiles.all.filter { !selected.contains($0.id) }
         let openServices = {
@@ -189,10 +189,10 @@ enum PluginsSettingsPage {
         let local = controller.mcpPresets.filter { (!$0.isRemote || $0.isInLocalApp) && !isConnected($0.id) && fits($0, localTitle) }
         let presetIds = Set(controller.mcpPresets.map(\.id))
         let pending = controller.mcpServers.filter { !isConnected($0.id) && !presetIds.contains($0.id) && fits($0, connectedTitle) }
-        let showsClaudeCode = matches(query, "claude code xcode") //TODOLANG
+        let showsClaudeCode = matches(query, "claude code xcode")
 
         entries.gap("appsGap", 8)
-        var intro = [SettingsRowSpec("appsIntro", state.adding, icon: ("bolt.horizontal.fill", SettingsColors.accent), title: L10n.tr("pluginsPage.connect.apps.in.one.click"), subtitle: L10n.tr("pluginsPage.online.apps.open.their.sign.in.page.in"), bold: true, accessory: .button(state.adding ? L10n.tr("hUDLabView.cancel") : L10n.tr("pluginsPage.add.your.own"), destructive: false, enabled: true, { //TODOLANG
+        var intro = [SettingsRowSpec("appsIntro", state.adding, icon: ("bolt.horizontal.fill", SettingsColors.accent), title: L10n.tr("pluginsPage.connect.apps.in.one.click"), subtitle: L10n.tr("pluginsPage.online.apps.open.their.sign.in.page.in"), bold: true, accessory: .button(state.adding ? L10n.tr("hUDLabView.cancel") : L10n.tr("pluginsPage.add.your.own"), destructive: false, enabled: true, {
             state.adding.toggle()
             invalidate()
         }))]
@@ -219,7 +219,7 @@ enum PluginsSettingsPage {
         }
         if limited {
             entries.gap("showAllGap", 8)
-            entries.block([SettingsRowSpec("showAllApps", online.count + local.count, title: L10n.tr("pluginsPage.show.all.apps", L10n.argument(online.count + local.count)), accessory: .chevron, action: { //TODOLANG
+            entries.block([SettingsRowSpec("showAllApps", online.count + local.count, title: L10n.tr("pluginsPage.show.all.apps", L10n.argument(online.count + local.count)), accessory: .chevron, action: {
                 state.showAllApps = true
                 invalidate()
             })])
@@ -246,42 +246,42 @@ enum PluginsSettingsPage {
         let interpretation: (String, (String, NSColor))
         switch parsed {
         case nil:
-            interpretation = (L10n.tr("pluginsPage.paste.a.command.npx.y.some.mcp.server"), ("info", SettingsColors.accent)) //TODOLANG
+            interpretation = (L10n.tr("pluginsPage.paste.a.command.npx.y.some.mcp.server"), ("info", SettingsColors.accent))
         case let .failure(error)?:
             interpretation = (error.localizedMessage, ("exclamationmark.triangle", SettingsColors.amber))
         case let .success(result)?:
             if result.presetId != nil {
                 if let preset {
-                    interpretation = (L10n.tr("pluginsPage.connects.the.preset", L10n.argument(preset.localizedName), L10n.argument(preset.commandLine)), ("puzzlepiece.extension", SettingsColors.accent)) //TODOLANG
+                    interpretation = (L10n.tr("pluginsPage.connects.the.preset", L10n.argument(preset.localizedName), L10n.argument(preset.commandLine)), ("puzzlepiece.extension", SettingsColors.accent))
                 } else {
-                    interpretation = (L10n.tr("pluginsPage.there.s.no.preset.paste.the.command.that", L10n.argument(result.presetId ?? "")), ("exclamationmark.triangle", SettingsColors.amber)) //TODOLANG
+                    interpretation = (L10n.tr("pluginsPage.there.s.no.preset.paste.the.command.that", L10n.argument(result.presetId ?? "")), ("exclamationmark.triangle", SettingsColors.amber))
                 }
             } else if result.isRemote {
-                interpretation = (L10n.tr("pluginsPage.online.server.if.it.needs.a.sign.in", L10n.argument(result.commandLine)), ("globe", SettingsColors.accent)) //TODOLANG
+                interpretation = (L10n.tr("pluginsPage.online.server.if.it.needs.a.sign.in", L10n.argument(result.commandLine)), ("globe", SettingsColors.accent))
             } else {
-                let env = result.env.isEmpty ? "" : L10n.tr("pluginsPage.sets.add.only.servers.you.trust", L10n.argument(result.env.keys.sorted().joined(separator: ", "))) //TODOLANG
-                interpretation = (L10n.tr("pluginsPage.runs.on.this.mac.as.you.outside.the", L10n.argument(result.commandLine), L10n.argument(env)), ("exclamationmark.shield", SettingsColors.amber)) //TODOLANG
+                let env = result.env.isEmpty ? "" : L10n.tr("pluginsPage.sets.add.only.servers.you.trust", L10n.argument(result.env.keys.sorted().joined(separator: ", ")))
+                interpretation = (L10n.tr("pluginsPage.runs.on.this.mac.as.you.outside.the", L10n.argument(result.commandLine), L10n.argument(env)), ("exclamationmark.shield", SettingsColors.amber))
             }
         }
 
         var rows = [
-            SettingsRowSpec("customAddress", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.command.https.address.mcp.add.line.or.json"), text: state.address, change: { text in //TODOLANG
+            SettingsRowSpec("customAddress", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.command.https.address.mcp.add.line.or.json"), text: state.address, change: { text in
                 state.address = text
                 invalidate()
             })], [])),
             SettingsRowSpec("customHint", interpretation.0, icon: interpretation.1, title: interpretation.0, titleLines: 0),
-            SettingsRowSpec("customName", suggested, title: "", accessory: .input([SettingsField(placeholder: suggested.isEmpty ? L10n.tr("pluginsPage.name.e.g.my.crm") : L10n.tr("pluginsPage.name", L10n.argument(suggested)), text: state.name, change: { text in //TODOLANG
+            SettingsRowSpec("customName", suggested, title: "", accessory: .input([SettingsField(placeholder: suggested.isEmpty ? L10n.tr("pluginsPage.name.e.g.my.crm") : L10n.tr("pluginsPage.name", L10n.argument(suggested)), text: state.name, change: { text in
                 state.name = text
                 invalidate()
             })], []))
         ]
         let local = value.map { $0.presetId == nil && !$0.isRemote } ?? false
         if local {
-            rows.append(SettingsRowSpec("customSecrets", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.keychain.secrets.it.needs.comma.separated.optional.e"), text: state.secrets, change: { text in //TODOLANG
+            rows.append(SettingsRowSpec("customSecrets", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.keychain.secrets.it.needs.comma.separated.optional.e"), text: state.secrets, change: { text in
                 state.secrets = text
             })], [])))
         }
-        rows.append(SettingsRowSpec("customActions", canConnect && !name.isEmpty, title: "", accessory: .primary(L10n.tr("homePage.connect"), enabled: canConnect && !name.isEmpty, { //TODOLANG
+        rows.append(SettingsRowSpec("customActions", canConnect && !name.isEmpty, title: "", accessory: .primary(L10n.tr("homePage.connect"), enabled: canConnect && !name.isEmpty, {
             connectCustom(controller, state)
             invalidate()
         })))
@@ -314,18 +314,18 @@ enum PluginsSettingsPage {
         let status = controller.claudeCodeStatus
         let ready = status?.ready == true
         let settings = controller.claudeCodeSettings
-        var subtitle = L10n.tr("dictationOnboardingView.checking") //TODOLANG
+        var subtitle = L10n.tr("dictationOnboardingView.checking")
         if let status {
             if status.binary == nil {
-                subtitle = L10n.tr("pluginsPage.not.installed.on.this.mac") //TODOLANG
+                subtitle = L10n.tr("pluginsPage.not.installed.on.this.mac")
             } else if !status.loggedIn {
-                subtitle = L10n.tr("pluginsPage.installed.not.signed.in") //TODOLANG
+                subtitle = L10n.tr("pluginsPage.installed.not.signed.in")
             } else {
-                var parts = [L10n.tr("pluginsPage.signed.in")] //TODOLANG
+                var parts = [L10n.tr("pluginsPage.signed.in")]
                 if let plan = status.plan, status.usesSubscription {
                     parts.append(L10n.tr("plugins.plan", plan.capitalized))
                 } else if !status.usesSubscription {
-                    parts.append(L10n.tr("pluginsPage.apiKey.method")) //TODOLANG
+                    parts.append(L10n.tr("pluginsPage.apiKey.method"))
                 }
                 if let version = status.version {
                     parts.append("v\(version)")
@@ -337,28 +337,28 @@ enum PluginsSettingsPage {
         if status == nil {
             accessory = .spinner
         } else if status?.binary == nil {
-            accessory = .button(L10n.tr("pluginsPage.get.claude.code"), destructive: false, enabled: true, { controller.signInClaudeCode() }) //TODOLANG
+            accessory = .button(L10n.tr("pluginsPage.get.claude.code"), destructive: false, enabled: true, { controller.signInClaudeCode() })
         } else if !ready {
-            accessory = .primary(L10n.tr("pluginsPage.sign.in"), enabled: true, { controller.signInClaudeCode() }) //TODOLANG
+            accessory = .primary(L10n.tr("pluginsPage.sign.in"), enabled: true, { controller.signInClaudeCode() })
         } else {
             accessory = .toggle(settings.enabled, enabled: true, { value in controller.updateClaudeCode { $0.enabled = value } })
         }
-        var rows = [SettingsRowSpec("claude", [subtitle, status == nil, status?.binary == nil, ready, settings.enabled] as [AnyHashable], icon: ("terminal.fill", claudeColor), title: "Claude Code", subtitle: L10n.tr("pluginsPage.on.this.mac.734") + subtitle, bold: true, accessory: accessory)] //TODOLANG
+        var rows = [SettingsRowSpec("claude", [subtitle, status == nil, status?.binary == nil, ready, settings.enabled] as [AnyHashable], icon: ("terminal.fill", claudeColor), title: "Claude Code", subtitle: L10n.tr("pluginsPage.on.this.mac.734") + subtitle, bold: true, accessory: accessory)]
         if ready && settings.enabled {
-            rows.append(SettingsRowSpec("claudeAsk", settings.askEachTask, icon: ("hand.raised.fill", SettingsColors.amber), title: L10n.tr("pluginsPage.ask.before.each.task"), subtitle: L10n.tr("pluginsPage.off.tasks.in.folders.you.ve.already.allowed"), accessory: .toggle(settings.askEachTask, enabled: true, { value in controller.updateClaudeCode { $0.askEachTask = value } }))) //TODOLANG
-            rows.append(SettingsRowSpec("claudeShell", settings.allowShell, icon: ("hammer.fill", SettingsColors.accent), title: L10n.tr("pluginsPage.run.builds.and.commands"), subtitle: L10n.tr("pluginsPage.lets.it.run.xcodebuild.tests.and.other.shell"), accessory: .toggle(settings.allowShell, enabled: true, { value in controller.updateClaudeCode { $0.allowShell = value } }))) //TODOLANG
-            rows.append(SettingsRowSpec("claudeModel", settings.model, icon: ("cpu.fill", SettingsColors.mint), title: L10n.tr("homePage.model"), accessory: .menu(claudeModels.map(\.1), selected: claudeModels.firstIndex { $0.0 == settings.model } ?? 0, { index in controller.updateClaudeCode { $0.model = claudeModels[index].0 } }))) //TODOLANG
-            rows.append(SettingsRowSpec("claudeFolders", settings.folders.isEmpty, icon: ("folder.fill", SettingsColors.accent), title: L10n.tr("pluginsPage.allowed.folders"), subtitle: settings.folders.isEmpty ? L10n.tr("pluginsPage.none.yet.by.default.it.works.in.the") : nil, accessory: .button(L10n.tr("pluginsPage.add.folder"), destructive: false, enabled: true, { controller.addClaudeCodeFolder() }))) //TODOLANG
+            rows.append(SettingsRowSpec("claudeAsk", settings.askEachTask, icon: ("hand.raised.fill", SettingsColors.amber), title: L10n.tr("pluginsPage.ask.before.each.task"), subtitle: L10n.tr("pluginsPage.off.tasks.in.folders.you.ve.already.allowed"), accessory: .toggle(settings.askEachTask, enabled: true, { value in controller.updateClaudeCode { $0.askEachTask = value } })))
+            rows.append(SettingsRowSpec("claudeShell", settings.allowShell, icon: ("hammer.fill", SettingsColors.accent), title: L10n.tr("pluginsPage.run.builds.and.commands"), subtitle: L10n.tr("pluginsPage.lets.it.run.xcodebuild.tests.and.other.shell"), accessory: .toggle(settings.allowShell, enabled: true, { value in controller.updateClaudeCode { $0.allowShell = value } })))
+            rows.append(SettingsRowSpec("claudeModel", settings.model, icon: ("cpu.fill", SettingsColors.mint), title: L10n.tr("homePage.model"), accessory: .menu(claudeModels.map(\.1), selected: claudeModels.firstIndex { $0.0 == settings.model } ?? 0, { index in controller.updateClaudeCode { $0.model = claudeModels[index].0 } })))
+            rows.append(SettingsRowSpec("claudeFolders", settings.folders.isEmpty, icon: ("folder.fill", SettingsColors.accent), title: L10n.tr("pluginsPage.allowed.folders"), subtitle: settings.folders.isEmpty ? L10n.tr("pluginsPage.none.yet.by.default.it.works.in.the") : nil, accessory: .button(L10n.tr("pluginsPage.add.folder"), destructive: false, enabled: true, { controller.addClaudeCodeFolder() })))
             for folder in settings.folders {
-                rows.append(SettingsRowSpec("claudeFolder.\(folder)", folder, title: (folder as NSString).abbreviatingWithTildeInPath, titleLines: 1, accessory: .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, { SettingsDust.arm(); controller.updateClaudeCode { $0.folders.removeAll { $0 == folder } } }))) //TODOLANG
+                rows.append(SettingsRowSpec("claudeFolder.\(folder)", folder, title: (folder as NSString).abbreviatingWithTildeInPath, titleLines: 1, accessory: .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, { SettingsDust.arm(); controller.updateClaudeCode { $0.folders.removeAll { $0 == folder } } })))
             }
             for job in controller.claudeCodeJobs {
-                rows.append(SettingsRowSpec("claudeJob.\(job.id)", job.last ?? "", title: L10n.tr("pluginsPage.working.in", L10n.argument((job.folder as NSString).lastPathComponent)), subtitle: job.last.map { CoreL10n.diagnostic($0) } ?? L10n.tr("harnessController.starting"), titleLines: 1, accessory: .group([.spinner, .button(L10n.tr("computerPage.stop"), destructive: false, enabled: true, { controller.stopClaudeCode(job.id) })]))) //TODOLANG
+                rows.append(SettingsRowSpec("claudeJob.\(job.id)", job.last ?? "", title: L10n.tr("pluginsPage.working.in", L10n.argument((job.folder as NSString).lastPathComponent)), subtitle: job.last.map { CoreL10n.diagnostic($0) } ?? L10n.tr("harnessController.starting"), titleLines: 1, accessory: .group([.spinner, .button(L10n.tr("computerPage.stop"), destructive: false, enabled: true, { controller.stopClaudeCode(job.id) })])))
             }
         }
         entries.gap("claudeGap", 8)
         entries.block(rows)
-        entries.note("claudeNote", L10n.tr("pluginsPage.the.agent.hands.coding.in.your.mac.projects")) //TODOLANG
+        entries.note("claudeNote", L10n.tr("pluginsPage.the.agent.hands.coding.in.your.mac.projects"))
     }
 
     @MainActor
@@ -372,12 +372,12 @@ enum PluginsSettingsPage {
         let needsSignIn = server.isRemote && !server.isInLocalApp && !signedIn && tools == nil
         let reconnects = server.isRemote && (signedIn || server.isInLocalApp) && tools == nil && error != nil && server.enabled
         let accessibilityServer = MacMCPServers.accessibilityServers.contains(server.id)
-        let pill: String? = !server.enabled ? L10n.tr("dictationPage.off") : needsSignIn ? L10n.tr("pluginsPage.sign.in.needed") : accessibilityServer && !controller.accessibility ? L10n.tr("pluginsPage.accessibility.off") : nil //TODOLANG
-        var status = server.isInLocalApp ? L10n.tr("pluginsPage.in.the.app.on.this.mac") : server.isRemote ? L10n.tr("pluginsPage.online.app") : L10n.tr("pluginsPage.on.this.mac") //TODOLANG
+        let pill: String? = !server.enabled ? L10n.tr("dictationPage.off") : needsSignIn ? L10n.tr("pluginsPage.sign.in.needed") : accessibilityServer && !controller.accessibility ? L10n.tr("pluginsPage.accessibility.off") : nil
+        var status = server.isInLocalApp ? L10n.tr("pluginsPage.in.the.app.on.this.mac") : server.isRemote ? L10n.tr("pluginsPage.online.app") : L10n.tr("pluginsPage.on.this.mac")
         if let tools {
             let allowed = tools.filter { server.rule(for: $0.name) == "allow" }.count
             let asks = tools.filter { server.rule(for: $0.name) == "confirm" }.count
-            status = L10n.tr("pluginsPage.tools.allowed.ask.first", L10n.argument(tools.count), L10n.argument(allowed), L10n.argument(asks)) //TODOLANG
+            status = L10n.tr("pluginsPage.tools.allowed.ask.first", L10n.argument(tools.count), L10n.argument(allowed), L10n.argument(asks))
         }
         let subtitle = [pill, status].compactMap { $0 }.joined(separator: " · ") + (error.map { "\n\($0)" } ?? "")
         let expanded = state.expandedApps.contains(server.id)
@@ -388,10 +388,10 @@ enum PluginsSettingsPage {
         }
         var accessories: [SettingsAccessory] = busy ? [.spinner] : []
         if signingIn {
-            accessories.append(.button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelSignIn(server.id) })) //TODOLANG
+            accessories.append(.button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelSignIn(server.id) }))
         } else if needsSignIn || reconnects {
             if !busy {
-                accessories.append(.button(needsSignIn ? L10n.tr("homePage.sign.in") : L10n.tr("homePage.connect"), destructive: false, enabled: true, connect)) //TODOLANG
+                accessories.append(.button(needsSignIn ? L10n.tr("homePage.sign.in") : L10n.tr("homePage.connect"), destructive: false, enabled: true, connect))
             }
         } else {
             accessories.append(.toggle(server.enabled, enabled: true, { value in
@@ -413,14 +413,14 @@ enum PluginsSettingsPage {
         rows = []
         if accessibilityServer {
             let trusted = controller.accessibility
-            rows.append(SettingsRowSpec("app.\(server.id).access", trusted, icon: trusted ? ("checkmark", SettingsColors.mint) : ("exclamationmark", SettingsColors.amber), title: L10n.tr("dictationOnboardingView.accessibility"), subtitle: trusted ? L10n.tr("pluginsPage.on.the.agent.can.look.at.and.use") : L10n.tr("pluginsPage.off.turn.on.in.privacy.security.accessibility", L10n.argument(AppName.listed())), accessory: .button(trusted ? L10n.tr("harnessController.open.settings") : L10n.tr("permissionPages.turn.on"), destructive: false, enabled: true, { //TODOLANG
+            rows.append(SettingsRowSpec("app.\(server.id).access", trusted, icon: trusted ? ("checkmark", SettingsColors.mint) : ("exclamationmark", SettingsColors.amber), title: L10n.tr("dictationOnboardingView.accessibility"), subtitle: trusted ? L10n.tr("pluginsPage.on.the.agent.can.look.at.and.use") : L10n.tr("pluginsPage.off.turn.on.in.privacy.security.accessibility", L10n.argument(AppName.listed())), accessory: .button(trusted ? L10n.tr("harnessController.open.settings") : L10n.tr("permissionPages.turn.on"), destructive: false, enabled: true, {
                 if !controller.accessibility {
                     MacAccess.prompt()
                 }
                 NSWorkspace.shared.open(MacAccess.settingsURL)
             })))
             let cursor = MacControl.cursorEnabled(server.env)
-            rows.append(SettingsRowSpec("app.\(server.id).cursor", cursor, icon: ("cursorarrow.motionlines", SettingsColors.accent), title: L10n.tr("permissionPages.show.the.agent.s.cursor"), subtitle: L10n.tr("permissionPages.a.small.blue.cursor.shows.where.the.agent"), accessory: .toggle(cursor, enabled: true, { value in //TODOLANG
+            rows.append(SettingsRowSpec("app.\(server.id).cursor", cursor, icon: ("cursorarrow.motionlines", SettingsColors.accent), title: L10n.tr("permissionPages.show.the.agent.s.cursor"), subtitle: L10n.tr("permissionPages.a.small.blue.cursor.shows.where.the.agent"), accessory: .toggle(cursor, enabled: true, { value in
                 if let current = controller.mcpServers.first(where: { $0.id == server.id }) {
                     controller.setAgentCursor(value, server: current)
                 }
@@ -428,25 +428,25 @@ enum PluginsSettingsPage {
         }
         var actions: [SettingsAccessory] = []
         if tools?.isEmpty == false {
-            actions.append(.actions(L10n.tr("pluginsPage.set.all"), [ //TODOLANG
-                SettingsMenuAction(title: L10n.tr("pluginsPage.allow.everything"), action: { controller.setAllRules(server.id, rule: "allow") }), //TODOLANG
-                SettingsMenuAction(title: L10n.tr("pluginsPage.allow.reading.ask.before.changes"), action: { controller.setAllRules(server.id, rule: "readonly") }), //TODOLANG
-                SettingsMenuAction(title: L10n.tr("pluginsPage.ask.every.time"), action: { controller.setAllRules(server.id, rule: "confirm") }) //TODOLANG
+            actions.append(.actions(L10n.tr("pluginsPage.set.all"), [
+                SettingsMenuAction(title: L10n.tr("pluginsPage.allow.everything"), action: { controller.setAllRules(server.id, rule: "allow") }),
+                SettingsMenuAction(title: L10n.tr("pluginsPage.allow.reading.ask.before.changes"), action: { controller.setAllRules(server.id, rule: "readonly") }),
+                SettingsMenuAction(title: L10n.tr("pluginsPage.ask.every.time"), action: { controller.setAllRules(server.id, rule: "confirm") })
             ]))
         }
         if server.isRemote && !server.isInLocalApp && controller.mcpSignedIn.contains(server.id) {
-            actions.append(.button(L10n.tr("pluginsPage.sign.out"), destructive: false, enabled: true, { controller.signOutApp(server.id) })) //TODOLANG
+            actions.append(.button(L10n.tr("pluginsPage.sign.out"), destructive: false, enabled: true, { controller.signOutApp(server.id) }))
         }
         let turnsOff = server.enabled && (needsSignIn || reconnects)
         if turnsOff {
-            actions.append(.button(L10n.tr("pluginsPage.turn.off"), destructive: false, enabled: true, { //TODOLANG
+            actions.append(.button(L10n.tr("pluginsPage.turn.off"), destructive: false, enabled: true, {
                 guard var updated = controller.mcpServers.first(where: { $0.id == server.id }) else { return }
                 updated.enabled = false
                 controller.saveMCP(updated)
             }))
         }
-        actions.append(.button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, { //TODOLANG
-            SettingsAlert.confirm(L10n.tr("pluginsPage.remove", L10n.argument(server.localizedName)), L10n.tr("pluginsPage.the.agent.can.no.longer.use.this.app"), ok: L10n.tr("modelPage.remove"), destructive: true) { SettingsDust.arm(); controller.removeMCP(server.id) } //TODOLANG
+        actions.append(.button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, {
+            SettingsAlert.confirm(L10n.tr("pluginsPage.remove", L10n.argument(server.localizedName)), L10n.tr("pluginsPage.the.agent.can.no.longer.use.this.app"), ok: L10n.tr("modelPage.remove"), destructive: true) { SettingsDust.arm(); controller.removeMCP(server.id) }
         }))
         let hint = !server.localizedSetupHint.isEmpty && (!server.isRemote || server.isInLocalApp) ? server.localizedSetupHint.split(whereSeparator: \.isNewline).joined(separator: " ") : nil
         rows.append(SettingsRowSpec("app.\(server.id).command", [server.commandLine, hint, tools?.isEmpty == false, controller.mcpSignedIn.contains(server.id), turnsOff] as [AnyHashable?], title: server.commandLine, subtitle: hint, titleLines: 1, accessory: .group(actions)))
@@ -458,9 +458,9 @@ enum PluginsSettingsPage {
                 })))
             }
         } else if busy || !server.enabled || needsSignIn || reconnects {
-            rows.append(SettingsRowSpec("app.\(server.id).noTools", [busy, server.enabled, needsSignIn] as [AnyHashable], title: busy ? L10n.tr("pluginsPage.loading.its.tools") : !server.enabled ? L10n.tr("pluginsPage.turn.it.on.to.see.its.tools") : needsSignIn ? L10n.tr("pluginsPage.sign.in.to.see.its.tools") : L10n.tr("pluginsPage.connect.to.see.its.tools"))) //TODOLANG
+            rows.append(SettingsRowSpec("app.\(server.id).noTools", [busy, server.enabled, needsSignIn] as [AnyHashable], title: busy ? L10n.tr("pluginsPage.loading.its.tools") : !server.enabled ? L10n.tr("pluginsPage.turn.it.on.to.see.its.tools") : needsSignIn ? L10n.tr("pluginsPage.sign.in.to.see.its.tools") : L10n.tr("pluginsPage.connect.to.see.its.tools")))
         } else {
-            rows.append(SettingsRowSpec("app.\(server.id).noTools", error != nil, title: error != nil ? L10n.tr("pluginsPage.couldn.t.load.its.tools") : L10n.tr("pluginsPage.connect.to.see.its.tools"), accessory: .button(error != nil ? L10n.tr("homePage.try.again") : L10n.tr("homePage.connect"), destructive: false, enabled: true, connect))) //TODOLANG
+            rows.append(SettingsRowSpec("app.\(server.id).noTools", error != nil, title: error != nil ? L10n.tr("pluginsPage.couldn.t.load.its.tools") : L10n.tr("pluginsPage.connect.to.see.its.tools"), accessory: .button(error != nil ? L10n.tr("homePage.try.again") : L10n.tr("homePage.connect"), destructive: false, enabled: true, connect)))
         }
         return header + SettingsRowSpec.nested(rows)
     }
@@ -471,14 +471,14 @@ enum PluginsSettingsPage {
         let busy = controller.mcpLoading.contains(server.id)
         let signingIn = controller.mcpSigningIn.contains(server.id)
         let error = controller.mcpErrors[server.id]
-        let subtitle = [server.isInLocalApp ? L10n.tr("pluginsPage.in.the.app.on.this.mac") : server.isRemote ? L10n.tr("pluginsPage.sign.in.with.browser") : L10n.tr("pluginsPage.runs.on.this.mac"), server.localizedSetupHint].filter { !$0.isEmpty }.joined(separator: " · ") + (error.map { "\n\($0)" } ?? "") //TODOLANG
+        let subtitle = [server.isInLocalApp ? L10n.tr("pluginsPage.in.the.app.on.this.mac") : server.isRemote ? L10n.tr("pluginsPage.sign.in.with.browser") : L10n.tr("pluginsPage.runs.on.this.mac"), server.localizedSetupHint].filter { !$0.isEmpty }.joined(separator: " · ") + (error.map { "\n\($0)" } ?? "")
         let accessory: SettingsAccessory
         if signingIn {
-            accessory = .group([.spinner, .text(L10n.tr("pluginsPage.finish.in.your.browser")), .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelSignIn(server.id) })]) //TODOLANG
+            accessory = .group([.spinner, .text(L10n.tr("pluginsPage.finish.in.your.browser")), .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelSignIn(server.id) })])
         } else if busy {
-            accessory = .group([.spinner, .text(L10n.tr("pluginsPage.connecting"))]) //TODOLANG
+            accessory = .group([.spinner, .text(L10n.tr("pluginsPage.connecting"))])
         } else {
-            accessory = .primary(L10n.tr("homePage.connect"), enabled: true, { controller.connectApp(server) }) //TODOLANG
+            accessory = .primary(L10n.tr("homePage.connect"), enabled: true, { controller.connectApp(server) })
         }
         return SettingsRowSpec("preset.\(server.id)", [subtitle, busy, signingIn] as [AnyHashable], image: SettingsTheme.brand(server.id, style.symbol, style.color), title: server.localizedName, subtitle: subtitle, accessory: accessory)
     }
@@ -517,7 +517,7 @@ enum PluginsSettingsPage {
                 return serviceRows(controller, plugin, state, invalidate)
             })
         }
-        entries.note("servicesNote", L10n.tr("pluginsPage.services.run.inside.the.vm.with.an.api")) //TODOLANG
+        entries.note("servicesNote", L10n.tr("pluginsPage.services.run.inside.the.vm.with.an.api"))
     }
 
     @MainActor
@@ -537,10 +537,10 @@ enum PluginsSettingsPage {
         }
         var subtitle = plugin.localizedSummary
         if let account, !account.isEmpty, signIn != nil {
-            subtitle = L10n.tr("pluginsPage.signed.in.as", L10n.argument(account)) //TODOLANG
+            subtitle = L10n.tr("pluginsPage.signed.in.as", L10n.argument(account))
         }
         if installed != nil && !missing.isEmpty {
-            subtitle = L10n.tr("pluginsPage.needs.a.key") + subtitle //TODOLANG
+            subtitle = L10n.tr("pluginsPage.needs.a.key") + subtitle
         }
         let accessory: SettingsAccessory
         if installing {
@@ -548,32 +548,32 @@ enum PluginsSettingsPage {
         } else if installed != nil {
             var menu: [SettingsMenuAction] = []
             if signIn != nil && !missing.isEmpty {
-                menu.append(SettingsMenuAction(title: L10n.tr("pluginsPage.sign.in.with.browser.771"), enabled: running && signingIn == nil, action: { controller.browserSignIn(plugin) })) //TODOLANG
+                menu.append(SettingsMenuAction(title: L10n.tr("pluginsPage.sign.in.with.browser.771"), enabled: running && signingIn == nil, action: { controller.browserSignIn(plugin) }))
             }
             if !plugin.secrets.isEmpty {
-                menu.append(SettingsMenuAction(title: missing.isEmpty ? L10n.tr("pluginsPage.keys") : L10n.tr("pluginsPage.add.key"), action: toggle)) //TODOLANG
+                menu.append(SettingsMenuAction(title: missing.isEmpty ? L10n.tr("pluginsPage.keys") : L10n.tr("pluginsPage.add.key"), action: toggle))
             }
             if signIn != nil && account != nil {
-                menu.append(SettingsMenuAction(title: L10n.tr("homePage.disconnect"), destructive: true, action: { //TODOLANG
-                    SettingsAlert.confirm(L10n.tr("pluginsPage.disconnect", L10n.argument(plugin.localizedName)), L10n.tr("pluginsPage.the.agent.is.signed.out.of.it.until"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.disconnectBrowserSignIn(plugin) } //TODOLANG
+                menu.append(SettingsMenuAction(title: L10n.tr("homePage.disconnect"), destructive: true, action: {
+                    SettingsAlert.confirm(L10n.tr("pluginsPage.disconnect", L10n.argument(plugin.localizedName)), L10n.tr("pluginsPage.the.agent.is.signed.out.of.it.until"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.disconnectBrowserSignIn(plugin) }
                 }))
             }
             if !menu.isEmpty {
                 menu.append(.separator)
             }
-            menu.append(SettingsMenuAction(title: plugin.custom ? L10n.tr("pluginsPage.delete") : L10n.tr("pluginsPage.uninstall"), destructive: true, action: { //TODOLANG
-                SettingsAlert.confirm(plugin.custom ? L10n.tr("pluginsPage.delete.778", L10n.argument(plugin.localizedName)) : L10n.tr("pluginsPage.uninstall.779", L10n.argument(plugin.localizedName)), L10n.tr("pluginsPage.the.agent.can.no.longer.use.it"), ok: plugin.custom ? L10n.tr("pluginsPage.delete") : L10n.tr("pluginsPage.uninstall"), destructive: true) { controller.removeIntegration(plugin.id) } //TODOLANG
+            menu.append(SettingsMenuAction(title: plugin.custom ? L10n.tr("pluginsPage.delete") : L10n.tr("pluginsPage.uninstall"), destructive: true, action: {
+                SettingsAlert.confirm(plugin.custom ? L10n.tr("pluginsPage.delete.778", L10n.argument(plugin.localizedName)) : L10n.tr("pluginsPage.uninstall.779", L10n.argument(plugin.localizedName)), L10n.tr("pluginsPage.the.agent.can.no.longer.use.it"), ok: plugin.custom ? L10n.tr("pluginsPage.delete") : L10n.tr("pluginsPage.uninstall"), destructive: true) { controller.removeIntegration(plugin.id) }
             }))
             accessory = .group([.mark("checkmark.circle.fill", SettingsColors.mint), .more(menu)])
         } else if missing.isEmpty {
-            accessory = .button(L10n.tr("computerPage.install"), destructive: false, enabled: running, { controller.installIntegration(plugin) }) //TODOLANG
+            accessory = .button(L10n.tr("computerPage.install"), destructive: false, enabled: running, { controller.installIntegration(plugin) })
         } else if signIn != nil {
             accessory = .group([
-                .button(expanded ? L10n.tr("hUDLabView.cancel") : L10n.tr("pluginsPage.paste.a.token"), destructive: false, enabled: true, toggle), //TODOLANG
-                .primary(L10n.tr("pluginsPage.sign.in.with.browser.771"), enabled: running && signingIn == nil, { controller.browserSignIn(plugin) }) //TODOLANG
+                .button(expanded ? L10n.tr("hUDLabView.cancel") : L10n.tr("pluginsPage.paste.a.token"), destructive: false, enabled: true, toggle),
+                .primary(L10n.tr("pluginsPage.sign.in.with.browser.771"), enabled: running && signingIn == nil, { controller.browserSignIn(plugin) })
             ])
         } else {
-            accessory = .button(expanded ? L10n.tr("hUDLabView.cancel") : L10n.tr("dictationPage.set.up"), destructive: false, enabled: true, toggle) //TODOLANG
+            accessory = .button(expanded ? L10n.tr("hUDLabView.cancel") : L10n.tr("dictationPage.set.up"), destructive: false, enabled: true, toggle)
         }
         var rows = [SettingsRowSpec("service.\(plugin.id)", [subtitle, installing, installed != nil, missing.count, signingIn != nil, expanded, running] as [AnyHashable], image: SettingsTheme.brand(plugin.custom ? "" : plugin.id, style.symbol, style.color), title: plugin.localizedName, subtitle: subtitle, titleLines: 1, accessory: accessory)]
         let header = rows
@@ -584,16 +584,16 @@ enum PluginsSettingsPage {
         if expanded {
             for secret in plugin.secrets {
                 let saved = controller.secretNames.contains(secret.name)
-                rows.append(SettingsRowSpec("service.\(plugin.id).secret.\(secret.name)", saved, icon: ("key.fill", SettingsColors.amber), title: secret.name, subtitle: plugin.localizedReason(for: secret), titleLines: 1, accessory: saved ? .group([.text(L10n.tr("hUDLabView.saved")), .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, { SecretsSettingsPage.confirmRemove(secret.name, controller) })]) : .none)) //TODOLANG
+                rows.append(SettingsRowSpec("service.\(plugin.id).secret.\(secret.name)", saved, icon: ("key.fill", SettingsColors.amber), title: secret.name, subtitle: plugin.localizedReason(for: secret), titleLines: 1, accessory: saved ? .group([.text(L10n.tr("hUDLabView.saved")), .button(L10n.tr("modelPage.remove"), destructive: true, enabled: true, { SecretsSettingsPage.confirmRemove(secret.name, controller) })]) : .none))
                 if !saved {
-                    rows.append(SettingsRowSpec("service.\(plugin.id).secret.\(secret.name).input", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.paste.the.key"), secure: true)], [SettingsInputButton(title: L10n.tr("hUDLabView.save")) { values in //TODOLANG
+                    rows.append(SettingsRowSpec("service.\(plugin.id).secret.\(secret.name).input", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.paste.the.key"), secure: true)], [SettingsInputButton(title: L10n.tr("hUDLabView.save")) { values in
                         guard let value = values.first, !value.isEmpty else { return false }
                         return controller.saveSecret(name: secret.name, value: value)
                     }])))
                 }
             }
             if installed == nil {
-                rows.append(SettingsRowSpec("service.\(plugin.id).install", running, title: "", accessory: .primary(L10n.tr("computerPage.install"), enabled: running, { //TODOLANG
+                rows.append(SettingsRowSpec("service.\(plugin.id).install", running, title: "", accessory: .primary(L10n.tr("computerPage.install"), enabled: running, {
                     controller.installIntegration(plugin)
                     state.expandedServices.remove(plugin.id)
                     invalidate()
@@ -605,22 +605,22 @@ enum PluginsSettingsPage {
 
     @MainActor
     private static func signInRows(_ controller: HarnessController, _ id: String, _ signIn: CLISignInSession.State, _ state: PluginsPageState, _ invalidate: @escaping () -> Void) -> [SettingsRowSpec] {
-        let cancel = SettingsAccessory.button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelBrowserSignIn(id) }) //TODOLANG
+        let cancel = SettingsAccessory.button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelBrowserSignIn(id) })
         let key = "\(signIn)"
         let progress = { (text: String) -> [SettingsRowSpec] in
             [SettingsRowSpec("service.\(id).signIn", key, title: text, titleLines: 0, accessory: .group([.spinner, cancel]))]
         }
         switch signIn {
         case .installing:
-            return progress(L10n.tr("pluginsPage.installing.the.sign.in.tools.in.the.vm")) //TODOLANG
+            return progress(L10n.tr("pluginsPage.installing.the.sign.in.tools.in.the.vm"))
         case .starting:
-            return progress(L10n.tr("pluginsPage.starting.the.sign.in")) //TODOLANG
+            return progress(L10n.tr("pluginsPage.starting.the.sign.in"))
         case .finishing:
-            return progress(L10n.tr("pluginsPage.finishing.the.sign.in")) //TODOLANG
+            return progress(L10n.tr("pluginsPage.finishing.the.sign.in"))
         case let .waiting(url, code):
             var rows: [SettingsRowSpec] = []
             if let code {
-                rows.append(SettingsRowSpec("service.\(id).code", [code, state.copiedCode] as [AnyHashable], title: code, subtitle: L10n.tr("pluginsPage.enter.this.code.in.the.browser"), bold: true, accessory: .button(state.copiedCode ? L10n.tr("dictationHUD.copied") : L10n.tr("computerPage.copy"), destructive: false, enabled: true, { //TODOLANG
+                rows.append(SettingsRowSpec("service.\(id).code", [code, state.copiedCode] as [AnyHashable], title: code, subtitle: L10n.tr("pluginsPage.enter.this.code.in.the.browser"), bold: true, accessory: .button(state.copiedCode ? L10n.tr("dictationHUD.copied") : L10n.tr("computerPage.copy"), destructive: false, enabled: true, {
                     NSPasteboard.general.clearContents()
                     NSPasteboard.general.setString(code, forType: .string)
                     state.copiedCode = true
@@ -629,13 +629,13 @@ enum PluginsSettingsPage {
             }
             var accessories: [SettingsAccessory] = [.spinner]
             if url != nil {
-                accessories.append(.button(L10n.tr("pluginsPage.open.again"), destructive: false, enabled: true, { controller.openBrowserSignInPage(id) })) //TODOLANG
+                accessories.append(.button(L10n.tr("pluginsPage.open.again"), destructive: false, enabled: true, { controller.openBrowserSignInPage(id) }))
             }
             accessories.append(cancel)
-            rows.append(SettingsRowSpec("service.\(id).signIn", key, title: L10n.tr("pluginsPage.waiting.for.you.to.finish.in.the.browser"), titleLines: 0, accessory: .group(accessories))) //TODOLANG
+            rows.append(SettingsRowSpec("service.\(id).signIn", key, title: L10n.tr("pluginsPage.waiting.for.you.to.finish.in.the.browser"), titleLines: 0, accessory: .group(accessories)))
             return rows
         case let .failed(message):
-            return [SettingsRowSpec("service.\(id).signIn", key, icon: ("exclamationmark", SettingsColors.amber), title: message, titleLines: 0, accessory: .button(L10n.tr("pluginsPage.ok"), destructive: false, enabled: true, { controller.dismissBrowserSignIn(id) }))] //TODOLANG
+            return [SettingsRowSpec("service.\(id).signIn", key, icon: ("exclamationmark", SettingsColors.amber), title: message, titleLines: 0, accessory: .button(L10n.tr("pluginsPage.ok"), destructive: false, enabled: true, { controller.dismissBrowserSignIn(id) }))]
         case .connected, .cancelled:
             return []
         }
@@ -647,7 +647,7 @@ enum PluginsSettingsPage {
         if controller.gmailAccount == nil && (state.gmailAppPassword || installed) {
             var rows = serviceRows(controller, plugin, state, invalidate)
             if !installed {
-                rows.append(SettingsRowSpec("gmail.google", 0, title: "", accessory: .button(L10n.tr("pluginsPage.use.sign.in.with.google.instead"), destructive: false, enabled: true, { //TODOLANG
+                rows.append(SettingsRowSpec("gmail.google", 0, title: "", accessory: .button(L10n.tr("pluginsPage.use.sign.in.with.google.instead"), destructive: false, enabled: true, {
                     state.gmailAppPassword = false
                     invalidate()
                 })))
@@ -658,14 +658,14 @@ enum PluginsSettingsPage {
         let status = gmailStatus(account: controller.gmailAccount, configured: controller.googleConfigured, signingIn: controller.gmailSigningIn, summary: plugin.localizedSummary)
         let accessory: SettingsAccessory
         if controller.gmailAccount != nil {
-            accessory = .group([.mark("checkmark.circle.fill", SettingsColors.mint), .button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, { //TODOLANG
-                SettingsAlert.confirm(L10n.tr("pluginsPage.disconnect.gmail"), L10n.tr("pluginsPage.the.agent.can.no.longer.read.or.send"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.signOutGmail() } //TODOLANG
-            })]) //TODOLANG
+            accessory = .group([.mark("checkmark.circle.fill", SettingsColors.mint), .button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, {
+                SettingsAlert.confirm(L10n.tr("pluginsPage.disconnect.gmail"), L10n.tr("pluginsPage.the.agent.can.no.longer.read.or.send"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.signOutGmail() }
+            })])
         } else if controller.gmailSigningIn {
-            accessory = .group([.spinner, .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelGmailSignIn() })]) //TODOLANG
+            accessory = .group([.spinner, .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelGmailSignIn() })])
         } else {
             accessory = .group([
-                .button(L10n.tr("pluginsPage.use.an.app.password"), destructive: false, enabled: true, { //TODOLANG
+                .button(L10n.tr("pluginsPage.use.an.app.password"), destructive: false, enabled: true, {
                     state.gmailAppPassword = true
                     invalidate()
                 }),
@@ -685,39 +685,39 @@ enum PluginsSettingsPage {
         guard controller.phoneConnected else {
             var rows = [
                 SettingsRowSpec("phone", price, image: image, title: PhoneService.integration.name, subtitle: PhoneService.integration.summary + price),
-                SettingsRowSpec("phone.key", busy, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.api.key", L10n.argument(provider?.title ?? L10n.tr("common.provider"))), secure: true)], [SettingsInputButton(title: busy ? L10n.tr("dictationOnboardingView.checking") : L10n.tr("homePage.connect")) { values in //TODOLANG
+                SettingsRowSpec("phone.key", busy, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.api.key", L10n.argument(provider?.title ?? L10n.tr("common.provider"))), secure: true)], [SettingsInputButton(title: busy ? L10n.tr("dictationOnboardingView.checking") : L10n.tr("homePage.connect")) { values in
                     guard !controller.phoneBusy, let key = values.first, !key.isEmpty else { return false }
                     controller.connectPhone(key: key)
                     return true
                 }]))
             ]
             if let provider, let url = URL(string: provider.keyPage) {
-                rows.append(SettingsRowSpec("phone.keyPage", provider.title, title: L10n.tr("pluginsPage.get.a.api.key", L10n.argument(provider.title)), accessory: .chevron, action: { NSWorkspace.shared.open(url) })) //TODOLANG
+                rows.append(SettingsRowSpec("phone.keyPage", provider.title, title: L10n.tr("pluginsPage.get.a.api.key", L10n.argument(provider.title)), accessory: .chevron, action: { NSWorkspace.shared.open(url) }))
             }
             return rows
         }
-        let title = provider?.title ?? L10n.tr("pluginsPage.the.provider") //TODOLANG
-        let caller = controller.phoneFrom.map { L10n.tr("pluginsPage.calls.show", L10n.argument($0)) } ?? L10n.tr("pluginsPage.calls.come.from.s.numbers", L10n.argument(title)) //TODOLANG
+        let title = provider?.title ?? L10n.tr("pluginsPage.the.provider")
+        let caller = controller.phoneFrom.map { L10n.tr("pluginsPage.calls.show", L10n.argument($0)) } ?? L10n.tr("pluginsPage.calls.come.from.s.numbers", L10n.argument(title))
         let limit = controller.phoneDailyLimit
-        let today = limit == 0 ? L10n.tr("pluginsPage.calls.today", controller.phoneCallsToday) : L10n.tr("pluginsPage.of.calls.today", L10n.argument(controller.phoneCallsToday), L10n.argument(limit)) //TODOLANG
-        let status = L10n.tr("pluginsPage.connected.to", L10n.argument(title), L10n.argument(caller), L10n.argument(today)) + (controller.phoneAskFirst ? L10n.tr("pluginsPage.each.call.asks.you.first") : L10n.tr("pluginsPage.calls.go.without.asking")) //TODOLANG
+        let today = limit == 0 ? L10n.tr("pluginsPage.calls.today", controller.phoneCallsToday) : L10n.tr("pluginsPage.of.calls.today", L10n.argument(controller.phoneCallsToday), L10n.argument(limit))
+        let status = L10n.tr("pluginsPage.connected.to", L10n.argument(title), L10n.argument(caller), L10n.argument(today)) + (controller.phoneAskFirst ? L10n.tr("pluginsPage.each.call.asks.you.first") : L10n.tr("pluginsPage.calls.go.without.asking"))
         let choices = Array(Set(dailyCalls + [limit]).filter { $0 > 0 }).sorted() + [0]
         var rows = [
-            SettingsRowSpec("phone", status + price, image: image, title: PhoneService.integration.name, subtitle: status + price, accessory: .group([.mark("checkmark.circle.fill", SettingsColors.mint), .button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, { //TODOLANG
-                SettingsAlert.confirm(L10n.tr("pluginsPage.disconnect.phone.calls"), L10n.tr("pluginsPage.the.agent.can.no.longer.place.calls.until"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.disconnectPhone() } //TODOLANG
-            })])), //TODOLANG
-            SettingsRowSpec("phone.from", controller.phoneFrom ?? "", title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.caller.id.optional.like.14155550199"), text: controller.phoneFrom ?? "")], [SettingsInputButton(title: L10n.tr("hUDLabView.save")) { values in //TODOLANG
+            SettingsRowSpec("phone", status + price, image: image, title: PhoneService.integration.name, subtitle: status + price, accessory: .group([.mark("checkmark.circle.fill", SettingsColors.mint), .button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, {
+                SettingsAlert.confirm(L10n.tr("pluginsPage.disconnect.phone.calls"), L10n.tr("pluginsPage.the.agent.can.no.longer.place.calls.until"), ok: L10n.tr("homePage.disconnect"), destructive: true) { controller.disconnectPhone() }
+            })])),
+            SettingsRowSpec("phone.from", controller.phoneFrom ?? "", title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.caller.id.optional.like.14155550199"), text: controller.phoneFrom ?? "")], [SettingsInputButton(title: L10n.tr("hUDLabView.save")) { values in
                 controller.setPhoneFrom(values.first ?? "")
                 return false
             }]))
         ]
         if let provider, let url = URL(string: provider.numbersPage) {
-            rows.append(SettingsRowSpec("phone.numbers", provider.title, title: L10n.tr("pluginsPage.get.a.number"), accessory: .chevron, action: { NSWorkspace.shared.open(url) })) //TODOLANG
+            rows.append(SettingsRowSpec("phone.numbers", provider.title, title: L10n.tr("pluginsPage.get.a.number"), accessory: .chevron, action: { NSWorkspace.shared.open(url) }))
         }
-        rows.append(SettingsRowSpec("phone.ask", controller.phoneAskFirst, title: L10n.tr("pluginsPage.ask.before.each.call"), accessory: .toggle(controller.phoneAskFirst, enabled: true, { controller.setPhoneOptions(askFirst: $0) }))) //TODOLANG
-        rows.append(SettingsRowSpec("phone.daily", [limit, choices] as [AnyHashable], title: L10n.tr("pluginsPage.calls.a.day"), accessory: .menu(choices.map { $0 == 0 ? L10n.tr("pluginsPage.no.limit") : L10n.argument($0) }, selected: choices.firstIndex(of: limit) ?? 0, { controller.setPhoneOptions(dailyLimit: choices[$0]) }))) //TODOLANG
-        rows.append(SettingsRowSpec("phone.concurrent", controller.phoneConcurrent, title: L10n.tr("pluginsPage.at.once"), subtitle: L10n.tr("pluginsPage.at.most", L10n.argument(controller.phoneConcurrent)), accessory: .stepper(controller.phoneConcurrent, 1 ... PhoneCalls.maximumConcurrent, step: 1, { controller.setPhoneOptions(concurrentLimit: $0) }))) //TODOLANG
-        rows.append(SettingsRowSpec("phone.test", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.your.number.for.a.test.call"), text: state.testNumber, change: { state.testNumber = $0 })], [SettingsInputButton(title: L10n.tr("pluginsPage.test.call")) { values in //TODOLANG
+        rows.append(SettingsRowSpec("phone.ask", controller.phoneAskFirst, title: L10n.tr("pluginsPage.ask.before.each.call"), accessory: .toggle(controller.phoneAskFirst, enabled: true, { controller.setPhoneOptions(askFirst: $0) })))
+        rows.append(SettingsRowSpec("phone.daily", [limit, choices] as [AnyHashable], title: L10n.tr("pluginsPage.calls.a.day"), accessory: .menu(choices.map { $0 == 0 ? L10n.tr("pluginsPage.no.limit") : L10n.argument($0) }, selected: choices.firstIndex(of: limit) ?? 0, { controller.setPhoneOptions(dailyLimit: choices[$0]) })))
+        rows.append(SettingsRowSpec("phone.concurrent", controller.phoneConcurrent, title: L10n.tr("pluginsPage.at.once"), subtitle: L10n.tr("pluginsPage.at.most", L10n.argument(controller.phoneConcurrent)), accessory: .stepper(controller.phoneConcurrent, 1 ... PhoneCalls.maximumConcurrent, step: 1, { controller.setPhoneOptions(concurrentLimit: $0) })))
+        rows.append(SettingsRowSpec("phone.test", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.your.number.for.a.test.call"), text: state.testNumber, change: { state.testNumber = $0 })], [SettingsInputButton(title: L10n.tr("pluginsPage.test.call")) { values in
             guard !controller.phoneBusy, let number = values.first, !number.isEmpty else { return false }
             controller.testCall(to: number)
             return false
@@ -727,7 +727,7 @@ enum PluginsSettingsPage {
 
     @MainActor
     private static func addOns(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: PluginsPageState, _ query: String, _ select: @escaping (Section) -> Void, _ invalidate: @escaping () -> Void) {
-        entries.note("addOnsNote", L10n.tr("pluginsPage.software.built.into.the.vm.s.base.image")) //TODOLANG
+        entries.note("addOnsNote", L10n.tr("pluginsPage.software.built.into.the.vm.s.base.image"))
         let addOns = HarnessPlugins.all.filter { matches(query, $0.localizedName, $0.localizedSummary, $0.localizedDetail) }
         if addOns.isEmpty {
             empty(&entries, query)
@@ -740,7 +740,7 @@ enum PluginsSettingsPage {
             let accessory: SettingsAccessory
             if installed {
                 if plugin.id == HarnessPlugins.desktopId {
-                    accessory = .button(L10n.tr("pluginsPage.open.desktop"), destructive: false, enabled: true, { //TODOLANG
+                    accessory = .button(L10n.tr("pluginsPage.open.desktop"), destructive: false, enabled: true, {
                         controller.computerTab = .desktop
                         select(.computer)
                     })
@@ -750,12 +750,12 @@ enum PluginsSettingsPage {
             } else if progress != nil {
                 accessory = .none
             } else if installing || controller.waitingToInstall == plugin.id {
-                accessory = .group([.spinner, .text(installing ? (controller.detail.isEmpty ? L10n.tr("computerPage.installing") : controller.detail) : L10n.tr("pluginsPage.waiting.for.the.agent"))]) //TODOLANG
+                accessory = .group([.spinner, .text(installing ? (controller.detail.isEmpty ? L10n.tr("computerPage.installing") : controller.detail) : L10n.tr("pluginsPage.waiting.for.the.agent"))])
             } else {
                 let enabled = controller.isProvisioned && controller.installingPlugin == nil && controller.waitingToInstall == nil && controller.phase != .provisioning && !oldImage
-                accessory = .primary(L10n.tr("computerPage.install"), enabled: enabled, { controller.install(plugin) }) //TODOLANG
+                accessory = .primary(L10n.tr("computerPage.install"), enabled: enabled, { controller.install(plugin) })
             }
-            let subtitle = L10n.tr("plugins.download.summary", L10n.argument(plugin.localizedSummary), L10n.argument(plugin.localizedDetail), L10n.argument(plugin.downloadMB)) //TODOLANG
+            let subtitle = L10n.tr("plugins.download.summary", L10n.argument(plugin.localizedSummary), L10n.argument(plugin.localizedDetail), L10n.argument(plugin.downloadMB))
             let key: [AnyHashable] = [installed, installing, controller.waitingToInstall == plugin.id, controller.waitingToInstall == nil, oldImage, progress == nil, installing ? controller.detail : "", controller.isProvisioned, controller.installingPlugin == nil, "\(controller.phase)"]
             var rows = [SettingsRowSpec("addOn.\(plugin.id)", key, image: SettingsTheme.brand(plugin.id, plugin.symbol, addOnColor(plugin.id)), title: plugin.localizedName, subtitle: subtitle, bold: true, accessory: accessory)]
             if let progress {
@@ -784,15 +784,15 @@ enum PluginsSettingsPage {
             }
             accessories.append(.text(elapsed))
             if progress.canCancel {
-                accessories.append(.button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, cancel)) //TODOLANG
+                accessories.append(.button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, cancel))
             }
             rows.append(SettingsRowSpec("\(id).status", [progress.label, progress.step, elapsed, progress.canCancel] as [AnyHashable?], title: progress.label, subtitle: progress.step, titleLines: 1, accessory: .group(accessories)))
             return rows
         }
         if progress.stage == .failed {
-            var accessories: [SettingsAccessory] = [.button(L10n.tr("dictationOnboardingView.retry"), destructive: false, enabled: true, retry)] //TODOLANG
+            var accessories: [SettingsAccessory] = [.button(L10n.tr("dictationOnboardingView.retry"), destructive: false, enabled: true, retry)]
             if !progress.log.isEmpty {
-                accessories.append(.button(showsLog ? L10n.tr("pluginsPage.hide.log") : L10n.tr("pluginsPage.show.log"), destructive: false, enabled: true, toggleLog)) //TODOLANG
+                accessories.append(.button(showsLog ? L10n.tr("pluginsPage.hide.log") : L10n.tr("pluginsPage.show.log"), destructive: false, enabled: true, toggleLog))
             }
             var rows = [SettingsRowSpec("\(id).failed", [progress.label, showsLog, failureNote ?? ""] as [AnyHashable], icon: ("exclamationmark", SettingsColors.rose), title: progress.label, subtitle: failureNote, titleLines: 0, accessory: .group(accessories))]
             if showsLog {
@@ -801,7 +801,7 @@ enum PluginsSettingsPage {
             return rows
         }
         if progress.stage == .cancelled {
-            return [SettingsRowSpec("\(id).cancelled", progress.label, title: progress.label, accessory: .button(L10n.tr("pluginsPage.install.again"), destructive: false, enabled: true, retry))] //TODOLANG
+            return [SettingsRowSpec("\(id).cancelled", progress.label, title: progress.label, accessory: .button(L10n.tr("pluginsPage.install.again"), destructive: false, enabled: true, retry))]
         }
         return []
     }
@@ -809,7 +809,7 @@ enum PluginsSettingsPage {
 
 enum PhoneService {
     static let id = "phone"
-    static let integration = HarnessIntegration(id: id, name: L10n.tr("plugins.phone.name"), summary: L10n.tr("pluginsPage.calls.a.number.for.you.with.an.ai"), secrets: [], setup: "", guide: "", custom: false) //TODOLANG
+    static let integration = HarnessIntegration(id: id, name: L10n.tr("plugins.phone.name"), summary: L10n.tr("pluginsPage.calls.a.number.for.you.with.an.ai"), secrets: [], setup: "", guide: "", custom: false)
 }
 
 struct ServiceStyle {
@@ -1007,9 +1007,9 @@ extension HarnessController {
     func addonBlocked(_ item: AddonItem) -> String? {
         switch item {
         case .vm:
-            return isProvisioned ? nil : L10n.tr("pluginsPage.set.up.the.vm.first") //TODOLANG
+            return isProvisioned ? nil : L10n.tr("pluginsPage.set.up.the.vm.first")
         case .service:
-            return isRunning ? nil : L10n.tr("pluginsPage.start.the.agent.first") //TODOLANG
+            return isRunning ? nil : L10n.tr("pluginsPage.start.the.agent.first")
         case .app:
             return nil
         }

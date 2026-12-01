@@ -73,7 +73,7 @@ final class SettingsJourneyItem: TableRowItem {
 
     var more: SettingsAccessory {
         guard let expanded = journey.expanded, let toggle = journey.toggle else { return .none }
-        return .button(expanded ? L10n.tr("setupJourney.hide.steps") : L10n.tr("setupJourney.show.steps"), destructive: false, enabled: true, toggle) //TODOLANG
+        return .button(expanded ? L10n.tr("setupJourney.hide.steps") : L10n.tr("setupJourney.show.steps"), destructive: false, enabled: true, toggle)
     }
 
     override func makeSize(_ width: CGFloat = CGFloat.greatestFiniteMagnitude, oldWidth: CGFloat = 0) -> Bool {

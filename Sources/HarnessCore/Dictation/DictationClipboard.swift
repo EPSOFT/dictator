@@ -118,15 +118,15 @@ public enum DictationPasteError: Error, Equatable, LocalizedError {
     public var englishDescription: String? {
         switch self {
         case .cancelled:
-            return "The paste was cancelled"//TODOLANG
+            return "The paste was cancelled"
         case .clipboardChanged:
-            return "The clipboard changed while Dictator was saving it"//TODOLANG
+            return "The clipboard changed while Dictator was saving it"
         case .pasteboard(let action, let status):
-            return "Dictator couldn't \(action) (status \(status))"//TODOLANG
+            return "Dictator couldn't \(action) (status \(status))"
         case .write:
-            return "Dictator couldn't put the text on the clipboard"//TODOLANG
+            return "Dictator couldn't put the text on the clipboard"
         case .event:
-            return "Dictator couldn't press ⌘V"//TODOLANG
+            return "Dictator couldn't press ⌘V"
         }
     }
 }

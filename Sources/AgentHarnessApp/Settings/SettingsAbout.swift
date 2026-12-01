@@ -50,25 +50,25 @@ struct DictatorBuildInfo: Equatable {
     }
 
     var versionText: String {
-        return isLocal ? L10n.tr("settingsAbout.version.local.build", L10n.argument(version)) : L10n.tr("settingsAbout.version", L10n.argument(version), L10n.argument(build)) //TODOLANG
+        return isLocal ? L10n.tr("settingsAbout.version.local.build", L10n.argument(version)) : L10n.tr("settingsAbout.version", L10n.argument(version), L10n.argument(build))
     }
 
     func details(now: Date = Date()) -> [String] {
         var lines: [String] = []
         if let shortCommit {
-            var line = L10n.tr("settingsAbout.commit", L10n.argument(shortCommit)) //TODOLANG
+            var line = L10n.tr("settingsAbout.commit", L10n.argument(shortCommit))
             if changed {
-                line += L10n.tr("settingsAbout.with.local.changes") //TODOLANG
+                line += L10n.tr("settingsAbout.with.local.changes")
             }
             if isDebug {
-                line += L10n.tr("settingsAbout.debug") //TODOLANG
+                line += L10n.tr("settingsAbout.debug")
             }
             lines.append(line)
         } else if isDebug {
-            lines.append(L10n.tr("settingsAbout.debug.build")) //TODOLANG
+            lines.append(L10n.tr("settingsAbout.debug.build"))
         }
         if let built {
-            lines.append(L10n.tr("settingsAbout.built", L10n.argument(DictatorBuildInfo.dateText(built, now: now)))) //TODOLANG
+            lines.append(L10n.tr("settingsAbout.built", L10n.argument(DictatorBuildInfo.dateText(built, now: now))))
         }
         return lines
     }
@@ -153,7 +153,7 @@ final class SettingsAboutController: ModalViewController {
     init(info: DictatorBuildInfo = .current, now: Date = Date()) {
         self.info = info
         let inner = SettingsAboutController.width - 40
-        nameLayout = TextViewLayout(L10n.directionalText(.initialize(string: "Dictator", color: presentation.colors.text, font: .bold(20))), maximumNumberOfLines: 1, alignment: .center) //TODOLANG
+        nameLayout = TextViewLayout(L10n.directionalText(.initialize(string: "Dictator", color: presentation.colors.text, font: .bold(20))), maximumNumberOfLines: 1, alignment: .center)
         nameLayout.measure(width: inner)
         versionLayout = TextViewLayout(L10n.directionalText(.initialize(string: info.versionText, color: presentation.colors.darkGrayText, font: .normal(13))), maximumNumberOfLines: 1, alignment: .center)
         versionLayout.measure(width: inner)
@@ -192,7 +192,7 @@ final class SettingsAboutController: ModalViewController {
         view.version.update(versionLayout)
         view.details.update(detailsLayout)
         view.details.isHidden = detailsLayout == nil
-        setCopyTitle(L10n.tr("settingsAbout.copy.version.info")) //TODOLANG
+        setCopyTitle(L10n.tr("settingsAbout.copy.version.info"))
         let close = view.close
         close.autohighlight = false
         close.scaleOnClick = true
@@ -201,7 +201,7 @@ final class SettingsAboutController: ModalViewController {
         close.setGlassEffect(size: NSMakeSize(36, 36), forceAppearance: presentation.colors.listBackground.lightness < 0.5 ? .forceDark : .forceLight)
         _ = close.sizeToFit(.zero, NSMakeSize(36, 36), thatFit: true)
         close.layer?.masksToBounds = false
-        close.setAccessibilityLabel(L10n.tr("settingsAbout.close")) //TODOLANG
+        close.setAccessibilityLabel(L10n.tr("settingsAbout.close"))
         close.set(handler: { [weak self] _ in self?.close() }, for: .Click)
         view.copy.set(handler: { [weak self] _ in self?.copyInfo() }, for: .Click)
         view.setAccessibilityLabel(([nameLayout, versionLayout] + (detailsLayout.map { [$0] } ?? [])).map { $0.attributedString.string }.joined(separator: ", "))
@@ -229,10 +229,10 @@ final class SettingsAboutController: ModalViewController {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         pasteboard.setString(info.copyText, forType: .string)
-        setCopyTitle(L10n.tr("dictationHUD.copied")) //TODOLANG
+        setCopyTitle(L10n.tr("dictationHUD.copied"))
         restore?.cancel()
         let work = DispatchWorkItem { [weak self] in
-            self?.setCopyTitle(L10n.tr("settingsAbout.copy.version.info")) //TODOLANG
+            self?.setCopyTitle(L10n.tr("settingsAbout.copy.version.info"))
         }
         restore = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.4, execute: work)

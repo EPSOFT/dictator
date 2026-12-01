@@ -49,38 +49,38 @@ struct StatusPanelModel {
 
     @MainActor
     static func make(_ controller: HarnessController, open: @escaping (Section?, String?) -> Void) -> StatusPanelModel {
-        let telegram = controller.telegramConnected ? L10n.tr("settingsWindow.telegram.connected") : controller.telegramAppProblem.map { L10n.tr("statusPanel.telegram", L10n.argument(HomeSettingsPage.problemSummary($0).lowercased())) } ?? L10n.tr("settingsWindow.telegram.not.connected") //TODOLANG
+        let telegram = controller.telegramConnected ? L10n.tr("settingsWindow.telegram.connected") : controller.telegramAppProblem.map { L10n.tr("statusPanel.telegram", L10n.argument(HomeSettingsPage.problemSummary($0).lowercased())) } ?? L10n.tr("settingsWindow.telegram.not.connected")
         let model = !controller.model.isEmpty && controller.hasModelKey ? controller.model : nil
         let busy = controller.stopping || controller.isBusy
         let ready = controller.phase == .ready && !controller.stopping
         let stats = [
-            StatusPanelStat(caption: L10n.tr("homePage.requests.today"), value: controller.dailyLimit > 0 ? L10n.tr("statusPanel.value", L10n.argument(controller.requestsToday), L10n.argument(controller.dailyLimit)) : "\(controller.requestsToday)", section: .model, focus: "model.dailyLimit"), //TODOLANG
-            StatusPanelStat(caption: L10n.tr("homePage.plugins"), value: L10n.tr("statusPanel.value.1290", L10n.argument(controller.installedPlugins.count + controller.installedIntegrations.count)), section: .plugins, focus: nil), //TODOLANG
-            StatusPanelStat(caption: L10n.tr("statusPanel.memories"), value: "\(controller.memories.count)", section: .memory, focus: "memory.list") //TODOLANG
+            StatusPanelStat(caption: L10n.tr("homePage.requests.today"), value: controller.dailyLimit > 0 ? L10n.tr("statusPanel.value", L10n.argument(controller.requestsToday), L10n.argument(controller.dailyLimit)) : "\(controller.requestsToday)", section: .model, focus: "model.dailyLimit"),
+            StatusPanelStat(caption: L10n.tr("homePage.plugins"), value: L10n.tr("statusPanel.value.1290", L10n.argument(controller.installedPlugins.count + controller.installedIntegrations.count)), section: .plugins, focus: nil),
+            StatusPanelStat(caption: L10n.tr("statusPanel.memories"), value: "\(controller.memories.count)", section: .memory, focus: "memory.list")
         ]
         var agent: [StatusPanelCommand] = []
         if let attention = StatusBar.attention(controller) {
             agent.append(StatusPanelCommand(role: .attention, symbol: "exclamationmark.triangle.fill", color: SettingsColors.amber, title: attention.title, run: { open(attention.section, attention.focus) }))
         }
         if !HomeSettingsPage.setupDone(controller) {
-            agent.append(StatusPanelCommand(role: .setup, symbol: "sparkles", color: SettingsColors.accent, title: L10n.tr("statusPanel.finish.setting.up"), run: { open(.overview, nil) })) //TODOLANG
+            agent.append(StatusPanelCommand(role: .setup, symbol: "sparkles", color: SettingsColors.accent, title: L10n.tr("statusPanel.finish.setting.up"), run: { open(.overview, nil) }))
         } else if controller.isRunning && controller.phase != .provisioning && controller.phase != .installingPlugin {
-            agent.append(StatusPanelCommand(role: .stop, symbol: "stop.fill", color: SettingsColors.rose, title: L10n.tr("statusPanel.stop.agent"), enabled: !controller.stopping, stays: true, run: { controller.stop() })) //TODOLANG
+            agent.append(StatusPanelCommand(role: .stop, symbol: "stop.fill", color: SettingsColors.rose, title: L10n.tr("statusPanel.stop.agent"), enabled: !controller.stopping, stays: true, run: { controller.stop() }))
         } else {
-            agent.append(StatusPanelCommand(role: .start, symbol: "play.fill", color: SettingsColors.mint, title: L10n.tr("dictationOnboardingView.start.agent"), enabled: controller.canStart, stays: true, run: { controller.start() })) //TODOLANG
+            agent.append(StatusPanelCommand(role: .start, symbol: "play.fill", color: SettingsColors.mint, title: L10n.tr("dictationOnboardingView.start.agent"), enabled: controller.canStart, stays: true, run: { controller.start() }))
         }
-        agent.append(StatusPanelCommand(role: .open, symbol: "macwindow", color: SettingsColors.accent, title: L10n.tr("statusPanel.open.dictator"), run: { open(nil, nil) })) //TODOLANG
+        agent.append(StatusPanelCommand(role: .open, symbol: "macwindow", color: SettingsColors.accent, title: L10n.tr("statusPanel.open.dictator"), run: { open(nil, nil) }))
         var app: [StatusPanelCommand] = []
         if let update = controller.appUpdateReady {
-            app.append(StatusPanelCommand(role: .restart, symbol: "arrow.triangle.2.circlepath", color: SettingsColors.mint, title: L10n.tr("statusPanel.restart.to.update.to", L10n.argument(update.title)), run: { controller.installAppUpdate() })) //TODOLANG
+            app.append(StatusPanelCommand(role: .restart, symbol: "arrow.triangle.2.circlepath", color: SettingsColors.mint, title: L10n.tr("statusPanel.restart.to.update.to", L10n.argument(update.title)), run: { controller.installAppUpdate() }))
         }
         let checks = controller.canUpdateApp && !controller.appUpdateChecking
         let check = {
             controller.checkForAppUpdates()
             open(.updates, nil)
         }
-        app.append(StatusPanelCommand(role: .check, symbol: "arrow.down.circle", color: SettingsColors.violet, title: L10n.tr("statusPanel.check.for.updates"), enabled: checks, run: check)) //TODOLANG
-        app.append(StatusPanelCommand(role: .quit, symbol: "power", color: NSColor(white: 0.62, alpha: 1), title: L10n.tr("statusPanel.quit.dictator"), shortcut: "⌘Q", run: { NSApp.terminate(nil) })) //TODOLANG
+        app.append(StatusPanelCommand(role: .check, symbol: "arrow.down.circle", color: SettingsColors.violet, title: L10n.tr("statusPanel.check.for.updates"), enabled: checks, run: check))
+        app.append(StatusPanelCommand(role: .quit, symbol: "power", color: NSColor(white: 0.62, alpha: 1), title: L10n.tr("statusPanel.quit.dictator"), shortcut: "⌘Q", run: { NSApp.terminate(nil) }))
         return StatusPanelModel(status: HomeSettingsPage.status(controller), detail: [telegram, model].compactMap { $0 }.joined(separator: " · "), color: HomeSettingsPage.statusColor(controller), busy: busy, stats: stats, groups: [agent, app], ready: ready, working: ready && controller.working)
     }
 }
@@ -355,7 +355,7 @@ final class StatusPanelHeader: View {
         working = model.working
         let width = frame.width - 68 - 14
         do {
-            let name = TextViewLayout(L10n.directionalText(.initialize(string: "Dictator", color: presentation.colors.text, font: .medium(14))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment) //TODOLANG
+            let name = TextViewLayout(L10n.directionalText(.initialize(string: "Dictator", color: presentation.colors.text, font: .medium(14))), maximumNumberOfLines: 1, alignment: SettingsTheme.textAlignment)
             name.measure(width: width)
             title.update(name)
         }
@@ -382,7 +382,7 @@ final class StatusPanelHeader: View {
         } else if stirred {
             mind?.excite()
         }
-        setAccessibilityLabel(L10n.tr("statusPanel.dictator", L10n.argument(model.status), L10n.argument(model.detail))) //TODOLANG
+        setAccessibilityLabel(L10n.tr("statusPanel.dictator", L10n.argument(model.status), L10n.argument(model.detail)))
         needsLayout = true
     }
 
@@ -681,7 +681,7 @@ final class StatusPanel: NSObject, NSWindowDelegate {
         panel.collectionBehavior = [.transient, .ignoresCycle, .fullScreenAuxiliary, .moveToActiveSpace]
         panel.delegate = self
         panel.keys = { [weak self] event in self?.key(event) ?? false }
-        panel.setAccessibilityLabel("Dictator") //TODOLANG
+        panel.setAccessibilityLabel("Dictator")
         let host = View(frame: NSMakeRect(0, 0, StatusPanelView.width, height))
         host.backgroundColor = .clear
         view.frame = host.bounds

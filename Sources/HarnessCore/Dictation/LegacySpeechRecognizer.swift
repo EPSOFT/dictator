@@ -6,7 +6,7 @@ public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Senda
     public static let noSpeechCode = 1110
     public static let assistantDomain = "kAFAssistantErrorDomain"
     public static let finalWait: TimeInterval = 10
-    public static let dictationOff = "Turn on Dictation in System Settings › Keyboard for transcripts."//TODOLANG
+    public static let dictationOff = "Turn on Dictation in System Settings › Keyboard for transcripts."
 
     public let kind = DictationEngineKind.speechRecognizer
     public var contextualStrings: [String] = []
@@ -85,7 +85,7 @@ public final class LegacySpeechRecognizer: DictationRecognizer, @unchecked Senda
         case .notDetermined:
             throw DictationRecognitionError.permissionUndetermined
         default:
-            throw DictationRecognitionError.unavailable("Speech Recognition is off. Turn it on in System Settings › Privacy & Security.")//TODOLANG
+            throw DictationRecognitionError.unavailable("Speech Recognition is off. Turn it on in System Settings › Privacy & Security.")
         }
         guard let recognizer = SFSpeechRecognizer(locale: locale), recognizer.isAvailable, recognizer.supportsOnDeviceRecognition else {
             throw DictationRecognitionError.unavailable(Self.dictationOff)

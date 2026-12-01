@@ -95,8 +95,8 @@ public final class MacRenderer {
                     continue
                 }
                 let frame = line.range(of: #"Fra:(-?\d+)"#, options: .regularExpression).map { String(line[$0].dropFirst(4)) }
-                let text = (frame.map { CoreL10n.tr("macRender.frame", CoreL10n.argument($0)) } ?? "") + CoreL10n.tr("macRender.sample", CoreL10n.argument(done), CoreL10n.argument(total)) //TODOLANG
-                return ToolProgressUpdate(text: text, title: CoreL10n.tr("macRender.render.on.mac"), done: done, total: total) //TODOLANG
+                let text = (frame.map { CoreL10n.tr("macRender.frame", CoreL10n.argument($0)) } ?? "") + CoreL10n.tr("macRender.sample", CoreL10n.argument(done), CoreL10n.argument(total))
+                return ToolProgressUpdate(text: text, title: CoreL10n.tr("macRender.render.on.mac"), done: done, total: total)
             }
         }
         return nil

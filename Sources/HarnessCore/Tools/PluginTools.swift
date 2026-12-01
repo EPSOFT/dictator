@@ -495,7 +495,7 @@ final class MacMCPToolHandler: ToolHandler {
             return reply(waitReporting(job))
         case "claude_code":
             let runner = servers.claudeCode
-            ToolProgress.report(ClaudeCodeRunner.progressTools, ToolProgressUpdate(text: CoreL10n.tr("plugin.mac.starting"), title: ClaudeCodeRunner.progressTitle)) //TODOLANG
+            ToolProgress.report(ClaudeCodeRunner.progressTools, ToolProgressUpdate(text: CoreL10n.tr("plugin.mac.starting"), title: ClaudeCodeRunner.progressTitle))
             switch runner.start(task: arguments.string("task"), folder: arguments.string("folder"), session: arguments.optionalString("session")) {
             case let .success(job):
                 return .ok(runner.result(runner.wait(job.id) ?? job))

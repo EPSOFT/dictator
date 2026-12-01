@@ -323,12 +323,12 @@ public enum AgentUpdateStep: String, Equatable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .waitingForIdle: return CoreL10n.tr("agentUpdates.waiting.for.the.agent.to.finish") //TODOLANG
-        case .restorePoint: return CoreL10n.tr("agentUpdates.making.a.restore.point") //TODOLANG
-        case .updating: return CoreL10n.tr("agentUpdates.updating") //TODOLANG
-        case .restarting: return CoreL10n.tr("agentUpdates.restarting.the.agent") //TODOLANG
-        case .checking: return CoreL10n.tr("agentUpdates.checking.the.agent") //TODOLANG
-        case .rollingBack: return CoreL10n.tr("agentUpdates.rolling.back") //TODOLANG
+        case .waitingForIdle: return CoreL10n.tr("agentUpdates.waiting.for.the.agent.to.finish")
+        case .restorePoint: return CoreL10n.tr("agentUpdates.making.a.restore.point")
+        case .updating: return CoreL10n.tr("agentUpdates.updating")
+        case .restarting: return CoreL10n.tr("agentUpdates.restarting.the.agent")
+        case .checking: return CoreL10n.tr("agentUpdates.checking.the.agent")
+        case .rollingBack: return CoreL10n.tr("agentUpdates.rolling.back")
         }
     }
 }
@@ -342,26 +342,26 @@ public enum AgentUpdateOutcome: Equatable {
     public var message: String {
         switch self {
         case let .updated(from, to):
-            return CoreL10n.tr("agentUpdates.hermes.is.updated.from.to", CoreL10n.argument(from), CoreL10n.argument(to)) //TODOLANG
+            return CoreL10n.tr("agentUpdates.hermes.is.updated.from.to", CoreL10n.argument(from), CoreL10n.argument(to))
         case let .upToDate(version):
-            return CoreL10n.tr("agentUpdates.hermes.is.up.to.date", CoreL10n.argument(version)) //TODOLANG
+            return CoreL10n.tr("agentUpdates.hermes.is.up.to.date", CoreL10n.argument(version))
         case let .rolledBack(failed, check, kept, _):
-            return CoreL10n.tr("agentUpdates.hermes.failed.kept", CoreL10n.argument(failed), CoreL10n.argument(check), CoreL10n.argument(kept)) //TODOLANG
+            return CoreL10n.tr("agentUpdates.hermes.failed.kept", CoreL10n.argument(failed), CoreL10n.argument(check), CoreL10n.argument(kept))
         case let .aborted(reason):
-            return CoreL10n.tr("agentUpdates.hermes.wasn.t.updated", CoreL10n.argument(reason)) //TODOLANG
+            return CoreL10n.tr("agentUpdates.hermes.wasn.t.updated", CoreL10n.argument(reason))
         }
     }
 
     public var englishMessage: String {
         switch self {
         case let .updated(from, to):
-            return "Hermes is updated from \(from) to \(to)." //TODOLANG
+            return "Hermes is updated from \(from) to \(to)."
         case let .upToDate(version):
-            return "Hermes \(version) is up to date." //TODOLANG
+            return "Hermes \(version) is up to date."
         case let .rolledBack(failed, check, kept, _):
-            return "Hermes \(failed) failed \(check); kept \(kept)." //TODOLANG
+            return "Hermes \(failed) failed \(check); kept \(kept)."
         case let .aborted(reason):
-            return "Hermes wasn't updated: \(reason)" //TODOLANG
+            return "Hermes wasn't updated: \(reason)"
         }
     }
 }
@@ -424,37 +424,37 @@ public final class AgentUpdater {
             return aborted(CoreL10n.Message(english: blocker, localized: driver.localizedBlocker ?? blocker))
         }
         guard let targetVersion = target.version else {
-            return aborted(CoreL10n.message("agentUpdate.reason.the.release.has.no.version", target.tag)) //TODOLANG
+            return aborted(CoreL10n.message("agentUpdate.reason.the.release.has.no.version", target.tag))
         }
         progress(.waitingForIdle)
         var waited: TimeInterval = 0
         while !driver.isIdle {
             guard waited < AgentUpdater.idleWait else {
-                return aborted(CoreL10n.message("agentUpdate.reason.the.agent.stayed.busy.for.minutes.try.again", Int(AgentUpdater.idleWait / 60))) //TODOLANG
+                return aborted(CoreL10n.message("agentUpdate.reason.the.agent.stayed.busy.for.minutes.try.again", Int(AgentUpdater.idleWait / 60)))
             }
             driver.pause(AgentUpdater.idlePoll)
             waited += AgentUpdater.idlePoll
         }
         guard let before = probe() else {
-            return aborted(CoreL10n.message("agentUpdate.reason.dictator.couldn.t.read.the.installed.version")) //TODOLANG
+            return aborted(CoreL10n.message("agentUpdate.reason.dictator.couldn.t.read.the.installed.version"))
         }
         if let installed = before.version, installed >= targetVersion, !(driver.reinstallsSameVersion && installed == targetVersion) {
             return .upToDate(installed.description)
         }
         guard driver.hasRoom() else {
-            return aborted(CoreL10n.message("agentUpdate.reason.there.isn.t.enough.free.space.for.a")) //TODOLANG
+            return aborted(CoreL10n.message("agentUpdate.reason.there.isn.t.enough.free.space.for.a"))
         }
         driver.log("updating Hermes \(before.label) → \(target.tag)\(target.commit.map { " (\($0.prefix(12)))" } ?? "")")
         progress(.restorePoint)
         if case let .failure(error) = driver.stopVM() {
-            return aborted(CoreL10n.message("agentUpdate.reason.the.agent.didn.t.stop", error.localizedText)) //TODOLANG
+            return aborted(CoreL10n.message("agentUpdate.reason.the.agent.didn.t.stop", error.localizedText))
         }
         if case let .failure(error) = driver.makeRestorePoint() {
             _ = driver.startVM()
-            return aborted(CoreL10n.message("agentUpdate.reason.couldn.t.make.a.restore.point", error.localizedText)) //TODOLANG
+            return aborted(CoreL10n.message("agentUpdate.reason.couldn.t.make.a.restore.point", error.localizedText))
         }
         if case let .failure(error) = driver.startVM() {
-            return rollBack(failed: target.tag, check: CoreL10n.message("agentUpdate.reason.to.start.before.the.update", error.localizedText), kept: before.label, blamesRelease: false, progress: progress) //TODOLANG
+            return rollBack(failed: target.tag, check: CoreL10n.message("agentUpdate.reason.to.start.before.the.update", error.localizedText), kept: before.label, blamesRelease: false, progress: progress)
         }
         progress(.updating)
         if let failure = runUpdate(target, channel: channel) {
@@ -462,10 +462,10 @@ public final class AgentUpdater {
         }
         progress(.restarting)
         if case let .failure(error) = driver.stopVM() {
-            return rollBack(failed: target.tag, check: CoreL10n.message("agentUpdate.reason.to.stop.after.the.update", error.localizedText), kept: before.label, blamesRelease: false, progress: progress) //TODOLANG
+            return rollBack(failed: target.tag, check: CoreL10n.message("agentUpdate.reason.to.stop.after.the.update", error.localizedText), kept: before.label, blamesRelease: false, progress: progress)
         }
         if case let .failure(error) = driver.startVM() {
-            return rollBack(failed: target.tag, check: CoreL10n.message("agentUpdate.reason.to.start", error.localizedText), kept: before.label, blamesRelease: true, progress: progress) //TODOLANG
+            return rollBack(failed: target.tag, check: CoreL10n.message("agentUpdate.reason.to.start", error.localizedText), kept: before.label, blamesRelease: true, progress: progress)
         }
         progress(.checking)
         if let failure = check(target: targetVersion, before: before) {
@@ -495,7 +495,7 @@ public final class AgentUpdater {
         let encoded = Data(script.utf8).base64EncodedString()
         let launch = "mkdir -p \"$HOME/.harness\" && rm -f \(AgentUpdater.codeFile) && \(HermesInstaller.logMarkCommand) && (setsid bash -c 'echo \(encoded) | base64 -d > /tmp/agent-update.sh; bash /tmp/agent-update.sh > \(AgentUpdater.logFile) 2>&1; echo $? > \(AgentUpdater.codeFile)' </dev/null >/dev/null 2>&1 &) && echo started"
         guard case let .success(started) = driver.run(launch, timeout: 30), started.code == 0 else {
-            return (CoreL10n.message("agentUpdate.reason.to.start.the.update"), false) //TODOLANG
+            return (CoreL10n.message("agentUpdate.reason.to.start.the.update"), false)
         }
         var waited: TimeInterval = 0
         while waited < AgentUpdater.updateTimeout {
@@ -511,13 +511,13 @@ public final class AgentUpdater {
             let tail = (try? driver.run("tail -n 60 \(AgentUpdater.logFile)", timeout: 15).get().output) ?? ""
             driver.log("update output:\n\(tail)")
             guard code == "0" else {
-                return (CoreL10n.message("agentUpdate.reason.the.update.command.exit", code), !AgentUpdater.setupExits.contains(code)) //TODOLANG
+                return (CoreL10n.message("agentUpdate.reason.the.update.command.exit", code), !AgentUpdater.setupExits.contains(code))
             }
             _ = driver.run(HermesInstaller.logMarkCommand, timeout: 30)
             driver.installReplaced()
             return nil
         }
-        return (CoreL10n.message("agentUpdate.reason.the.update.command.which.didn.t.finish.in", Int(AgentUpdater.updateTimeout / 60)), false) //TODOLANG
+        return (CoreL10n.message("agentUpdate.reason.the.update.command.which.didn.t.finish.in", Int(AgentUpdater.updateTimeout / 60)), false)
     }
 
     private func probeAfterUpdate() -> AgentInstall? {
@@ -535,21 +535,21 @@ public final class AgentUpdater {
 
     private func check(target: AgentVersion, before: AgentInstall) -> CoreL10n.Message? {
         guard let after = probeAfterUpdate() else {
-            return CoreL10n.message("agentUpdate.reason.the.version.check.hermes.didn.t.answer") //TODOLANG
+            return CoreL10n.message("agentUpdate.reason.the.version.check.hermes.didn.t.answer")
         }
         guard after.version == target else {
-            return CoreL10n.message("agentUpdate.reason.the.version.check.it.reports", after.label) //TODOLANG
+            return CoreL10n.message("agentUpdate.reason.the.version.check.it.reports", after.label)
         }
         let missing = before.servers.filter { !after.servers.contains($0) }
         guard missing.isEmpty else {
-            return CoreL10n.message("agentUpdate.reason.the.tools.check.missing", missing.joined(separator: ", ")) //TODOLANG
+            return CoreL10n.message("agentUpdate.reason.the.tools.check.missing", missing.joined(separator: ", "))
         }
         if case let .success(scan) = driver.run(HermesInstaller.logScanCommand, timeout: 30), !scan.output.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             driver.log("Hermes logs after the update:\n\(scan.output)")
-            return CoreL10n.message("agentUpdate.reason.the.tools.check.errors.loading.tools") //TODOLANG
+            return CoreL10n.message("agentUpdate.reason.the.tools.check.errors.loading.tools")
         }
         if case let .failure(error) = driver.smokeTurn() {
-            return CoreL10n.message("agentUpdate.reason.a.test.reply", error.localizedText) //TODOLANG
+            return CoreL10n.message("agentUpdate.reason.a.test.reply", error.localizedText)
         }
         return nil
     }
@@ -560,7 +560,7 @@ public final class AgentUpdater {
         _ = driver.stopVM()
         if case let .failure(error) = driver.restoreRestorePoint() {
             driver.log("the restore point couldn't be put back: \(error.message)")
-            return aborted(CoreL10n.message("agentUpdate.reason.hermes.failed.and.the.restore.point.couldn.t", failed, check, error.localizedText)) //TODOLANG
+            return aborted(CoreL10n.message("agentUpdate.reason.hermes.failed.and.the.restore.point.couldn.t", failed, check, error.localizedText))
         }
         if case let .failure(error) = driver.startVM() {
             driver.log("the agent didn't start after the rollback: \(error.message)")

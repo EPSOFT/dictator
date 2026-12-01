@@ -53,7 +53,7 @@ public final class WhisperVMRecognizer: DictationRecognizer, @unchecked Sendable
         let clip = lock.withLock { samples }
         let wav = DictationClip.wav(clip)
         guard wav.count <= Self.maximumBytes else {
-            throw DictationRecognitionError.failed("The dictation is too long for Whisper.")//TODOLANG
+            throw DictationRecognitionError.failed("The dictation is too long for Whisper.")
         }
         let languages = lock.withLock { () -> [String] in
             guard let preferred, !preferred.isEmpty else { return self.languages }
