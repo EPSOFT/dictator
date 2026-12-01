@@ -121,6 +121,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   script is Allow, Ask me or Never. Ask me shows an alert from Agent Harness with the exact values.
 - Automatic Xcode workspace discovery gives its AppleScript helper one minute, including time to answer the first
   macOS Automation prompt. If the lookup times out, provide the workspace path directly.
+- A Claude Code job can be stopped as soon as it appears in the job list. If the stop reaches Dictator before launch,
+  Dictator records the job as stopped and skips launching the local helper.
 - Tool learning: the harness watches every turn's tool calls through the proxy.
   - **Shortcuts.** Calls that worked are kept as shortcuts (`recipes.json`), and a similar request gets them up front, so it skips searching for and describing tools.
   - **Lessons.** A failed call becomes a lesson (`tool-learning.json`): a fix lesson when a later, similar call to the same tool got past the error, and a pitfall lesson once the same error repeats. Lessons are keyed by tool and error, and a new sighting updates the entry instead of rewriting it. Hermes's `<untrusted_tool_result>` wrapper is removed before a result is judged.

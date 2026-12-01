@@ -253,10 +253,15 @@ public final class ClaudeCodeRunner {
         }
         let job = Job(id: nextId, folder: folder, task: task)
         nextId += 1
-        job.process = process
         jobs[job.id] = job
         condition.unlock()
+        onChange?()
 
+        condition.lock()
+        guard job.finished == nil else {
+            condition.unlock()
+            return .success(job)
+        }
         let drained = DispatchSemaphore(value: 0)
         let errorsDrained = DispatchSemaphore(value: 0)
         output.fileHandleForReading.readabilityHandler = { [weak self, weak job] handle in
@@ -295,14 +300,20 @@ public final class ClaudeCodeRunner {
         }
         do {
             try process.run()
+            job.process = process
         } catch {
-            condition.lock()
             job.finished = Date()
-            job.error = "Claude Code didn't start: \(error.localizedDescription)"
+            let message = "Claude Code didn't start: \(error.localizedDescription)"
+            job.error = message
             condition.broadcast()
             condition.unlock()
-            return .failure(HarnessFailure(job.error!))
+            output.fileHandleForReading.readabilityHandler = nil
+            errors.fileHandleForReading.readabilityHandler = nil
+            process.terminationHandler = nil
+            onChange?()
+            return .failure(HarnessFailure(message))
         }
+        condition.unlock()
         journal.log("claude", "job \(job.id) started in \(folder)\(session != nil ? " (resuming)" : "")")
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + maxJobTime) { [weak self, weak job] in
             guard let self, let job else { return }
@@ -317,7 +328,6 @@ public final class ClaudeCodeRunner {
                 ChildProcesses.finish([process], grace: 5)
             }
         }
-        onChange?()
         return .success(job)
     }
 
@@ -463,9 +473,21 @@ public final class ClaudeCodeRunner {
     @discardableResult
     public func stop(_ id: Int) -> Bool {
         condition.lock()
-        let process = jobs[id]?.process
+        guard let job = jobs[id], job.finished == nil else {
+            condition.unlock()
+            return false
+        }
+        guard let process = job.process else {
+            job.finished = Date()
+            job.error = "stopped"
+            condition.broadcast()
+            condition.unlock()
+            journal.log("claude", "job \(id) stopped before launch")
+            onChange?()
+            return true
+        }
         condition.unlock()
-        guard let process, process.isRunning else {
+        guard process.isRunning else {
             return false
         }
         process.terminate()

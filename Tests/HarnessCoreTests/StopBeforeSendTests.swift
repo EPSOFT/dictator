@@ -259,6 +259,44 @@ final class HungMCPServerTests: XCTestCase {
 }
 
 final class ClaudeCodeJobTests: XCTestCase {
+    func testStopBeforeLaunchSkipsTheHelperAndReleasesTheFolder() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("claude-stop-\(UUID().uuidString)")
+        let project = root.appendingPathComponent("Project")
+        try manager.createDirectory(at: project, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+        let fake = root.appendingPathComponent("claude")
+        let script = """
+        #!/bin/sh
+        printf 'launched' > launched
+        printf '%s\\n' '{"type":"result","result":"finished"}'
+        """
+        try script.write(to: fake, atomically: true, encoding: .utf8)
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fake.path)
+        let runner = ClaudeCodeRunner(url: nil, journal: Journal(url: nil))
+        runner.binaryPath = { fake.path }
+        var settings = ClaudeCodeSettings()
+        settings.askEachTask = false
+        settings.folders = [project.path]
+        runner.save(settings)
+        var accepted: Bool?
+        runner.onChange = { [weak runner] in
+            guard accepted == nil, let runner, let job = runner.running.first else { return }
+            accepted = runner.stop(job.id)
+        }
+
+        let cancelled = try runner.start(task: "fixture", folder: project.path, session: nil).get()
+        runner.onChange = nil
+        XCTAssertEqual(accepted, true)
+        XCTAssertEqual(runner.result(cancelled)["status"] as? String, "stopped")
+        XCTAssertFalse(manager.fileExists(atPath: project.appendingPathComponent("launched").path))
+        XCTAssertFalse(runner.stop(cancelled.id))
+
+        let next = try runner.start(task: "fixture", folder: project.path, session: nil).get()
+        XCTAssertEqual(runner.result(try XCTUnwrap(runner.wait(next.id, seconds: 5)))["status"] as? String, "done")
+        XCTAssertTrue(manager.fileExists(atPath: project.appendingPathComponent("launched").path))
+    }
+
     func testTwoChatsCantStartJobsInOneFolderAndAJobThatNeverEndsIsStopped() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("claude-jobs-\(UUID().uuidString)")
         let project = root.appendingPathComponent("Project")

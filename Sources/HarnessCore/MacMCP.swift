@@ -569,10 +569,10 @@ public final class MacMCPServers {
         clients = [:]
         epoch += 1
         lock.unlock()
-        let processes = running.compactMap { ($0 as? MCPStdioClient)?.process } + claudeCode.processes
+        let processes = running.compactMap { ($0 as? MCPStdioClient)?.process }
         running.forEach { $0.stop() }
         claudeCode.stopAll()
-        ChildProcesses.finish(processes, grace: grace)
+        ChildProcesses.finish(processes + claudeCode.processes, grace: grace)
     }
 
     static func environment(for server: MacMCPServer, secrets: [String: String]) -> [String: String] {
