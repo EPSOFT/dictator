@@ -41,7 +41,13 @@ public enum CLISignIn {
             unset FLY_API_TOKEN FLY_ACCESS_TOKEN
             """,
             login: "\"$FLY\" auth login",
-            token: "\"$FLY\" auth token || sed -n 's/^access_token: *//p' \"$HOME/.fly/config.yml\"",
+            token: """
+            if value=$("$FLY" auth token); then
+                printf '%s\\n' "$value"
+            else
+                sed -n 's/^access_token: *//p' "$HOME/.fly/config.yml"
+            fi
+            """,
             account: "\"$FLY\" auth whoami",
             logout: "\"$FLY\" auth logout"
         ),
@@ -313,7 +319,8 @@ public final class CLISignInSession: @unchecked Sendable {
         onChange?(.finishing)
         _ = run(CLISignIn.cleanupScript(spec), 15)
         if let secret = spec.secret, let command = spec.token {
-            guard case let .success(result) = run(CLISignIn.commandScript(spec, command), 30), let token = CLISignIn.token(result.output) else {
+            guard case let .success(result) = run(CLISignIn.commandScript(spec, command), 30),
+                  result.code == 0, let token = CLISignIn.token(result.output) else {
                 return fail(CoreL10n.tr("cLISignIn.signed.in.but.dictator.couldn.t.read.the"))
             }
             guard save(secret, token) else {

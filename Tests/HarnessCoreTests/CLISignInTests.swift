@@ -68,6 +68,7 @@ final class CLISignInTests: XCTestCase {
     }
 
     private final class FakeVM: @unchecked Sendable {
+        var tokenExitCode = 0
         let lock = NSLock()
         var commands: [String] = []
         var cliInstalled = true
@@ -90,7 +91,7 @@ final class CLISignInTests: XCTestCase {
                 return .success(VMCommandResult(code: 0, seconds: 0, output: next))
             }
             if command.contains("auth token") {
-                return .success(VMCommandResult(code: 0, seconds: 0, output: token + "\n"))
+                return .success(VMCommandResult(code: tokenExitCode, seconds: 0, output: token + "\n"))
             }
             if command.contains("api user") || command.contains("whoami") {
                 return .success(VMCommandResult(code: 0, seconds: 0, output: "octocat\n"))
@@ -243,5 +244,21 @@ final class CLISignInTests: XCTestCase {
         XCTAssertEqual(signIn.state, .connected(account: "octocat"))
         XCTAssertFalse(stored)
         XCTAssertFalse(vm.commands.contains { $0.contains("auth token") })
+    }
+
+    func testFailedTokenReadPreservesTheStoredCredential() {
+        let vm = FakeVM(polls: ["\(CLISignIn.exitMark)0"])
+        vm.token = "incomplete-command-output"
+        vm.tokenExitCode = 1
+        var stored = "previous-fixture"
+        let signIn = session(vm, saved: { _, value in
+            stored = value
+            return true
+        })
+        signIn.work()
+        guard case .failed = signIn.state else {
+            return XCTFail("Expected the token read to fail")
+        }
+        XCTAssertEqual(stored, "previous-fixture")
     }
 }
