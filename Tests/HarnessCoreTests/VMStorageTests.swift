@@ -65,6 +65,26 @@ final class VMStorageTests: XCTestCase {
         XCTAssertTrue(VMStorage.missingMessage(volume: "T7").contains("(T7) isn't connected"))
     }
 
+    func testPreparingExistingVMStorageTightensOnlyItsDataDirectories() throws {
+        let paths = HarnessPaths(root: root)
+        paths.useStorage(elsewhere)
+        let manager = FileManager.default
+        try XCTSkipUnless(try elsewhere.resourceValues(forKeys: [.volumeSupportsAccessPermissionsKey]).volumeSupportsAccessPermissions == true)
+        try manager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: elsewhere.path)
+        for directory in [paths.vm, paths.cache] {
+            try manager.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o755])
+        }
+        try Data("disk".utf8).write(to: paths.disk)
+
+        try paths.prepare()
+
+        for directory in [paths.vm, paths.cache] {
+            XCTAssertEqual(try manager.attributesOfItem(atPath: directory.path)[.posixPermissions] as? NSNumber, 0o700)
+        }
+        XCTAssertEqual(try manager.attributesOfItem(atPath: elsewhere.path)[.posixPermissions] as? NSNumber, 0o755)
+        XCTAssertEqual(try Data(contentsOf: paths.disk), Data("disk".utf8))
+    }
+
     func testTheVMMovesToAFolderAndBackWithItsDiskStillSparse() throws {
         let paths = HarnessPaths(root: root)
         let harness = try Harness(paths: paths, secrets: secrets)
@@ -84,6 +104,9 @@ final class VMStorageTests: XCTestCase {
         let moved = try harness.moveStorage(to: elsewhere) { reported.append($0) }.get()
         XCTAssertEqual(moved.path, elsewhere.appendingPathComponent("Dictator VM").path)
         XCTAssertEqual(paths.vm.path, moved.appendingPathComponent("vm").path)
+        for directory in [paths.vm, paths.cache] {
+            XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as? NSNumber, 0o700)
+        }
         XCTAssertEqual(try harness.loadConfig().vmLocation, moved.path)
         XCTAssertEqual(HarnessPaths(root: root).storageRoot.path, moved.path, "a new start reads the location from the config")
         XCTAssertEqual(Harness.logicalSize(paths.baseDisk), 256 * 1024 * 1024)

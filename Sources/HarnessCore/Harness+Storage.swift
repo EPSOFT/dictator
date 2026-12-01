@@ -129,7 +129,7 @@ extension Harness {
                 if manager.fileExists(atPath: to.path) {
                     try manager.removeItem(at: to)
                 }
-                try manager.createDirectory(at: to, withIntermediateDirectories: true)
+                try VMStorage.prepareDataDirectory(at: to)
                 created.append(to)
                 for relative in Harness.regularFiles(in: from) {
                     let file = from.appendingPathComponent(relative)

@@ -166,5 +166,8 @@ cache, into a `Dictator VM` folder there; settings, the journal, keys and memory
   checks every file before switching and removes the old copy only after that. It refuses folders inside
   Dictator's own data, read-only drives and drives without the room plus 1 GB, and warns on exFAT and other
   filesystems without sparse files.
+- On volumes that support access permissions, Dictator sets the POSIX mode of its `vm` and `cache` directories
+  to 0700 before copying files. Preparing an existing store also removes group and other-user permissions
+  where the folder allows it; a folder that refuses is used as it is.
 - Ejecting the drive stops the agent first. While it's unplugged Dictator says so and never sets up a new VM
   in its place; plugging it back in starts the agent again.

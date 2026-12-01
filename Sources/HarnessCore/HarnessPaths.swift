@@ -149,8 +149,8 @@ public struct HarnessPaths {
         guard storageProblem == nil else {
             return
         }
-        try FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: vm, withIntermediateDirectories: true)
+        try VMStorage.prepareDataDirectory(at: cache)
+        try VMStorage.prepareDataDirectory(at: vm)
     }
 
     public var isProvisioned: Bool {
