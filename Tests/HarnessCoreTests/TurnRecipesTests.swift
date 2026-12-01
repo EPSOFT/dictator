@@ -150,7 +150,27 @@ final class TurnRecipesTests: XCTestCase {
 
     func testWordsMaskNumbers() {
         XCTAssertEqual(TurnRecipes.words("Timer for 10sec, please!"), ["timer", "for", "#", "sec", "please"])
-        XCTAssertEqual(TurnRecipes.normalized("timer 10 s"), TurnRecipes.normalized("timer 99 s"))
+        XCTAssertEqual(TurnRecipes.words("timer 10 s"), TurnRecipes.words("timer 99 s"))
+    }
+
+    func testReloadedRecipesKeepTieOrderAndCanBeRetired() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("recipes-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let date = Date()
+        let original = [
+            TurnRecipe(chat: "fixture", request: "review report alpha", steps: [], date: date),
+            TurnRecipe(chat: "fixture", request: "review report beta", steps: [], date: date)
+        ]
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        try encoder.encode(original).write(to: url)
+        let recipes = TurnRecipes(url: url)
+        let match = try XCTUnwrap(recipes.match("review report", chat: "fixture"))
+        XCTAssertEqual(match.request, "review report beta")
+        recipes.credit(match, worked: false)
+        recipes.credit(match, worked: false)
+        XCTAssertEqual(recipes.match("review report", chat: "fixture")?.request, "review report alpha")
+        XCTAssertEqual(TurnRecipes(url: url).all.map(\.request), ["review report alpha"])
     }
 
     func testCyrillicRequestsMatchAndOldOrLongOnesDont() {

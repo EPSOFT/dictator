@@ -48,22 +48,34 @@ public final class TurnRecipes {
     static let bridgeLookups: Set<String> = ["tool_search", "tool_describe", "skill_view", "skills_list"]
     static let unsafeWords = ["send", "delete", "remove", "forward", "pay", "buy", "purchase", "post", "publish", "invoice", "checkout", "transfer", "block", "ban", "kick", "leave", "operate", "click", "write", "update", "create", "add_", "set_secret", "approve", "accept", "join", "invite"]
 
+    private struct IndexedRecipe {
+        var recipe: TurnRecipe
+        let scope: String
+        let words: Set<String>
+
+        init(_ recipe: TurnRecipe) {
+            self.recipe = recipe
+            scope = TurnRecipes.scope(recipe.chat)
+            words = TurnRecipes.words(recipe.request)
+        }
+    }
+
     private let lock = NSLock()
     private let url: URL?
     private let journal: Journal?
-    private var items: [TurnRecipe]
+    private var items: [IndexedRecipe]
     private var pending: [(user: String, steps: [RecipeStep])] = []
 
     public init(url: URL?, journal: Journal? = nil) {
         self.url = url
         self.journal = journal
-        items = StateFile.load([TurnRecipe].self, from: url, dates: true, journal: journal) ?? []
+        items = (StateFile.load([TurnRecipe].self, from: url, dates: true, journal: journal) ?? []).map(IndexedRecipe.init)
     }
 
     public var all: [TurnRecipe] {
         lock.lock()
         defer { lock.unlock() }
-        return items
+        return items.map(\.recipe)
     }
 
     public func note(body: Data) {
@@ -91,9 +103,9 @@ public final class TurnRecipes {
             return
         }
         let steps = TurnRecipes.collapsed(pending.remove(at: index).steps)
-        let key = TurnRecipes.normalized(request)
-        items.removeAll { TurnRecipes.scope($0.chat) == TurnRecipes.scope(chat) && TurnRecipes.normalized($0.request) == key }
-        items.append(TurnRecipe(chat: chat, request: request, steps: steps, date: now))
+        let indexed = IndexedRecipe(TurnRecipe(chat: chat, request: request, steps: steps, date: now))
+        items.removeAll { $0.scope == indexed.scope && $0.words == indexed.words }
+        items.append(indexed)
         if items.count > TurnRecipes.maximumRecipes {
             items.removeFirst(items.count - TurnRecipes.maximumRecipes)
         }
@@ -109,18 +121,27 @@ public final class TurnRecipes {
             return nil
         }
         let scope = TurnRecipes.scope(chat)
-        let function = TextLanguage.functionWords(in: text)
+        lock.lock()
+        let candidates = items
+        lock.unlock()
+        var function: Set<String>?
         var best: (recipe: TurnRecipe, score: Double)?
-        for recipe in all.reversed() where TurnRecipes.scope(recipe.chat) == scope && now.timeIntervalSince(recipe.date) < TurnRecipes.lifetime {
-            let other = TurnRecipes.words(recipe.request)
-            let common = words.intersection(other)
-            let meaningful = common.subtracting(TurnRecipes.stopWords).subtracting(function)
-            guard common.count >= 2, meaningful.count >= 2, meaningful.contains(where: { $0.count >= 4 }) else {
+        for candidate in candidates.reversed() where candidate.scope == scope && now.timeIntervalSince(candidate.recipe.date) < TurnRecipes.lifetime {
+            let common = words.intersection(candidate.words)
+            let shared = common.subtracting(TurnRecipes.stopWords)
+            guard shared.count >= 2, shared.contains(where: { $0.count >= 4 }) else {
                 continue
             }
-            let score = Double(common.count) / Double(min(words.count, other.count))
-            if score >= TurnRecipes.threshold, score > (best?.score ?? 0) {
-                best = (recipe, score)
+            let score = Double(common.count) / Double(min(words.count, candidate.words.count))
+            guard score >= TurnRecipes.threshold, score > (best?.score ?? 0) else {
+                continue
+            }
+            if function == nil {
+                function = TextLanguage.functionWords(in: text)
+            }
+            let meaningful = shared.subtracting(function ?? [])
+            if meaningful.count >= 2, meaningful.contains(where: { $0.count >= 4 }) {
+                best = (candidate.recipe, score)
             }
         }
         return best?.recipe
@@ -128,16 +149,16 @@ public final class TurnRecipes {
 
     public func credit(_ recipe: TurnRecipe, worked: Bool) {
         lock.lock()
-        guard let index = items.firstIndex(where: { $0.chat == recipe.chat && $0.request == recipe.request && $0.date == recipe.date }) else {
+        guard let index = items.firstIndex(where: { $0.recipe.chat == recipe.chat && $0.recipe.request == recipe.request && $0.recipe.date == recipe.date }) else {
             lock.unlock()
             return
         }
         if worked {
-            items[index].uses = (items[index].uses ?? 0) + 1
+            items[index].recipe.uses = (items[index].recipe.uses ?? 0) + 1
         } else {
-            items[index].misses = (items[index].misses ?? 0) + 1
+            items[index].recipe.misses = (items[index].recipe.misses ?? 0) + 1
         }
-        let retired = items[index].isRetired ? items.remove(at: index) : nil
+        let retired = items[index].recipe.isRetired ? items.remove(at: index).recipe : nil
         lock.unlock()
         save()
         if let retired {
@@ -149,7 +170,7 @@ public final class TurnRecipes {
     public func forget(tool: String) -> Int {
         lock.lock()
         let before = items.count
-        items.removeAll { $0.tools.contains { $0 == tool || $0.hasPrefix(tool + ".") } }
+        items.removeAll { $0.recipe.tools.contains { $0 == tool || $0.hasPrefix(tool + ".") } }
         let removed = before - items.count
         lock.unlock()
         if removed > 0 {
@@ -218,10 +239,6 @@ public final class TurnRecipes {
         }
         flush()
         return result
-    }
-
-    static func normalized(_ text: String) -> String {
-        return words(text).sorted().joined(separator: " ")
     }
 
     static func parse(_ body: Data) -> (user: String, steps: [RecipeStep])? {
@@ -371,7 +388,7 @@ public final class TurnRecipes {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        try? encoder.encode(items).write(to: url, options: .atomic)
+        try? encoder.encode(items.map(\.recipe)).write(to: url, options: .atomic)
     }
 }
 
