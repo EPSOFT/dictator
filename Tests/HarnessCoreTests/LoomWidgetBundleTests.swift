@@ -48,6 +48,12 @@ final class LoomWidgetBundleTests: XCTestCase {
 
     func testTheGuideAndExamplesLoad() {
         XCTAssertFalse(LoomWidget.guide.isEmpty)
-        XCTAssertFalse(LoomWidget.exampleNames.isEmpty)
+        let names = LoomWidget.exampleNames
+        XCTAssertFalse(names.isEmpty)
+        XCTAssertEqual(names, names.sorted())
+        for name in names {
+            XCTAssertFalse(LoomWidget.example(name)?.isEmpty ?? true, name)
+        }
+        XCTAssertNil(LoomWidget.example("missing-example"))
     }
 }

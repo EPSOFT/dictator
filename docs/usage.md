@@ -159,6 +159,7 @@ The agent writes simple widgets as one `.loom` file and games or multi-file tool
 The agent writes `~/widgets/<name>/widget.loom` directly and sends it by name. The guest attaches the source.
 A resend uses the same saved file. Standalone checks and previews are available for diagnostics and interaction tests.
 The short guide is `~/.harness/WIDGETS.md`. Examples live in `Sources/LoomWidgetKit/Resources/Examples`.
+Dictator lists the packaged examples once per process and reads an example's source when requested.
 Games get the keyboard and gestures while focused, mouse look with `.onLook` and the pointer lock, and leave with Esc
 (see [docs/building-ui.md](building-ui.md#games-and-input)).
 `LoomWidgetTests` compiles every example through the widget XPC endpoint and renders it in both themes,

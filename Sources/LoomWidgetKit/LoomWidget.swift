@@ -304,12 +304,12 @@ extension LoomWidget {
         return text
     }
 
-    public static var exampleNames: [String] {
+    public static let exampleNames: [String] = {
         guard let folder = resources?.appendingPathComponent("Examples"), let files = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else {
             return []
         }
         return files.filter { $0.hasSuffix(".loom") }.map { String($0.dropLast(".loom".count)) }.sorted()
-    }
+    }()
 
     public static func example(_ name: String) -> String? {
         guard exampleNames.contains(name), let url = resources?.appendingPathComponent("Examples/\(name).loom") else {
