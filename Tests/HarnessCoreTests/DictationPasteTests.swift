@@ -133,6 +133,35 @@ final class DictationPasteTests: XCTestCase {
         }
     }
 
+    func testConcealedItemSkipsDataRequestsForTheWholeClipboard() throws {
+        final class Provider: NSObject, NSPasteboardItemDataProvider {
+            var requests = 0
+
+            func pasteboard(_ pasteboard: NSPasteboard?, item: NSPasteboardItem, provideDataForType type: NSPasteboard.PasteboardType) {
+                requests += 1
+                item.setData(Data([42]), forType: type)
+            }
+        }
+
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        let provider = Provider()
+        let type = NSPasteboard.PasteboardType("org.telegram.fixture.payload")
+        let marker = NSPasteboard.PasteboardType(DictationClipboardSnapshot.concealedType)
+        let first = NSPasteboardItem()
+        let second = NSPasteboardItem()
+        XCTAssertTrue(first.setDataProvider(provider, forTypes: [type]))
+        XCTAssertTrue(second.setDataProvider(provider, forTypes: [type, marker]))
+        XCTAssertTrue(pasteboard.writeObjects([first, second]))
+
+        let captured = try DictationClipboard.capture(pasteboardNamed: pasteboard.name.rawValue)
+        XCTAssertNil(captured.restorable)
+        XCTAssertEqual(captured.items, [[DictationClipboardFlavor(type: marker.rawValue, data: Data())]])
+        XCTAssertEqual(provider.requests, 0)
+        XCTAssertEqual(pasteboard.pasteboardItems?.first?.data(forType: type), Data([42]))
+        XCTAssertGreaterThan(provider.requests, 0)
+    }
+
     func testClipboardSnapshotPreservesMultipleItemsAndFormats() throws {
         let pasteboard = NSPasteboard.withUniqueName()
         defer { pasteboard.releaseGlobally() }

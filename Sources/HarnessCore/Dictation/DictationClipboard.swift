@@ -180,27 +180,33 @@ public enum DictationClipboard {
         _ = PasteboardSynchronize(pasteboard)
         var count = 0
         try check(PasteboardGetItemCount(pasteboard, &count), "count the clipboard items")
-        var items: [[DictationClipboardFlavor]] = []
-        if count == 0 {
-            return DictationClipboardSnapshot(items: items)
+        guard count > 0 else {
+            return DictationClipboardSnapshot()
         }
+        var items: [(identifier: PasteboardItemID, types: [String])] = []
         for index in 1 ... count {
             var identifier: PasteboardItemID?
             try check(PasteboardGetItemIdentifier(pasteboard, index, &identifier), "identify a clipboard item")
             guard let identifier else {
                 throw DictationPasteError.pasteboard("identify a clipboard item", -1)
             }
-            items.append(try captureItem(pasteboard, identifier, slow: slow))
+            var list: CFArray?
+            try check(PasteboardCopyItemFlavors(pasteboard, identifier, &list), "list the clipboard formats")
+            guard let types = list as? [String] else {
+                throw DictationPasteError.pasteboard("list the clipboard formats", -1)
+            }
+            if types.contains(DictationClipboardSnapshot.concealedType) {
+                let marker = DictationClipboardFlavor(type: DictationClipboardSnapshot.concealedType, data: Data())
+                return DictationClipboardSnapshot(items: [[marker]])
+            }
+            items.append((identifier, types))
         }
-        return DictationClipboardSnapshot(items: items)
+        return DictationClipboardSnapshot(items: try items.map { item in
+            try captureItem(pasteboard, item.identifier, types: item.types, slow: slow)
+        })
     }
 
-    static func captureItem(_ pasteboard: Pasteboard, _ identifier: PasteboardItemID, slow: ((String, TimeInterval) -> Void)?) throws -> [DictationClipboardFlavor] {
-        var list: CFArray?
-        try check(PasteboardCopyItemFlavors(pasteboard, identifier, &list), "list the clipboard formats")
-        guard let types = list as? [String] else {
-            throw DictationPasteError.pasteboard("list the clipboard formats", -1)
-        }
+    static func captureItem(_ pasteboard: Pasteboard, _ identifier: PasteboardItemID, types: [String], slow: ((String, TimeInterval) -> Void)?) throws -> [DictationClipboardFlavor] {
         var entries: [(String, UInt32)] = []
         for type in types {
             var flags = PasteboardFlavorFlags()
