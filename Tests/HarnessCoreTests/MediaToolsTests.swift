@@ -168,6 +168,36 @@ final class MediaToolsTests: XCTestCase {
         XCTAssertEqual(handler.call("video_chunk", body: try JSONSerialization.data(withJSONObject: ["upload": "../x", "offset": 0, "data": ""])).body["ok"] as? Bool, false)
     }
 
+    func testAbandonedMediaUploadExpiresWithoutAnotherRequest() throws {
+        let manager = FileManager.default
+        let directory = manager.temporaryDirectory.appendingPathComponent("media-expiry-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: directory) }
+        let handler = MediaToolHandler(journal: Journal(url: nil), directory: directory, sweepInterval: 0.02)
+        func upload(_ name: String) throws -> URL {
+            let body = try JSONSerialization.data(withJSONObject: [
+                "upload": name, "offset": 0, "data": Data(repeating: 1, count: 4096).base64EncodedString()
+            ])
+            XCTAssertEqual(handler.call("video_chunk", body: body).body["ok"] as? Bool, true)
+            return directory.appendingPathComponent(name)
+        }
+        let expired = try upload("fixtureold")
+        let fresh = try upload("fixturefresh")
+        let finished = directory.appendingPathComponent("fixture.mov")
+        try Data([2]).write(to: finished)
+        for file in [expired, finished] {
+            try manager.setAttributes([.modificationDate: Date().addingTimeInterval(-3601)], ofItemAtPath: file.path)
+        }
+
+        let deadline = Date().addingTimeInterval(2)
+        while manager.fileExists(atPath: expired.path), Date() < deadline {
+            Thread.sleep(forTimeInterval: 0.01)
+        }
+
+        XCTAssertFalse(manager.fileExists(atPath: expired.path))
+        XCTAssertEqual(try Data(contentsOf: fresh).count, 4096)
+        XCTAssertEqual(try Data(contentsOf: finished), Data([2]))
+    }
+
     func testTextInsightFindsLanguageAndNames() {
         let result = OnDeviceAI.analyzeText("Tim Cook flew to Paris to meet engineers from Apple and Google. It was a wonderful, happy trip.")
         XCTAssertEqual(result["language"] as? String, "en")

@@ -487,12 +487,21 @@ final class MediaToolHandler: ToolHandler {
     private let journal: Journal
     private let directory: URL
     private let lock = NSLock()
+    private let sweepInterval: TimeInterval
+    private var sweepTimer: DispatchSourceTimer?
 
-    init(journal: Journal, directory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("harness-media", isDirectory: true)) {
+    init(journal: Journal, directory: URL = FileManager.default.temporaryDirectory.appendingPathComponent("harness-media", isDirectory: true), sweepInterval: TimeInterval = 15 * 60) {
         self.journal = journal
         self.directory = directory
+        self.sweepInterval = sweepInterval
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        sweep()
+        if sweep() {
+            startSweeping()
+        }
+    }
+
+    deinit {
+        sweepTimer?.cancel()
     }
 
     func call(_ tool: String, body: Data) -> ToolReply {
@@ -564,7 +573,9 @@ final class MediaToolHandler: ToolHandler {
         if offset == 0 {
             sweep()
             try? FileManager.default.removeItem(at: url)
-            FileManager.default.createFile(atPath: url.path, contents: nil)
+            if FileManager.default.createFile(atPath: url.path, contents: nil) {
+                startSweeping()
+            }
         }
         guard let handle = try? FileHandle(forWritingTo: url) else {
             return .fail("upload \(token) was not started")
@@ -632,17 +643,43 @@ final class MediaToolHandler: ToolHandler {
 
     static var folderLimit = 600 * 1024 * 1024
 
-    func sweep() {
+    private func startSweeping() {
+        guard sweepTimer == nil else { return }
+        let timer = DispatchSource.makeTimerSource(queue: DispatchQueue.global(qos: .utility))
+        timer.schedule(deadline: .now() + sweepInterval, repeating: sweepInterval, leeway: .milliseconds(Int(min(60, sweepInterval * 0.1) * 1000)))
+        timer.setEventHandler { [weak self] in
+            guard let self else { return }
+            self.lock.withLock {
+                if !self.sweep(partialsOnly: true) {
+                    self.sweepTimer?.cancel()
+                    self.sweepTimer = nil
+                }
+            }
+        }
+        sweepTimer = timer
+        timer.resume()
+    }
+
+    @discardableResult
+    private func sweep(partialsOnly: Bool = false) -> Bool {
         let old = Date().addingTimeInterval(-3600)
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
-        let items = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys)) ?? []
+        guard let items = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else {
+            return partialsOnly
+        }
         var kept: [(url: URL, date: Date, size: Int)] = []
+        var hasPartial = false
         for item in items {
+            let partial = MediaToolHandler.validToken(item.lastPathComponent)
+            if partialsOnly, !partial { continue }
             let values = try? item.resourceValues(forKeys: Set(keys))
             let date = values?.contentModificationDate ?? .distantPast
             if date < old {
-                try? FileManager.default.removeItem(at: item)
+                if (try? FileManager.default.removeItem(at: item)) == nil {
+                    hasPartial = hasPartial || partial
+                }
             } else {
+                hasPartial = hasPartial || partial
                 kept.append((item, date, values?.fileSize ?? 0))
             }
         }
@@ -652,5 +689,6 @@ final class MediaToolHandler: ToolHandler {
             try? FileManager.default.removeItem(at: item.url)
             total -= item.size
         }
+        return hasPartial
     }
 }
