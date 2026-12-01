@@ -1,0 +1,125 @@
+# Using Dictator
+
+Chat commands, the command line, agents working together, and Loom widgets.
+
+## Chat commands
+
+Everything the Agent Harness window does can also be done from the assistant chat in Telegram, without the AI model.
+Telegram sends messages starting with `/` to `POST /v1/command`, and `/commands` lists them. The commands cover:
+- status, the model, the VM and `/restart`;
+- plugins and `.md` plugin files;
+- MCP servers on the Mac;
+- tasks, automations and custom agents (`/ask`);
+- memory (`/memory`, `/remember`, `/recall`, `/forget`, `/memory review`, `/memory clear confirm`);
+- Telegram permissions, Full Access (`/permissions full on|off`) and blocked chats;
+- approvals for the agent's commands in its VM (`/approvals ask|auto`);
+- Mac scripts, secrets (`/secrets add NAME` asks for the value on the Mac), the daily limit and the journal;
+- any harness tool, through `/tool <service>/<tool> {json}`.
+
+A change that loosens security (a looser rule, Full Access, auto-approval,
+unblocking a chat, a higher limit, a new MCP server, turning internet on) still has to be approved on the Mac. Secret values are typed on the Mac, never in chat.
+
+## Command line
+
+`dictator` (above) is the setup tool for end users and their AI agents. `agent-harness` is the developer tool;
+it isn't shipped in the app.
+
+| Command | Effect |
+|---|---|
+| `agent-harness run [--fresh]` | run without the app (Ctrl-C stops). Mac scripts that ask are declined, since there's no UI |
+| `agent-harness status` | provisioning, key, config, socket path |
+| `agent-harness ask <chat> <text>` | talk to the agent through the same socket the client uses |
+| `agent-harness reset` | wipe the agent disk and chat sessions |
+| `agent-harness memory list` / `memory forget <id>` | the shared memory about the user, as on the Memory page |
+| `agent-harness provision [--force]` | build or rebuild the image; the old snapshot is kept until the new one succeeds |
+| `agent-harness secret set llm` | read the model key from stdin into the Keychain |
+| `agent-harness config show` / `config set <key> <value>` | settings |
+| `agent-harness permissions` | Telegram policy: `full-access on\|off`, `set <action> allow\|confirm\|deny`, `block @chat`, `disable` |
+| `agent-harness secret env` | Secrets for the agent: `list`, `set NAME` (value from stdin), `remove NAME` |
+| `agent-harness mac` | Mac scripts: `set <script> allow\|confirm\|deny`, `disable` |
+| `agent-harness eval [--suite default\|quick\|team\|work\|cases] [--case id] [--json]` | live checks against the running agent in throwaway evaluation chats (read-only Telegram, temporary agents); `cases` replays everyday jobs and honesty checks from `EvalSuites` in `Evals.swift` |
+
+Settings: `model` (default `anthropic/claude-sonnet-5.5`), `allowedModels`, `dailyRequestLimit` (default 0, no limit), `maxTokens`,
+`toolsets` (Hermes tools for the API server; default `terminal, file, skills, todo, cronjob`, which run inside
+the VM; Hermes' own `memory` is always left out because the shared memory service replaces it), `llmBaseURL` (any OpenAI-compatible endpoint), `cpus`, `memoryMB`, `diskGB`, `hermesChannel`, `embeddingModel`,
+`autoSpeed` and `fastModel` (quick messages and agents set to fast), `effort`, and for the ChatGPT plan
+`serviceTier priority` (faster steps that use the plan's limits faster; it turns itself off if the plan refuses it)
+and `verbosity`.
+
+## Agents working together
+
+Custom agents are named specialists with their own memory. Any agent can ask another (`ask_agent`), ask several in
+parallel (`ask_agents`), or hand one a whole job in the background (`delegate_to_agent`); the delegating agent gets a
+turn with the result. Missions keep long jobs with other people (hotel quotes, bookings, staff tasks) on record with
+contacts, offers and follow-ups that wake the agent, and every message to a contact waits for the user's approval
+unless they allow otherwise. See CONTRIBUTING.md for how these fit together and how to extend them.
+
+The shared memory is searched by meaning as well as words. Saved facts and past conversations from every chat are
+embedded with the provider's embeddings endpoint and kept on the Mac in `memory-vectors.json`. `embeddingModel`
+picks the model: the default is `nvidia/nemotron-3.5-embed-8b:free` on OpenRouter (it works without credits),
+`text-embedding-3-small` on OpenAI and `nomic-embed-text` on Ollama, and `off` turns it off. Each message gets the
+facts and the conversations from other chats that closely match it. Recall falls back to words when the endpoint
+fails or is slow. `/recall <question>` searches from chat.
+
+Deep Memory is a default plugin that runs [Hindsight](https://github.com/vectorize-io/hindsight) (MIT), an
+open-source agent memory engine, inside the VM: PostgreSQL with pgvector, multilingual ONNX embeddings
+(`multilingual-e5-small`) and a FlashRank reranker, all local. Extraction calls go through the proxy on the fast lane
+(`harness-fast`). Conversations are sent in batches (4 turns, or after 10 minutes), saved facts mirror one document
+each, and with "Learn from how I use Telegram" on, a daily digest of which chats and features were opened (names and
+times, never message text) is added too. Hindsight turns them into dated facts, entities and observations. Every
+message gets up to 6 matching ones within 1.5 seconds, `recall` returns them as `learned`, and `reflect_memory`
+reasons across all of them. The Mac stays the source of truth (`deep-memory.json` tracks what was sent): if the VM disk
+is reset, the bank is rebuilt from `memory.json`. The Memory page turns it off and on, shows what it learned and
+answers questions about it.
+
+Files live in `~/Library/Application Support/AgentHarness` (`AGENT_HARNESS_HOME` overrides it for the tools and the
+client):
+
+- `vm/base.raw`: the clean snapshot (an APFS clone);
+- `vm/disk.raw`: the agent's disk with its memory;
+- `vm/console.log`: the guest console;
+- `sessions.json`: maps chats to Hermes sessions;
+- `telegram-permissions.json` and `mac-permissions.json`: the policies.
+
+The app starts provisioning in the background when it opens without a VM, so it runs while the user connects
+Telegram and chooses a model. Removing the VM turns that off until the user sets one up again.
+
+1. Downloads `debian-13-genericcloud-arm64.tar.xz` and checks it against Debian's `SHA512SUMS`.
+2. Builds a cloud-init `NoCloud` seed ISO with `hdiutil` (`GuestScripts.userData`).
+3. Boots over EFI with NAT networking (up to 6 CPUs and 6 GB, `HarnessResources.setup`), while cloud-init:
+   - installs `socat`, the vsock services, Hermes (`--non-interactive --skip-browser --skip-computer-use`) and,
+     at the same time, opencode and the default plugins (`HarnessPlugins.setupScript`, served as
+     `/harness/maintenance.sh`); each plugin's `aptFirst` step runs before the jobs fork;
+   - runs Hermes and opencode once while the network is up, so their dependencies are cached;
+   - then powers off. Plugins that reported `installed` are recorded, so the first start needs no maintenance boot.
+
+   apt is forced to IPv4 with timeouts, skips source indexes, and dpkg skips fsync until the end. If the guest
+   reports nothing for 10 minutes, the harness restarts provisioning (3 attempts). `SetupProgress` turns the guest's
+   `provision:` and `plugin <id>:` lines into the steps the Overview shows.
+4. The disk is saved as `base.raw`. Later runs attach a NAT device only when `internet` is on; the boot-time
+   maintenance hook then turns on DHCP.
+
+On every boot `hermes-gateway.service` fetches `/harness/bootstrap.sh` from the proxy. It sets the model, the proxy
+endpoint, the placeholder key, the per-boot API key, the toolsets and the two MCP servers (`telegram` and `mac`, both
+`harness_mcp.py`, which loads its tool list from the proxy). Config changes don't need a new image.
+
+## Loom widgets
+
+The agent writes simple widgets as one `.loom` file and games or multi-file tools as `addon_new` bubble projects. Dictator and Telegram use the same sandboxed widget compiler, game profile and Loom renderer.
+
+| Tool (`mcp__widgets__…`) | What it does |
+|---|---|
+| `widget_docs` | One English query: a symbol, a topic (long topics come in parts, `animation 2`), `search <words>` for the best sections of every widget doc, a section id from a search, `guide`, `examples`, a library or a named example (`example calculator`; `example beacon` for 3D, `example platformer` or `example arcade` for 2D). |
+| `check_widget` | Compiles at `.untrusted` trust in XPC. The profile admits bounded 2D and 3D games, inline art and the widget libraries. Compiler errors carry line and column. |
+| `preview_widget` | Renders the widget with LoomUI (light or dark, any width, optional taps and state) and saves a PNG to `~/previews` in the VM, with the element tree, final state, emitted events and notes about events Telegram would ignore. |
+| `send_widget` | Sends a saved widget by name, or a tested bubble project by its id `assistant.<name>`; resending a project updates its message, and Install there opens Telegram's install sheet. Runs the full gate (`LoomWidget.verify`: compile, validate, warnings as errors, headless render in both themes at the requested size with no runtime errors) and only then sends `{loom, loomVersion, width, height, name, state}`. A failure goes back to the model; after five failed attempts in a row it stops and the model answers in text. Only source is ever sent, never `.loomb`; the app recompiles it. The payload is specified in `docs/loom/plugins/loom-widgets.md`. |
+| `show_table`, `show_review` | Built-in Loom cards (`TableCard.loom`, `ReviewCard.loom`) filled through `state`; a review's picture is sent as a photo before the card. |
+
+The agent writes `~/widgets/<name>/widget.loom` directly and sends it by name. The guest attaches the source.
+A resend uses the same saved file. Standalone checks and previews are available for diagnostics and interaction tests.
+The short guide is `~/.harness/WIDGETS.md`. Examples live in `Sources/LoomWidgetKit/Resources/Examples`.
+Games get the keyboard and gestures while focused, mouse look with `.onLook` and the pointer lock, and leave with Esc
+(see [docs/building-ui.md](building-ui.md#games-and-input)).
+`LoomWidgetTests` compiles every example through the widget XPC endpoint and renders it in both themes,
+checks that invalid code fails with a located error, that host libraries and bytecode are refused, and that the payload
+matches the app's format.

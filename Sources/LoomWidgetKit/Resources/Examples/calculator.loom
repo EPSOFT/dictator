@@ -1,0 +1,36 @@
+title "Calculator"
+state display = "0"
+state pending = ""
+state left = 0.0
+state fresh = true
+
+func result(a, op, b) = op == "+" ? a + b : op == "−" ? a - b : op == "×" ? a * b : a / b
+func isOperator(k) = contains(["+", "−", "×", "÷"], k)
+
+VStack(spacing: 8) {
+    Text(display).font(size: 36, weight: .bold).contentTransition("push")
+    Grid(4) {
+        for k in ["7", "8", "9", "÷", "4", "5", "6", "×", "1", "2", "3", "−", "0", ".", "=", "+"] key k {
+            Button(k) {
+                withAnimation(0.25) {
+                    if isOperator(k) || k == "=" {
+                        if pending != "" && !fresh {
+                            let b = parseDouble(display) ?? 0
+                            display = pending == "÷" && b == 0 ? "Error" : str(result(left, pending, b))
+                        }
+                        left = parseDouble(display) ?? 0
+                        pending = k == "=" || display == "Error" ? "" : k
+                        fresh = true
+                    } else if k == "." {
+                        if fresh { display = "0." } else if !contains(display, ".") { display += "." }
+                        fresh = false
+                    } else {
+                        if fresh || display == "0" { display = k } else if count(display) < 12 { display += k }
+                        fresh = false
+                    }
+                }
+            }.id("key-\(k)")
+        }
+    }.fillWidth()
+    Button("Clear") { withAnimation(0.25) { display = "0"; left = 0; pending = ""; fresh = true } }.id("clear")
+}.padding(14).fillWidth()

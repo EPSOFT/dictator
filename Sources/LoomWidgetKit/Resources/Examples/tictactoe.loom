@@ -1,0 +1,29 @@
+title "Tic-tac-toe"
+state board = ["", "", "", "", "", "", "", "", ""]
+state turn = "X"
+state winner = ""
+
+func line(b, a, c, d) = b[a] != "" && b[a] == b[c] && b[a] == b[d] ? b[a] : ""
+func won(b) = line(b, 0, 1, 2) + line(b, 3, 4, 5) + line(b, 6, 7, 8) + line(b, 0, 3, 6) + line(b, 1, 4, 7) + line(b, 2, 5, 8) + line(b, 0, 4, 8) + line(b, 2, 4, 6)
+func full(b) = count(filter(b, c => c == "")) == 0
+
+VStack(spacing: 12) {
+    Text(winner != "" ? "\(winner) wins!" : (full(board) ? "Draw" : "\(turn) to move")).font(size: 15, weight: .semibold)
+    Grid(3) {
+        for cell, i in slice(board, 0, 9) key i {
+            ZStack {
+                Rect().frame(width: 64, height: 64).background(.surface).cornerRadius(12)
+                Text(cell).font(size: 30, weight: .bold).color(cell == "X" ? .accent : .orange)
+            }.onTap {
+                if cell == "" && winner == "" {
+                    withAnimation(0.15) {
+                        board[i] = turn
+                        winner = substring(won(board), 0, 1)
+                        turn = turn == "X" ? "O" : "X"
+                    }
+                }
+            }.id("cell-\(i)")
+        }
+    }.frame(width: 208)
+    Button("New game") { withAnimation { board = ["", "", "", "", "", "", "", "", ""]; turn = "X"; winner = "" } }.id("reset")
+}.padding(14).fillWidth()

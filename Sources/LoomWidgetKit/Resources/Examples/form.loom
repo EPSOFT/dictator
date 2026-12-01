@@ -1,0 +1,32 @@
+title "RSVP"
+state name = ""
+state guests = 1
+state vegetarian = false
+state sent = false
+
+VStack(spacing: 10, alignment: .leading) {
+    Text("Saturday dinner · RSVP").font(size: 15, weight: .semibold)
+    if sent {
+        Text("Thanks, \(name)! See you on Saturday.").font(size: 14).color(.green).transition(.fade)
+    } else {
+        TextField("Your name", text: $name).fillWidth().id("name")
+        HStack(spacing: 8) {
+            Text("Guests").font(size: 14)
+            Spacer()
+            Button("−") { guests = max(1, guests - 1) }.id("fewer")
+            Text("\(guests)").font(size: 15, weight: .semibold).frame(width: 28)
+            Button("+") { guests = min(8, guests + 1) }.id("more")
+        }.fillWidth()
+        HStack {
+            Text("Vegetarian menu").font(size: 14)
+            Spacer()
+            Toggle(isOn: $vegetarian).id("veg")
+        }.fillWidth()
+        Button("Send RSVP") {
+            if trim(name) != "" {
+                sent = true
+                emit("ask", "RSVP: \(substring(trim(name), 0, 20)), \(guests) guests\(vegetarian ? ", veg" : "")")
+            }
+        }.disabled(trim(name) == "").id("send")
+    }
+}.padding(14).fillWidth()

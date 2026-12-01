@@ -1,0 +1,32 @@
+title "Quiz"
+state questions = [
+    ["q": "Which planet is the largest?", "a": ["Earth", "Jupiter", "Saturn"], "right": 1],
+    ["q": "How many bones are in the adult human body?", "a": ["206", "180", "250"], "right": 0],
+    ["q": "What is the chemical symbol for gold?", "a": ["Ag", "Gd", "Au"], "right": 2]
+]
+state index = 0
+state score = 0
+state chosen = -1
+
+VStack(spacing: 10, alignment: .leading) {
+    if index < count(questions) {
+        let item = questions[index]
+        Text("Question \(index + 1) of \(count(questions))").font(size: 12).color(.secondary)
+        Text(item.q).font(size: 15, weight: .semibold)
+        for answer, i in slice(item.a, 0, 6) key i {
+            Button(answer) {
+                if chosen < 0 {
+                    chosen = i
+                    if i == item.right { score += 1 }
+                }
+            }.fillWidth().background(chosen < 0 ? .accent : (i == item.right ? .green : (i == chosen ? .red : .gray))).id("answer-\(i)")
+        }
+        if chosen >= 0 {
+            Button("Next") { withAnimation { index += 1; chosen = -1 } }.id("next")
+        }
+    } else {
+        Text("\(score) of \(count(questions))").font(size: 34, weight: .bold)
+        Text(score == count(questions) ? "Perfect score!" : "Nice try.").font(size: 14).color(.secondary)
+        Button("Play again") { index = 0; score = 0; chosen = -1 }.id("again")
+    }
+}.padding(14).fillWidth()

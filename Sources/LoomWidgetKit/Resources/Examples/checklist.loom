@@ -1,0 +1,29 @@
+title "Checklist"
+state items = [
+    ["id": 1, "title": "Passport", "done": true],
+    ["id": 2, "title": "Charger", "done": false],
+    ["id": 3, "title": "Sunscreen", "done": false],
+    ["id": 4, "title": "Boarding pass", "done": true],
+    ["id": 5, "title": "Headphones", "done": false]
+]
+
+func doneCount() = count(filter(items, "done"))
+
+VStack(spacing: 10, alignment: .leading) {
+    HStack {
+        Text("Packing list").font(size: 15, weight: .semibold)
+        Spacer()
+        Text("\(doneCount())/\(count(items))").font(size: 13).color(.secondary)
+    }.fillWidth()
+    Progress(doneCount() / max(1, count(items))).fillWidth()
+    for item, i in slice(items, 0, 50) key item.id {
+        HStack(spacing: 10) {
+            Image(item.done ? "checkmark.circle.fill" : "circle").frame(width: 20, height: 20).color(item.done ? .green : .secondary)
+            Text(item.title).font(size: 14).color(item.done ? .secondary : .text)
+            Spacer()
+        }.padding(v: 6).fillWidth().onTap { withAnimation(0.2) { items[i].done = !item.done } }.id("item-\(item.id)")
+    }
+    if doneCount() == count(items) {
+        Text("All packed. Have a good trip!").font(size: 13).color(.green).transition(.fade)
+    }
+}.padding(14).fillWidth()

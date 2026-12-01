@@ -1,0 +1,51 @@
+title "Pearl Drop"
+import p2d
+state pearls = 5
+state score = 0
+state falling = false
+state aim = 96
+on fixedTick(dt) {
+    if !falling && pearls > 0 { aim = 105 + sin(p2d.time() * 1.8) * 84 }
+}
+func launch() {
+    if !falling && pearls > 0 {
+        falling = true
+        pearls -= 1
+        p2d.place("pearl", aim, 18)
+        p2d.velocity("pearl", 5, 36)
+    }
+}
+on key(code, down) { if code == "space" && down { launch() } }
+on sensor(zone, other) {
+    if other == "pearl" && falling {
+        score += zone == "middle" ? 3 : 1
+        falling = false
+        p2d.burst(zone == "middle" ? 110 : aim, 153, 12, 100)
+    }
+}
+VStack(spacing: 7) {
+    HStack { Text("Pearl Drop").font(size: 19, weight: .bold); Spacer(); Text("\(score) pts").font(.headline).color(.secondary) }
+    Physics(gravity: [0, 520], tickHz: 15) {
+        for i in range(25) key i {
+            Circle().fill("#e29c77").frame(width: 8, height: 8).offset(x: 23 + (i % 5) * 38 + (floor(i / 5) % 2) * 17, y: 40 + floor(i / 5) * 22).body(.static, shape: .circle, restitution: 0.56)
+        }
+        for i in range(3) key i {
+            Rect().fill(i == 1 ? "#68c4ab" : "#437d80").frame(width: 70, height: 14).cornerRadius(4).offset(x: i * 72, y: 166).body(.sensor).id(i == 1 ? "middle" : "side\(i)")
+        }
+        if falling {
+            Circle().fill("#fff2cf").frame(width: 12, height: 12).offset(x: aim, y: 12).body(.dynamic, shape: .circle, restitution: 0.35).id("pearl")
+        } else if pearls > 0 {
+            Circle().fill("#fff2cf").frame(width: 12, height: 12).offset(x: aim, y: 12)
+        }
+    }.frame(width: 216, height: 184).background("#173b43").cornerRadius(10).clip()
+    Text("Aim for the mint pocket · 3 points").font(.caption).color(.secondary)
+    HStack {
+        Text("\(pearls) pearls left").font(.caption)
+        Spacer()
+        if pearls == 0 && !falling {
+            Button("Play again") { pearls = 5; score = 0 }.id("reset")
+        } else {
+            Button("Drop · Space") { launch() }.disabled(falling).id("drop")
+        }
+    }
+}.padding(10).fillWidth()

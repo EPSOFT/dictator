@@ -1,0 +1,17 @@
+.build/
+bin/
+.swiftpm/
+.DS_Store
+__pycache__/
+/AGENT-GROUPS.md
+/APP-HOOKS.md
+/APP-INVENTORY.md
+/DICTATION.md
+/GROK-CASES.md
+/Localization-Glossary.md
+/PROTOCOL.md
+/REMOTE-VM.md
+/STATE-MACHINES.md
+/TELEGRAM-COVERAGE.md
+/TELEGRAM-ENGINE-GAPS.md
+/TELEGRAM-SPEED.md

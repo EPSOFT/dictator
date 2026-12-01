@@ -1,0 +1,29 @@
+title "Habits"
+state habits = [
+    ["id": "water", "title": "Drink water", "icon": "drop.fill", "week": [true, true, false, true, true, false, false]],
+    ["id": "read", "title": "Read 20 pages", "icon": "book.fill", "week": [true, false, true, true, false, false, false]],
+    ["id": "walk", "title": "Walk 30 min", "icon": "figure.walk", "week": [false, true, true, true, true, false, false]]
+]
+state days = ["M", "T", "W", "T", "F", "S", "S"]
+
+VStack(spacing: 12, alignment: .leading) {
+    Text("This week").font(size: 15, weight: .semibold)
+    for habit, h in slice(habits, 0, 10) key habit.id {
+        VStack(spacing: 6, alignment: .leading) {
+            HStack(spacing: 8) {
+                Image(habit.icon).frame(width: 16, height: 16).color(.accent)
+                Text(habit.title).font(size: 14)
+                Spacer()
+                Text("\(count(filter(habit.week, d => d)))/7").font(size: 12).color(.secondary)
+            }.fillWidth()
+            HStack(spacing: 6) {
+                for done, d in slice(habit.week, 0, 7) key d {
+                    VStack(spacing: 2) {
+                        Circle().frame(width: 24, height: 24).background(done ? .accent : .surface)
+                        Text(days[d]).font(size: 10).color(.secondary)
+                    }.grow(1).onTap { withAnimation(0.15) { habits[h].week = map(habit.week, (v, j) => j == d ? !v : v) } }.id("\(habit.id)-\(d)")
+                }
+            }.fillWidth()
+        }
+    }
+}.padding(14).fillWidth()

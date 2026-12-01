@@ -1,0 +1,11 @@
+title "Counter"
+state count = 0
+
+VStack(spacing: 12) {
+    Text("Cups of coffee today").font(size: 13).color(.secondary)
+    Text("\(count)").font(size: 40, weight: .bold)
+    HStack(spacing: 8) {
+        Button("−") { withAnimation { count = max(0, count - 1) } }.id("minus")
+        Button("+") { withAnimation { count += 1 } }.id("plus")
+    }
+}.padding(16).fillWidth().background(.surface).cornerRadius(14)

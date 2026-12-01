@@ -1,0 +1,20 @@
+{
+  "generator": "Built-in image_gen",
+  "reference": "teleharness-mascot-deep-blue.png",
+  "prompt": "Use case: precise-object-edit\nAsset type: transparent Teleharness macOS mascot icon.\nInput image: current deep-blue mascot, EDIT TARGET.\nUser correction: the blue is TOO strong; choose a midpoint between pale pastel blue and that deep royal blue.\nChange ONLY the blue body and feet to a MID-TONE MUTED DUSTY BLUE, a gentle denim / blue-gray. Target #7CA2BF in softly lit areas and #547FA4 in shaded areas. Noticeably lighter, grayer and less saturated than this deep-blue target; noticeably richer than the earlier very pale pastel. Calm, soft, sophisticated. NO strong royal blue or navy, NO cyan or turquoise.\nPreserve everything else EXACTLY: same large warm pearl-white Telegram airplane integrated into body coloration, same accurate silhouette and folded tail, same pale blue-gray airplane crease, same charcoal pill eyes and smile, same plump rounded-square shape, same feet, proportions and framing. Keep the very fine subtle ceramic grain and matte diffuse lighting, without glossy bright streaks.\nTrue transparent background with clean alpha. Complete character with safe margins. No text, no additional objects, no watermark. This is only a color correction toward a middle, desaturated blue.",
+  "nativeIcon": "../Teleharness.icon",
+  "nativePalette": {
+    "body": [
+      "#7CA2BF",
+      "#547FA4"
+    ],
+    "plane": "#F6F4EF"
+  },
+  "nativeTexture": {
+    "asset": "../Teleharness.icon/Assets/Grain.svg",
+    "seed": 270126,
+    "dots": 28000,
+    "darkOpacity": 0.12,
+    "lightOpacity": 0.07
+  }
+}

@@ -1,0 +1,41 @@
+title "Weather"
+state city = "Berlin"
+state now = ["temp": 14, "feels": 12, "sky": "Partly cloudy", "icon": "cloud.sun.fill", "wind": 18, "humidity": 64]
+state days = [
+    ["day": "Tue", "icon": "sun.max.fill", "hi": 17, "lo": 8],
+    ["day": "Wed", "icon": "cloud.rain.fill", "hi": 12, "lo": 7],
+    ["day": "Thu", "icon": "cloud.fill", "hi": 13, "lo": 6],
+    ["day": "Fri", "icon": "sun.max.fill", "hi": 18, "lo": 9],
+    ["day": "Sat", "icon": "cloud.sun.fill", "hi": 16, "lo": 9]
+]
+state updated = "16:45"
+state response = ""
+state responseError = ""
+
+VStack(spacing: 12, alignment: .leading) {
+    HStack(spacing: 12) {
+        VStack(spacing: 2, alignment: .leading) {
+            Text(city).font(size: 13).color(.secondary)
+            Text("\(now.temp)°").font(size: 40, weight: .bold)
+            Text("\(now.sky) · feels like \(now.feels)°").font(size: 13).color(.secondary)
+        }
+        Spacer()
+        Image(now.icon).frame(width: 52, height: 52).color(.orange)
+    }.fillWidth()
+    HStack(spacing: 8) {
+        for d in slice(days, 0, 7) key d.day {
+            VStack(spacing: 4) {
+                Text(d.day).font(size: 12).color(.secondary)
+                Image(d.icon).frame(width: 22, height: 22).color(.accent)
+                Text("\(d.hi)°").font(size: 13, weight: .semibold)
+                Text("\(d.lo)°").font(size: 12).color(.secondary)
+            }.padding(v: 8).grow(1).background(.surface).cornerRadius(10)
+        }
+    }.fillWidth()
+    HStack(spacing: 6) {
+        Text("Wind \(now.wind) km/h · Humidity \(now.humidity)%").font(size: 12).color(.secondary)
+        Spacer()
+        Text(responseError != "" ? responseError : (response != "" ? response : "Updated \(updated)")).font(size: 12).color(.secondary).contentTransition("textMorph")
+        Button("Refresh") { emit("request", "weather:\(city)") }.id("refresh")
+    }.fillWidth()
+}.padding(14).fillWidth()

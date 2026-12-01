@@ -1,0 +1,40 @@
+title "Beacon Keeper"
+state angle = 32
+state target = 0
+state locks = 0
+state missed = false
+on fixedTick(dt) { if locks < 3 { angle = (angle + dt * (64 + locks * 12)) % 360 } }
+func lock() {
+    if locks == 3 { locks = 0; target = 0; missed = false }
+    else if cos((angle - target * 90) * 0.0174533) > 0.92 {
+        locks += 1
+        target = (target + 3) % 4
+        missed = false
+    } else { missed = true }
+}
+on key(code, down) { if code == "space" && down { lock() } }
+VStack(spacing: 8, alignment: .leading) {
+    HStack { Text("Beacon Keeper").font(size: 19, weight: .bold); Spacer(); Text("\(locks) / 3").font(.headline).color(.secondary) }
+    Scene3D(camera: .ortho(size: 7.8, position: [5, 8, 8], target: [0, 0, 0]), background: "#24364b", tickHz: 15, paused: locks == 3) {
+        Light(.ambient, intensity: 0.7)
+        Light(.directional, direction: [-0.5, -1, -0.4], intensity: 1)
+        Mesh(.cylinder).size([6.6, 0.45, 6.6]).position([0, -0.4, 0]).color("#436579")
+        Mesh(.cylinder).size([6.2, 0.14, 6.2]).position([0, -0.12, 0]).color("#77a9a2")
+        for i in range(4) key i {
+            Group {
+                Mesh(.cylinder).size([0.62, 0.72, 0.62]).position([0, 0.32, 2.45]).color("#344e63")
+                Mesh(.sphere).size(0.56).position([0, 0.85, 2.45]).color(i == target ? "#ffbd59" : "#8ccabd")
+            }.rotation([0, i * 90, 0])
+        }
+        Group {
+            Mesh(.box).size([0.24, 0.22, 1.9]).position([0, 0.43, 0.96]).color("#fff0c5")
+            Mesh(.sphere).size(0.38).position([0, 0.43, 1.88]).color("#ffbb54")
+        }.rotation([0, angle, 0])
+        Mesh(.cylinder).size([0.64, 0.64, 0.64]).position([0, 0.3, 0]).color("#e88d67")
+    }.fillWidth().frame(height: 184).cornerRadius(10).clip()
+    HStack {
+        Text(locks == 3 ? "Harbor lights restored" : (missed ? "Wait for the amber light" : "Align the arm with amber")).font(.caption).color(.secondary)
+        Spacer()
+        Button(locks == 3 ? "Replay" : "Lock · Space") { lock() }.id("lock")
+    }
+}.padding(10).fillWidth()

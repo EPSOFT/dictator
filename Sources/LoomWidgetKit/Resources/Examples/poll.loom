@@ -1,0 +1,33 @@
+title "Poll"
+state question = "Where should we have lunch?"
+state options = ["Ramen place", "Pizza by the river", "Salad bar", "Dumplings"]
+state votes = [7, 4, 2, 5]
+state picked = -1
+
+func total() = sum(votes)
+func share(i) = total() == 0 ? 0 : votes[i] / total()
+
+VStack(spacing: 10, alignment: .leading) {
+    Text(question).font(size: 15, weight: .semibold)
+    Text(picked < 0 ? "Tap an answer" : "\(total()) votes").font(size: 12).color(.secondary)
+    for option, i in slice(options, 0, 8) key i {
+        Button {
+            ZStack(alignment: .leading) {
+                Rect().fillWidth().frame(height: 36).background(.surface).cornerRadius(10)
+                if picked >= 0 {
+                    Rect().frame(width: 300 * share(i), height: 36).background(color(.accent, opacity: picked == i ? 0.35 : 0.15)).cornerRadius(10)
+                }
+                HStack(spacing: 8) {
+                    Text(option).font(size: 14, weight: picked == i ? .semibold : .regular)
+                    Spacer()
+                    if picked >= 0 { Text("\(round(share(i) * 100))%").font(size: 13).color(.secondary) }
+                }.padding(h: 12).fillWidth()
+            }.fillWidth()
+        }.onTap {
+            if picked < 0 {
+                withAnimation(0.25) { picked = i; votes[i] = votes[i] + 1 }
+                emit("ask", "I vote for \(option)")
+            }
+        }.id("option-\(i)")
+    }
+}.padding(14).fillWidth()

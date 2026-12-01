@@ -1,0 +1,24 @@
+{
+  "generator": "Built-in image_gen",
+  "reference": "teleharness-mascot-v3.png",
+  "prompt": "Use case: precise-object-edit\nAsset type: transparent Teleharness macOS mascot icon, subtle pastel/material refinement.\nInput image: the current mascot is the EDIT TARGET.\nChange ONLY palette and surface finish:\n- Change the saturated cyan/blue body and feet to a much softer, lighter, less saturated pastel powder blue, approximately #B8D9E6 in the lit areas and #92BECE in soft shaded areas. A delicate airy blue, closer to a pastel ceramic toy.\n- Keep the airplane body coloration pearl / warm off-white, approximately #F6F4EF, with the folded crease in pale blue-gray. Retain the EXACT recognizable airplane proportions and fold from the target.\n- Introduce a restrained, fine, evenly distributed micrograin across both the blue and off-white painted ceramic surfaces. It should feel like very lightly sandblasted ceramic or a fine printed film grain: tiny, low-contrast irregular speckles visible on close inspection at 1024px, smoothly disappearing at Dock size. Not coarse dots, not dirt, not scratches, not rough stone, not paper fibers.\n- Make lighting more diffuse, matte and velvety, reducing the polished synthetic sheen and bright specular streaks. Keep enough gentle volume and shadows for the soft character to remain dimensional.\nPreserve everything else: same rounded-square plump body, same two small charcoal vertical pill eyes and curved smile, same stubby feet, same expression, same plane as a flush body color pattern, same framing and scale. Do not change the design or add any objects.\nTrue transparent background with clean alpha edges, no backdrop and no framing tile. Keep the entire character visible with the same safe margins. No lettering, no watermark.",
+  "nativeIcon": "../Teleharness.icon",
+  "nativePalette": {
+    "body": [
+      "#C6E2E9",
+      "#9AC3D2"
+    ],
+    "plane": "#F6F4EF"
+  },
+  "nativeTexture": {
+    "asset": "../Teleharness.icon/Assets/Grain.svg",
+    "seed": 270126,
+    "dots": 28000,
+    "radius": [
+      0.32,
+      0.7
+    ],
+    "darkOpacity": 0.12,
+    "lightOpacity": 0.16
+  }
+}

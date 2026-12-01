@@ -1,0 +1,55 @@
+title "Lantern Run"
+import p2d
+pixels scout(palette: ["a": "#fff0c5", "b": "#e77b4e", "c": "#263551", "d": "#7ee4db"], size: [32, 8], data: """
+..bbbb.. ..bbbb.. ..bbbb.. ..bbbb..
+.bbbbbba .bbbbbba .bbbbbba .bbbbbba
+.baaaac. .baaaac. .baaaac. .baaaac.
+..aaaa.. ..aaaa.. ..aaaa.. ..aaaa..
+.ddddbb. .ddddbb. .ddddbb. dddddbbb
+..dddd.. ..dddd.. ..dddd.. ..dddd..
+..c..c.. ..cc.c.. .cc..cc. .cc.cc..
+..cc.cc. ...cc... .c....c. ........
+""")
+spritesheet runner(image: "scout", frame: 8, clips: ["idle": ["frames": [0]], "run": ["frames": [1, 2], "fps": 9], "jump": ["frames": [3]], "fall": ["frames": [2]]])
+state lit = [false, false, false]
+state score = 0
+state move = 0
+on sensor(id, other) {
+    let i = id == "lamp0" ? 0 : (id == "lamp1" ? 1 : 2)
+    if other == "scout" && !lit[i] {
+        lit[i] = true
+        score += 1
+        p2d.burst(112 + i * 86, 129 - i * 35, 12, 80)
+    }
+}
+VStack(spacing: 8, alignment: .leading) {
+    HStack { Text("Lantern Run").font(size: 19, weight: .bold); Spacer(); Text("\(score) / 3").font(.headline).color(.secondary) }
+    Physics(gravity: [0, 800], bounds: true, world: [336, 192], camera: .follow("scout", deadZone: [80, 100]), tickHz: 15) {
+        for i in range(20) key i {
+            Circle().fill("#aeccdc").frame(width: 2, height: 2).offset(x: random(i + 8, 328), y: 8 + random(i * 5 + 11, 96))
+        }
+        for i in range(11) key i {
+            Rect().fill("#213b50").frame(width: 34, height: 64).cornerRadius(10).offset(x: i * 32, y: 127 + random(i, 30))
+        }
+        Circle().fill("#ffe8b0").frame(width: 32, height: 32).offset(x: 34, y: 22)
+        Rect().fill("#2b5261").frame(width: 336, height: 20).offset(y: 174).body(.static)
+        Rect().fill("#79c5b2").frame(width: 336, height: 3).offset(y: 174)
+        for i in range(3) key i {
+            Rect().fill("#477777").frame(width: 62, height: 10).cornerRadius(4).offset(x: 84 + i * 86, y: 141 - i * 35).body(.static)
+            Rect().fill("#99ddc4").frame(width: 58, height: 3).cornerRadius(1).offset(x: 86 + i * 86, y: 141 - i * 35)
+            if !lit[i] {
+                Rect().fill("#edb65d").frame(width: 8, height: 3).offset(x: 111 + i * 86, y: 120 - i * 35)
+                Circle().fill("#ffcd69").frame(width: 12, height: 12).offset(x: 109 + i * 86, y: 122 - i * 35).body(.sensor).id("lamp\(i)")
+            }
+        }
+        Sprite("runner", scale: 2.5).offset(x: 20, y: 151).body(.platformer, speed: 125, jumpHeight: 54, coyote: 0.12).id("scout")
+    }.frame(height: 192).fillWidth().background("#172941").cornerRadius(10).clip()
+    Text(score == 3 ? "All lanterns lit!" : "Light all three lanterns · A/D or ← → · Space to jump").font(.caption).color(.secondary)
+    HStack(spacing: 12) {
+        Text("◀").padding(6).onPress { move = pressed ? -1 : 0; p2d.input("scout", move, false) }.id("left")
+        Text("▶").padding(6).onPress { move = pressed ? 1 : 0; p2d.input("scout", move, false) }.id("right")
+        Text("Jump").padding(6).onPress { p2d.input("scout", move, pressed) }.id("jump")
+        Spacer()
+        Button("Replay") { lit = [false, false, false]; score = 0; move = 0; p2d.reset() }.id("reset")
+    }
+}.padding(10).fillWidth()
