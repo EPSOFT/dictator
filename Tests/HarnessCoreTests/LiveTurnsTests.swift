@@ -207,6 +207,21 @@ final class LiveTurnsTests: XCTestCase {
         XCTAssertEqual(lines.filter { $0["reply"] != nil }.count, 1)
     }
 
+    func testReplayStopsAtTheLastWholeScalarWithinItsByteLimit() {
+        let turn = LiveTurns().begin(chat: "fixture", key: "fixture", clientTurn: nil, stream: nil)
+        let prefix = String(repeating: "a", count: LiveTurn.maxText - 3)
+        turn.emit(["delta": prefix])
+        turn.emit(["delta": "é🌙"])
+        turn.emit(["delta": "x"])
+        turn.finish(["reply": "complete"], state: .done)
+
+        let attached = Line()
+        turn.attach(attached.writer, afterText: prefix.utf8.count)
+        let lines = attached.lines()
+        XCTAssertEqual(lines.compactMap { $0["delta"] as? String }, ["é"])
+        XCTAssertEqual(lines.last?["reply"] as? String, "complete")
+    }
+
     func testAReattachSkipsWhatTheClientAlreadyHas() {
         let turns = LiveTurns()
         let turn = turns.begin(chat: "42", key: "42", clientTurn: nil, stream: nil)

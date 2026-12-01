@@ -34,6 +34,7 @@ public final class LiveTurn {
     private var eventSeqs: [Int] = []
     private var emittedEvents = 0
     private var text = ""
+    private var replayTextFull = false
     private var final: [String: Any]?
     private var finishedAt: Date?
     private var deliveryValue: Delivery?
@@ -111,9 +112,7 @@ public final class LiveTurn {
             return
         }
         if let delta = line["delta"] as? String {
-            if text.utf8.count < LiveTurn.maxText {
-                text += delta
-            }
+            appendReplayText(delta)
         } else if line["queued"] as? Bool == true {
             stateValue = .queued
             position = (line["position"] as? NSNumber)?.intValue
@@ -194,6 +193,22 @@ public final class LiveTurn {
         stream = nil
         deliveryValue = delivery
         return delivery
+    }
+
+    private func appendReplayText(_ delta: String) {
+        guard !replayTextFull else { return }
+        let remaining = LiveTurn.maxText - text.utf8.count
+        let bytes = delta.utf8
+        if bytes.count <= remaining {
+            text += delta
+            return
+        }
+        replayTextFull = true
+        var end = bytes.index(bytes.startIndex, offsetBy: remaining)
+        while end.samePosition(in: delta.unicodeScalars) == nil {
+            bytes.formIndex(before: &end)
+        }
+        text += String(decoding: bytes[..<end], as: UTF8.self)
     }
 
     func compact() {
