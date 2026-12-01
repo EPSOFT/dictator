@@ -179,12 +179,16 @@ public final class ChatTimers {
             return
         }
         lock.lock()
+        guard items.contains(where: { $0.id == id }) else {
+            lock.unlock()
+            return
+        }
         let since = firstTry[id] ?? Date()
         firstTry[id] = since
         lock.unlock()
         let trying = Date().timeIntervalSince(since)
         if let postLater, trying >= handOffAfter {
-            finish(id)
+            guard finish(id) else { return }
             postLater(timer.chat, ChatTimers.lateText(timer))
             journal.log("timers", "#\(id) waits for Telegram in the outbox; it was due \(Int(late))s ago")
         } else if postLater != nil || trying < ChatTimers.retryLimit {
@@ -202,13 +206,19 @@ public final class ChatTimers {
         return CoreL10n.tr("chatTimers.due.at.telegram.wasn.t.open.then", CoreL10n.argument(timer.message), CoreL10n.argument(when))
     }
 
-    private func finish(_ id: Int) {
+    @discardableResult
+    private func finish(_ id: Int) -> Bool {
         lock.lock()
+        guard let index = items.firstIndex(where: { $0.id == id }) else {
+            lock.unlock()
+            return false
+        }
         firstTry.removeValue(forKey: id)
-        items.removeAll { $0.id == id }
+        items.remove(at: index)
         sources.removeValue(forKey: id)?.cancel()
         lock.unlock()
         save()
+        return true
     }
 
     private func save() {

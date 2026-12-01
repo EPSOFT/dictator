@@ -177,6 +177,32 @@ final class ChatTimersTests: XCTestCase {
         XCTAssertTrue(timers.all.isEmpty)
     }
 
+    func testCancellingDuringADeliveryAttemptPreventsOutboxHandoff() throws {
+        let attempted = expectation(description: "delivery attempted")
+        let release = DispatchSemaphore(value: 0)
+        let nextDelivered = expectation(description: "next timer delivered")
+        var handoffs = 0
+        let timers = ChatTimers(url: nil, journal: journal()) { params in
+            if params["text"] as? String == "Next reminder" {
+                nextDelivered.fulfill()
+                return true
+            }
+            attempted.fulfill()
+            _ = release.wait(timeout: .now() + 3)
+            return false
+        }
+        timers.handOffAfter = 0
+        timers.postLater = { _, _ in handoffs += 1 }
+        timers.start()
+        let timer = try timers.set(seconds: 1, message: "Reminder", chat: "fixture", now: Date().addingTimeInterval(-2)).get()
+        wait(for: [attempted], timeout: 2)
+        XCTAssertTrue(timers.cancel(id: timer.id, chat: "fixture"))
+        _ = try timers.set(seconds: 1, message: "Next reminder", chat: "fixture", now: Date().addingTimeInterval(-2)).get()
+        release.signal()
+        wait(for: [nextDelivered], timeout: 2)
+        XCTAssertEqual(handoffs, 0)
+    }
+
     func testARingReachesTelegramThroughTheBrokerAndWaitsForTheAppToComeBack() throws {
         let broker = ActionBroker(journal: journal(), connectionGrace: 40, reconnectWait: 0, timeouts: [BackgroundTasks.assistantEvent: 5])
         let delivered = expectation(description: "delivered")
