@@ -63,6 +63,7 @@ picks the model: the default is `nvidia/nemotron-3.5-embed-8b:free` on OpenRoute
 `text-embedding-3-small` on OpenAI and `nomic-embed-text` on Ollama, and `off` turns it off. Each message gets the
 facts and the conversations from other chats that closely match it. Recall falls back to words when the endpoint
 fails or is slow. `/recall <question>` searches from chat.
+Clearing shared memory also discards pending and already cached recall context on the Mac.
 
 Deep Memory is a default plugin that runs [Hindsight](https://github.com/vectorize-io/hindsight) (MIT), an
 open-source agent memory engine, inside the VM: PostgreSQL with pgvector, multilingual ONNX embeddings

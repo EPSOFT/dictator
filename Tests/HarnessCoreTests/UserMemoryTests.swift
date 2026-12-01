@@ -42,6 +42,37 @@ final class UserMemoryTests: XCTestCase {
         XCTAssertNil(memory.context(for: "what's on for friday", chat: "1:1", includeMemories: true, deep: { _ in [] }, deepWait: 1.5, quick: true), "it is delivered once")
     }
 
+    func testClearingMemoryDropsRecallAlreadyQueuedForAFollowUp() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let memory = make(url)
+        _ = try memory.remember("A synthetic saved fact", source: "fixture").get()
+        memory.record(chat: "fixture", user: "A synthetic conversation", reply: "A synthetic reply")
+        memory.keepLateRecall(["- A synthetic pending recall"], chat: "fixture")
+
+        memory.clear()
+
+        XCTAssertNil(memory.context(for: "What was that again?", chat: "fixture", includeMemories: true, deep: { _ in [] }, quick: true))
+        let reopened = make(url)
+        XCTAssertTrue(reopened.all.isEmpty)
+        XCTAssertTrue(reopened.turns.isEmpty)
+        XCTAssertNil(reopened.context(for: "What was that again?", chat: "fixture", includeMemories: true, deep: { _ in [] }, quick: true))
+    }
+
+    func testContextInFlightWhenMemoryIsClearedDropsItsResult() throws {
+        let memory = make()
+        _ = try memory.remember("A synthetic saved fact", source: "fixture").get()
+        let before = memory.context(for: "What was that again?", chat: "fixture", includeMemories: true, deep: { _ in
+            memory.clear()
+            return ["- A pre-clear recall"]
+        }, deepWait: 5)
+        XCTAssertTrue(memory.all.isEmpty)
+        XCTAssertNil(before)
+
+        let after = memory.context(for: "What details are new?", chat: "fixture", includeMemories: true, deep: { _ in ["- A post-clear recall"] }, deepWait: 5)
+        XCTAssertTrue(after?.contains("A post-clear recall") == true)
+    }
+
     func testDeepRecallAsksWithTheUserOwnWordsKeptShort() {
         XCTAssertEqual(UserMemory.recallQuery("[Updates since the user's last message: a long report]\n\nwhen does my flight to Berlin leave"), "when does my flight to Berlin leave")
         let quoted = UserMemory.recallQuery("[The user selected these messages: Anna: the dinner moved to Friday at Luigi's]\nwhat is this about?")

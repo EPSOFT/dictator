@@ -258,6 +258,9 @@ public final class UserMemory {
         lock.lock()
         stored.items = []
         stored.turns = []
+        recallGeneration &+= 1
+        lateRecalls.removeAll()
+        shownInSession.removeAll()
         saveLocked()
         lock.unlock()
         journal.log("memory", "cleared")
@@ -351,6 +354,7 @@ public final class UserMemory {
 
     static let sessionsRemembered = 100
     private var shownInSession: [String: Set<String>] = [:]
+    private var recallGeneration: UInt64 = 0
     public static let lateRecallLifetime: TimeInterval = 10 * 60
     static let followUpLength = 60
     private var lateRecalls: [String: (lines: [String], query: String, date: Date)] = [:]
@@ -361,22 +365,23 @@ public final class UserMemory {
         lock.unlock()
     }
 
-    func keepLateRecall(_ lines: [String], query: String = "", chat: String, now: Date = Date()) {
+    func keepLateRecall(_ lines: [String], query: String = "", chat: String, now: Date = Date(), generation: UInt64? = nil) {
         guard !lines.isEmpty else {
             return
         }
         lock.lock()
+        defer { lock.unlock() }
+        guard generation == nil || generation == recallGeneration else { return }
         lateRecalls[chat] = (lines, query, now)
         if lateRecalls.count > 50, let oldest = lateRecalls.min(by: { $0.value.date < $1.value.date })?.key {
             lateRecalls.removeValue(forKey: oldest)
         }
-        lock.unlock()
     }
 
-    func takeLateRecall(chat: String, for text: String = "", now: Date = Date()) -> [String] {
-        lock.lock()
-        let late = lateRecalls.removeValue(forKey: chat)
-        lock.unlock()
+    func takeLateRecall(chat: String, for text: String = "", now: Date = Date(), generation: UInt64? = nil) -> [String] {
+        let late = lock.withLock {
+            return generation == nil || generation == recallGeneration ? lateRecalls.removeValue(forKey: chat) : nil
+        }
         guard let late, now.timeIntervalSince(late.date) < UserMemory.lateRecallLifetime else {
             return []
         }
@@ -390,16 +395,19 @@ public final class UserMemory {
     }
 
     public func context(for text: String, chat: String, includeMemories: Bool, deep: ((String) -> [String])? = nil, deepWait: TimeInterval = DeepMemory.contextTimeout, quick: Bool = false) -> String? {
+        let generation = lock.withLock { recallGeneration }
         if !includeMemories {
             let card = Set(cardItems().map { UserMemory.normalized("- #\($0.id) \($0.text)") })
             lock.lock()
-            shownInSession[chat] = card
+            if generation == recallGeneration {
+                shownInSession[chat] = card
+            }
             lock.unlock()
         }
         guard text.count >= 12, !text.hasPrefix("/"), !text.hasPrefix("[Agent Harness") else {
             return nil
         }
-        let earlier = deep != nil ? takeLateRecall(chat: chat, for: text) : []
+        let earlier = deep != nil ? takeLateRecall(chat: chat, for: text, generation: generation) : []
         let deep = quick ? nil : deep
         let query = UserMemory.recallQuery(text)
         let deadline = DispatchTime.now() + deepWait
@@ -414,7 +422,7 @@ public final class UserMemory {
                 let late = deepBox.abandoned
                 deepBox.lock.unlock()
                 if late {
-                    self?.keepLateRecall(found, query: query, chat: chat)
+                    self?.keepLateRecall(found, query: query, chat: chat, generation: generation)
                 }
                 deepDone.signal()
             }
@@ -432,6 +440,10 @@ public final class UserMemory {
         }
         lines += earlier
         lock.lock()
+        guard generation == recallGeneration else {
+            lock.unlock()
+            return nil
+        }
         var shown = shownInSession[chat] ?? []
         var selected: [String] = []
         var bytes = 0
