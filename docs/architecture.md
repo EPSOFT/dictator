@@ -6,6 +6,8 @@ The pieces, what isolates the agent, and the VM's storage.
 
 To add a plugin, a tool, a chat control or a Telegram action, see [CONTRIBUTING.md](../CONTRIBUTING.md). What the agent can do in Telegram is the catalog `packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json`; `scripts/telegram-coverage.py` prints it as a table.
 
+Dictator loads the bundled Telegram action catalog and derives its MCP schemas once per process.
+
 
 - This repository, checked out by Telegram for macOS as the submodule `tools/agent-harness`:
   - `HarnessCore` is the VM, proxy, sockets, action queue, policies and Mac scripts.

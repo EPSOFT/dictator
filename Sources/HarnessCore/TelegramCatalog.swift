@@ -87,9 +87,7 @@ public enum TelegramCatalog {
         return Dictionary(uniqueKeysWithValues: tools.map { ($0.name, $0.rule) })
     }
 
-    public static var mcpTools: [[String: Any]] {
-        return tools.map { ToolCatalog.tool($0.name, $0.description, $0.parameters, required: $0.required) }
-    }
+    public static let mcpTools = tools.map { ToolCatalog.tool($0.name, $0.description, $0.parameters, required: $0.required) }
 
     public static func tool(_ name: String) -> Tool? {
         return tools.first { $0.name == name }
