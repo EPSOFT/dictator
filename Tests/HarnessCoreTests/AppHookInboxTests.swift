@@ -22,6 +22,25 @@ final class AppHookInboxTests: XCTestCase {
         return hooks
     }
 
+    func testRemovingHooksDropsTheirQueuedMessagesFromDisk() throws {
+        let hooks = make()
+        hooks.coalesce = 60
+        func create(agent: Int?) throws -> AppHook {
+            try hooks.create(event: "message_received", instructions: "Summarize", title: nil, agent: agent, chats: ["11"], reportTo: "1-1").get()
+        }
+        let removed = try create(agent: nil)
+        let agentHook = try create(agent: 1)
+        let kept = try create(agent: 2)
+        XCTAssertEqual(hooks.receive(.messageReceived, chat: "11", kind: "group", title: "Test", message: ["text": "fixture"]), 3)
+
+        XCTAssertTrue(hooks.remove(id: removed.id))
+        XCTAssertEqual(hooks.removeAll(agent: 1), 1)
+        let reopened = make()
+        XCTAssertEqual(reopened.pending(hook: removed.id), 0)
+        XCTAssertEqual(reopened.pending(hook: agentHook.id), 0)
+        XCTAssertEqual(reopened.pending(hook: kept.id), 1)
+    }
+
     func testADeliveryIsAcceptedOnceAndRunsOnce() {
         let hooks = make()
         _ = hooks.create(event: "message_received", instructions: "Bugs only", title: nil, agent: nil, chats: ["-100"], reportTo: "1-2")

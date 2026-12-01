@@ -332,15 +332,7 @@ public final class AppHooks {
 
     @discardableResult
     public func removeAll(agent: Int) -> Int {
-        lock.lock()
-        let before = items.count
-        items.removeAll { $0.agent == agent }
-        let removed = before - items.count
-        if removed > 0 {
-            revision += 1
-            saveLocked()
-        }
-        lock.unlock()
+        let removed = removeHooks { $0.agent == agent }
         if removed > 0 {
             journal.log("hooks", "removed \(removed) of agent #\(agent)")
             onChange?()
@@ -349,20 +341,28 @@ public final class AppHooks {
     }
 
     public func remove(id: Int) -> Bool {
-        lock.lock()
-        let before = items.count
-        items.removeAll { $0.id == id }
-        let removed = items.count != before
-        if removed {
-            revision += 1
-            saveLocked()
-        }
-        lock.unlock()
+        let removed = removeHooks { $0.id == id } > 0
         if removed {
             journal.log("hooks", "#\(id) removed")
             onChange?()
         }
         return removed
+    }
+
+    private func removeHooks(where matches: (AppHook) -> Bool) -> Int {
+        lock.lock()
+        defer { lock.unlock() }
+        let removed = Set(items.filter(matches).map(\.id))
+        guard !removed.isEmpty else { return 0 }
+        items.removeAll { removed.contains($0.id) }
+        revision += 1
+        saveLocked()
+        let count = inbox.batches.count
+        inbox.batches.removeAll { removed.contains($0.hook) }
+        if inbox.batches.count != count {
+            saveInboxLocked()
+        }
+        return removed.count
     }
 
     public func pause(id: Int, paused: Bool) -> Result<AppHook, HarnessFailure> {
@@ -418,9 +418,9 @@ public final class AppHooks {
     }
 
     public func receive(_ event: AppHook.Event, chat: String, kind: String?, title: String, messages: [[String: Any]], delivery: String?) -> (matched: Int, duplicate: Bool) {
-        let matched = active(event, chat: chat, kind: kind).filter { !$0.event.isTransform && $0.reportTo != nil }
         let date = now()
         lock.lock()
+        let matched = items.filter { $0.event == event && !$0.event.isTransform && $0.reportTo != nil && $0.applies(to: chat, kind: kind) }
         if let delivery, inbox.seen[delivery] != nil {
             lock.unlock()
             journal.log("hooks", "\(event.rawValue) in \(chat): delivery \(delivery) already received")

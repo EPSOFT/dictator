@@ -60,6 +60,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   app and screen updates. Sign-in, passcode, proxy, recovery, payments, wallet and privacy screens can't be changed.
   Each change can be undone; Settings → Plugins lists the add-ons the assistant made. See
   [docs/building-ui.md](building-ui.md).
+- Removing an app hook also removes its queued message batches from the local hook inbox. Removing an
+  agent's hooks clears only the batches owned by those hooks.
 - Background tasks: ask the agent to do something in the background and keep chatting. It runs in its own session
   and the report appears in the AI Assistant chat when it's done.
 - Secrets (Settings → Secrets): the agent asks for keys by name, you paste them in Agent Harness, and they reach the VM
