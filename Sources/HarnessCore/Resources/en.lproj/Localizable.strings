@@ -2172,6 +2172,7 @@
 "diskCopies.stop.the.agent.before.putting.a.disk.back" = "stop the agent before putting a disk back";
 "diskCopies.only.the.disk.from.before.a.reset.can.be.put.back" = "only the disk from before a reset can be put back";
 "diskCopies.putting.the.disk.back.failed" = "putting the disk back failed (%1$@)";
+"diskCopies.couldNotKeepPreviousDisk" = "couldn't keep the previous VM disk (%1$@)";
 "telegram.group.addons" = "Interface add-ons";
 "telegram.tool.loom_docs.title" = "Interface docs";
 "telegram.tool.loom_docs.subtitle" = "How Telegram's Loom screens are written";

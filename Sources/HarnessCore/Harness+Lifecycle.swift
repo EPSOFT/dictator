@@ -390,7 +390,7 @@ extension Harness {
                 journal.log("run", "the last run did not stop cleanly; keeping the agent's disk, memory and plugins")
             }
             if recovery == .cleanSnapshot && !fresh && Harness.bootedKeptDisk(marker) && FileManager.default.fileExists(atPath: paths.disk.path) {
-                _ = Harness.keepAsResetCopy(paths)
+                try Harness.keepAsResetCopy(paths)
                 journal.log("run", "the last boot never got ready; starting from the clean snapshot (the old disk is kept at \(paths.diskBackup.lastPathComponent) for a week)")
             }
             let resetsDisk = fresh || recovery == .cleanSnapshot || !FileManager.default.fileExists(atPath: paths.disk.path)

@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 import XCTest
 @testable import HarnessCore
@@ -97,13 +98,36 @@ final class RebuildBackupTests: XCTestCase {
         try FileManager.default.createDirectory(at: paths.vm, withIntermediateDirectories: true)
         let store = ImageStore(paths: paths, journal: Journal(url: nil))
         try Data("first setup".utf8).write(to: paths.disk)
-        store.keepPreviousDisk()
+        try store.keepPreviousDisk()
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.diskBackup.path), "a half-made first setup isn't worth keeping")
         try Data("base".utf8).write(to: paths.baseDisk)
         try Data("the agent's files and memory".utf8).write(to: paths.disk)
-        store.keepPreviousDisk()
+        try Data("older copy".utf8).write(to: paths.diskBackup)
+        try store.keepPreviousDisk()
         XCTAssertEqual(try Data(contentsOf: paths.diskBackup), Data("the agent's files and memory".utf8), "a rebuild never throws away a working agent's disk without a copy")
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.disk.path))
+    }
+
+    func testRebuildKeepsBothDisksWhenTheWorkingDiskCannotBeRenamed() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent("rebuild-\(UUID().uuidString)")
+        defer { try? manager.removeItem(at: root) }
+        let paths = HarnessPaths(root: root)
+        try manager.createDirectory(at: paths.vm, withIntermediateDirectories: true)
+        let store = ImageStore(paths: paths, journal: Journal(url: nil))
+        let working = Data("working disk".utf8)
+        let previous = Data("previous copy".utf8)
+        try Data().write(to: paths.baseDisk)
+        try working.write(to: paths.disk)
+        try previous.write(to: paths.diskBackup)
+        try XCTSkipUnless(chflags(paths.disk.path, UInt32(UF_IMMUTABLE)) == 0)
+        defer { _ = chflags(paths.disk.path, 0) }
+        XCTAssertTrue(paths.isProvisioned)
+        XCTAssertTrue(manager.fileExists(atPath: paths.disk.path))
+
+        XCTAssertThrowsError(try store.keepPreviousDisk())
+        XCTAssertEqual(try Data(contentsOf: paths.disk), working)
+        XCTAssertEqual(try Data(contentsOf: paths.diskBackup), previous)
     }
 }
 

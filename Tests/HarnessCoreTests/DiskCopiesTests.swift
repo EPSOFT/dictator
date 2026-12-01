@@ -18,7 +18,7 @@ final class DiskCopiesTests: XCTestCase {
         try Data(repeating: 1, count: 4096).write(to: paths.baseDisk)
         try Data(repeating: 2, count: 4096).write(to: paths.disk)
         XCTAssertEqual(harness.diskCopies(), [], "the clean snapshot and the disk in use are not copies")
-        XCTAssertTrue(Harness.keepAsResetCopy(paths))
+        try Harness.keepAsResetCopy(paths)
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.disk.path))
         try Data(repeating: 3, count: 4096).write(to: paths.disk)
         XCTAssertNoThrow(try harness.makeUpdateRestorePoint().get())
@@ -38,7 +38,7 @@ final class DiskCopiesTests: XCTestCase {
     func testADiskFromBeforeAResetIsRemovedAfterAWeek() throws {
         let (harness, paths) = try harness()
         try Data(repeating: 2, count: 4096).write(to: paths.disk)
-        XCTAssertTrue(Harness.keepAsResetCopy(paths))
+        try Harness.keepAsResetCopy(paths)
         try Data(repeating: 4, count: 4096).write(to: paths.vm.appendingPathComponent("manual.raw"))
         harness.settleDiskCopies(now: Date().addingTimeInterval(Harness.resetCopyLifetime - 3600))
         XCTAssertTrue(FileManager.default.fileExists(atPath: paths.diskBackup.path), "kept for a week")
@@ -50,7 +50,7 @@ final class DiskCopiesTests: XCTestCase {
     func testRemovingACopyLeavesTheAgentsDiskAlone() throws {
         let (harness, paths) = try harness()
         try Data(repeating: 2, count: 4096).write(to: paths.disk)
-        XCTAssertTrue(Harness.keepAsResetCopy(paths))
+        try Harness.keepAsResetCopy(paths)
         try Data(repeating: 3, count: 4096).write(to: paths.disk)
         XCTAssertGreaterThan(try harness.removeDiskCopy(paths.diskBackup).get(), 0)
         XCTAssertEqual(try Data(contentsOf: paths.disk), Data(repeating: 3, count: 4096))
@@ -64,7 +64,7 @@ final class DiskCopiesTests: XCTestCase {
     func testPuttingADiskBackSwapsItWithTheOneInUse() throws {
         let (harness, paths) = try harness()
         try Data(repeating: 2, count: 4096).write(to: paths.disk)
-        XCTAssertTrue(Harness.keepAsResetCopy(paths))
+        try Harness.keepAsResetCopy(paths)
         try Data(repeating: 3, count: 4096).write(to: paths.disk)
         try Data("booting 2 kept".utf8).write(to: paths.runningMarker)
         XCTAssertNoThrow(try harness.putBackDiskCopy(paths.diskBackup).get())

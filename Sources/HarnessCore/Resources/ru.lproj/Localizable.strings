@@ -2163,6 +2163,7 @@
 "diskCopies.stop.the.agent.before.putting.a.disk.back" = "остановите агента, прежде чем возвращать диск";
 "diskCopies.only.the.disk.from.before.a.reset.can.be.put.back" = "вернуть можно только диск, сохранённый перед сбросом";
 "diskCopies.putting.the.disk.back.failed" = "не удалось вернуть диск (%1$@)";
+"diskCopies.couldNotKeepPreviousDisk" = "не удалось сохранить предыдущий диск виртуальной машины (%1$@)";
 "telegram.group.addons" = "Дополнения интерфейса";
 "telegram.tool.loom_docs.title" = "Документация интерфейса";
 "telegram.tool.loom_docs.subtitle" = "Как устроены экраны Loom в Telegram";

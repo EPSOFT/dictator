@@ -2163,6 +2163,7 @@
 "diskCopies.stop.the.agent.before.putting.a.disk.back" = "ferma l'agente prima di ripristinare un disco";
 "diskCopies.only.the.disk.from.before.a.reset.can.be.put.back" = "si può ripristinare solo il disco salvato prima di un reset";
 "diskCopies.putting.the.disk.back.failed" = "ripristino del disco non riuscito (%1$@)";
+"diskCopies.couldNotKeepPreviousDisk" = "impossibile conservare il disco precedente della macchina virtuale (%1$@)";
 "telegram.group.addons" = "Estensioni dell'interfaccia";
 "telegram.tool.loom_docs.title" = "Documentazione dell'interfaccia";
 "telegram.tool.loom_docs.subtitle" = "Come sono scritte le schermate Loom di Telegram";

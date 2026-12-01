@@ -2163,6 +2163,7 @@
 "diskCopies.stop.the.agent.before.putting.a.disk.back" = "پیش از بازگرداندن دیسک، عامل را متوقف کنید";
 "diskCopies.only.the.disk.from.before.a.reset.can.be.put.back" = "فقط دیسکِ ذخیره‌شده پیش از بازنشانی قابل بازگرداندن است";
 "diskCopies.putting.the.disk.back.failed" = "بازگرداندن دیسک ناموفق بود (%1$@)";
+"diskCopies.couldNotKeepPreviousDisk" = "دیسک قبلی ماشین مجازی ذخیره نشد (%1$@)";
 "telegram.group.addons" = "افزونه‌های رابط کاربری";
 "telegram.tool.loom_docs.title" = "مستندات رابط کاربری";
 "telegram.tool.loom_docs.subtitle" = "نحوهٔ نوشتن صفحه‌های Loom در Telegram";

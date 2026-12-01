@@ -158,6 +158,9 @@ As a second layer, create a dedicated OpenRouter key with a spend limit.
 
 ## VM storage
 
+When recovery or a rebuild saves the working disk as a reset copy, it atomically replaces the previous copy.
+If the rename fails, Dictator stops the reset or rebuild and preserves both disks.
+
 Computer → Virtual machine → Storage shows where the VM lives and lets you move it to a folder on another drive
 (Change…) or back to this Mac (Use This Mac). Only the big files move: the VM disks, console logs and the image
 cache, into a `Dictator VM` folder there; settings, the journal, keys and memory stay in Application Support.

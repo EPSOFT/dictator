@@ -47,7 +47,7 @@ public struct ImageStore {
         guard FileManager.default.fileExists(atPath: raw.path) else {
             throw HarnessError.provisioning("disk.raw is missing from the image archive")
         }
-        keepPreviousDisk()
+        try keepPreviousDisk()
         try? FileManager.default.removeItem(at: paths.disk)
         try FileManager.default.moveItem(at: raw, to: paths.disk)
         try? FileManager.default.removeItem(at: extractDirectory)
@@ -61,14 +61,13 @@ public struct ImageStore {
         journal.log("image", "working disk ready (\(sizeGB) GB sparse)")
     }
 
-    func keepPreviousDisk() {
+    func keepPreviousDisk() throws {
         let manager = FileManager.default
         guard paths.isProvisioned, manager.fileExists(atPath: paths.disk.path) else {
             return
         }
-        if Harness.keepAsResetCopy(paths) {
-            journal.log("image", "kept the agent's previous disk as \(paths.diskBackup.lastPathComponent) before rebuilding")
-        }
+        try Harness.keepAsResetCopy(paths)
+        journal.log("image", "kept the agent's previous disk as \(paths.diskBackup.lastPathComponent) before rebuilding")
     }
 
     public func makeSeed(userData: String, metaData: String) throws {

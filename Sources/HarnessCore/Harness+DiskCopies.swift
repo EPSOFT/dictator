@@ -60,14 +60,13 @@ extension Harness {
         }
     }
 
-    static func keepAsResetCopy(_ paths: HarnessPaths, now: Date = Date()) -> Bool {
-        let manager = FileManager.default
-        try? manager.removeItem(at: paths.diskBackup)
-        guard (try? manager.moveItem(at: paths.disk, to: paths.diskBackup)) != nil else {
-            return false
+    static func keepAsResetCopy(_ paths: HarnessPaths, now: Date = Date()) throws {
+        guard rename(paths.disk.path, paths.diskBackup.path) == 0 else {
+            let code = errno
+            let error = NSError(domain: NSPOSIXErrorDomain, code: Int(code))
+            throw HarnessFailure(CoreL10n.message("diskCopies.couldNotKeepPreviousDisk", error.localizedDescription))
         }
         markKept(paths.diskBackup, now: now)
-        return true
     }
 
     static func markKept(_ url: URL, now: Date = Date()) {
