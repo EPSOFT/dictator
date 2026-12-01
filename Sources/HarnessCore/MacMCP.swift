@@ -286,27 +286,29 @@ public final class MCPStdioClient: MCPConnection {
         guard !data.isEmpty else { return }
         var progress: [((ToolProgressUpdate) -> Void, ToolProgressUpdate)] = []
         condition.lock()
+        let previouslyScannedBytes = buffer.count
         buffer.append(data)
         heard += 1
-        while let newline = buffer.firstIndex(of: 0x0a) {
+        var searchStart = buffer.startIndex + previouslyScannedBytes
+        while let newline = buffer[searchStart...].firstIndex(of: 0x0a) {
             let line = buffer[buffer.startIndex ..< newline]
             buffer.removeSubrange(buffer.startIndex ... newline)
-            if let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], object["method"] != nil {
+            searchStart = buffer.startIndex
+            guard let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any] else {
+                continue
+            }
+            if object["method"] != nil {
                 if let parsed = MCPProgress.parse(object), let handler = progressHandlers[parsed.token] {
                     progress.append((handler, parsed.update))
                 } else if let text = MCPProgress.logText(object), progressHandlers.count == 1, let handler = progressHandlers.values.first {
                     progress.append((handler, ToolProgressUpdate(text: text)))
                 }
-                continue
-            }
-            if let object = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], object["method"] == nil {
-                if let id = (object["id"] as? NSNumber)?.intValue {
-                    if awaiting.contains(id) {
-                        responses[id] = object
-                    }
-                } else if let message = (object["error"] as? [String: Any])?["message"] as? String {
-                    serverError = message
+            } else if let id = (object["id"] as? NSNumber)?.intValue {
+                if awaiting.contains(id) {
+                    responses[id] = object
                 }
+            } else if let message = (object["error"] as? [String: Any])?["message"] as? String {
+                serverError = message
             }
         }
         condition.broadcast()

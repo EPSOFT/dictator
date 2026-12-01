@@ -142,6 +142,9 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
 - App Intents in Telegram (Shortcuts and Siri) cover ask, open chat, draft and unread count. Telegram no longer has an
   AppleScript dictionary.
 
+Mac MCP subprocesses use one JSON object per line. Dictator keeps partial lines between reads, scans incoming bytes
+for line endings, and decodes each complete line once before routing notifications and responses.
+
 ## What isolates the agent
 
 - Internet access is on by default: the VM gets a NAT network device so the agent can browse and download. Turn it off
