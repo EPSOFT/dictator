@@ -35,13 +35,44 @@ final class RememberedAnswersTests: XCTestCase {
         XCTAssertEqual(reopened.all.count, 2)
     }
 
-    func testForgetAsksAgain() {
+    func testForgetAsksAgain() throws {
         let confirmation = MacConfirmation(script: "gmail-trash", title: "Move this email to the trash?", text: "")
         let store = RememberedAnswers(url: url, journal: nil)
         store.remember(confirmation, allowed: true)
-        store.forget(confirmation.memoryKey!)
+        try store.forget(confirmation.memoryKey!)
         XCTAssertNil(store.answer(for: confirmation))
         XCTAssertNil(RememberedAnswers(url: url, journal: nil).answer(for: confirmation))
+    }
+
+    func testFailedForgetLeavesTheSavedAnswerVisibleAndCanBeRetried() throws {
+        let confirmation = MacConfirmation(script: "example", title: "Allow this action?", text: "")
+        let key = try XCTUnwrap(confirmation.memoryKey)
+        let file = url
+        let store = RememberedAnswers(url: file, journal: nil)
+        store.remember(confirmation, allowed: true)
+        let original = try Data(contentsOf: file)
+        let manager = FileManager.default
+        let moved = directory.appendingPathComponent("moved")
+        try manager.createDirectory(at: moved, withIntermediateDirectories: false)
+        let backup = moved.appendingPathComponent(file.lastPathComponent)
+        try manager.moveItem(at: file, to: backup)
+        try manager.createDirectory(at: file, withIntermediateDirectories: false)
+        let blocker = file.appendingPathComponent("blocker")
+        try Data([1]).write(to: blocker)
+        var changes = 0
+        store.onChange = { changes += 1 }
+
+        XCTAssertThrowsError(try store.forget(key))
+        XCTAssertEqual(store.all.map(\.key), [key])
+        XCTAssertEqual(changes, 0)
+        XCTAssertEqual(try Data(contentsOf: backup), original)
+
+        try manager.removeItem(at: file)
+        try manager.moveItem(at: backup, to: file)
+        try store.forget(key)
+        XCTAssertNil(store.answer(for: confirmation))
+        XCTAssertNil(RememberedAnswers(url: file, journal: nil).answer(for: confirmation))
+        XCTAssertEqual(changes, 1)
     }
 
     func testAnswerIsKeyedByKindAndTitle() {

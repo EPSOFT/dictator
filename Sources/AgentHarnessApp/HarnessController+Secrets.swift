@@ -8,8 +8,12 @@ extension HarnessController {
     }
 
     func forgetRememberedAnswer(_ key: String) {
-        harness?.rememberedAnswers.forget(key)
-        refreshRememberedAnswers()
+        do {
+            try harness?.rememberedAnswers.forget(key)
+            refreshRememberedAnswers()
+        } catch {
+            message = HarnessMessage.text(error)
+        }
     }
 
     func refreshSecrets() {

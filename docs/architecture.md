@@ -106,7 +106,8 @@ To add a plugin, a tool, a chat control or a Telegram action, see [CONTRIBUTING.
     MCP tools and Claude Code keep their own allow rule). The answer is keyed by the confirmation's kind and title, or by
     the host or exact address for guard web and network asks, and it is applied before any card goes to Telegram, the
     bot or the Mac. In Lockdown Mode a remembered allow is set aside and Dictator asks. Settings → Mac lists the
-    remembered answers with Forget.
+    remembered answers with Forget. An answer disappears after Dictator saves the change. If saving fails, the
+    answer stays listed and Settings shows the error so the user can retry.
 - Mac scripts (Settings → Mac Scripts) are fixed AppleScripts in `MacScripts.swift`. The agent only supplies values,
   which are validated (lengths, ranges, https links only) and passed as `osascript` arguments, never as code. Each
   script is Allow, Ask me or Never. Ask me shows an alert from Agent Harness with the exact values.

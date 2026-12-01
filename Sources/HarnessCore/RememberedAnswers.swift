@@ -43,34 +43,37 @@ public final class RememberedAnswers: @unchecked Sendable {
             return
         }
         let entry = Entry(key: key, script: confirmation.script, title: confirmation.title, allowed: allowed, at: Date())
-        lock.lock()
-        entries[key] = entry
-        let snapshot = Array(entries.values)
-        lock.unlock()
-        save(snapshot)
+        do {
+            try update { $0[key] = entry }
+        } catch {
+            journal?.log("confirm", "couldn't save the remembered answer")
+            return
+        }
         journal?.log("confirm", "\(confirmation.script): the user chose to \(allowed ? "always allow" : "never allow") “\(confirmation.title)”")
         onChange?()
     }
 
-    public func forget(_ key: String) {
-        lock.lock()
-        let removed = entries.removeValue(forKey: key)
-        let snapshot = Array(entries.values)
-        lock.unlock()
-        guard let removed else {
+    public func forget(_ key: String) throws {
+        guard let removed = try update({ $0.removeValue(forKey: key) }) else {
             return
         }
-        save(snapshot)
         journal?.log("confirm", "\(removed.script): forgot the remembered answer to “\(removed.title)”; Dictator asks again")
         onChange?()
     }
 
-    private func save(_ snapshot: [Entry]) {
-        guard let data = try? RememberedAnswers.encoder.encode(snapshot.sorted { $0.key < $1.key }) else {
-            return
+    @discardableResult
+    private func update<T>(_ change: (inout [String: Entry]) -> T) throws -> T {
+        lock.lock()
+        defer { lock.unlock() }
+        var updated = entries
+        let result = change(&updated)
+        if updated != entries {
+            let data = try RememberedAnswers.encoder.encode(updated.values.sorted { $0.key < $1.key })
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try data.write(to: url, options: .atomic)
+            entries = updated
         }
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? data.write(to: url, options: .atomic)
+        return result
     }
 
     private static let encoder: JSONEncoder = {
