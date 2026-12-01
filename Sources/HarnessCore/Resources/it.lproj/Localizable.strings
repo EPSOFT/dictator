@@ -1392,6 +1392,7 @@
 "phone.active" = "Account Bland attivo";
 "phone.pasteKey" = "Incolla la chiave API %1$@.";
 "phone.saveKey" = "Impossibile salvare la chiave nel Portachiavi: %1$@";
+"phone.connectionChanged" = "La connessione per le chiamate è cambiata prima dell’avvio. Avvia una nuova chiamata per riprovare.";
 "phone.notSetup" = "Le chiamate non sono configurate.";
 "phone.setupKey" = "Le chiamate non sono configurate. Chiedi di aggiungere una chiave API %1$@ in Dictator → Plugin → Chiamate.";
 "phone.goal" = "Indica l’obiettivo della chiamata.";

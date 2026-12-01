@@ -40,6 +40,7 @@ public final class PhoneCalls {
     private var settings: PhoneCallSettings
     private var active: Set<String> = []
     private var placing = 0
+    private var connectionRevision = 0
 
     public init(provider: PhoneCallProvider, readKey: @escaping () -> String?, writeKey: @escaping (String?) throws -> Void, url: URL?, journal: Journal?, now: @escaping () -> Date = Date.init) {
         self.provider = provider
@@ -133,7 +134,7 @@ public final class PhoneCalls {
         }
         return provider.validate(key: key).flatMap { summary in
             do {
-                try writeKey(key)
+                try storeKey(key)
             } catch {
                 return .failure(HarnessFailure(CoreL10n.message("phone.saveKey", error.localizedDescription)))
             }
@@ -142,9 +143,22 @@ public final class PhoneCalls {
         }
     }
 
-    public func disconnect() {
-        try? writeKey(nil)
+    @discardableResult
+    public func disconnect() -> Result<Void, HarnessFailure> {
+        do {
+            try storeKey(nil)
+        } catch {
+            return .failure(HarnessFailure(error))
+        }
         journal?.log("phone", "\(provider.title) disconnected; its key was removed from the Keychain")
+        return .success(())
+    }
+
+    private func storeKey(_ key: String?) throws {
+        try lock.withLock {
+            try writeKey(key)
+            connectionRevision &+= 1
+        }
     }
 
     public func setFrom(_ raw: String?) -> Result<String?, HarnessFailure> {
@@ -205,7 +219,8 @@ public final class PhoneCalls {
     }
 
     public func place(to raw: String, goal rawGoal: String, caller rawCaller: String?, firstSentence: String?, language: String?, voice: String?, maxMinutes: Int?, confirm: (MacConfirmation) -> Bool) -> Result<PhoneCallRecord, HarnessFailure> {
-        guard let key = readKey(), !key.isEmpty else {
+        let (storedKey, revision) = lock.withLock { (readKey(), connectionRevision) }
+        guard let key = storedKey, !key.isEmpty else {
             return .failure(HarnessFailure(CoreL10n.message("phone.setupKey", provider.title)))
         }
         let to: String
@@ -269,6 +284,9 @@ public final class PhoneCalls {
             journal?.log("phone", "calling \(PhoneNumbers.masked(to)) without asking: Ask before each call is off")
         }
         let request = PhoneCallRequest(to: to, task: PhoneCalls.task(goal: goal, caller: caller), firstSentence: opening, language: language, voice: voice, maxMinutes: minutes, from: from)
+        guard lock.withLock({ connectionRevision == revision }) else {
+            return .failure(HarnessFailure(CoreL10n.message("phone.connectionChanged")))
+        }
         return provider.start(request, key: key).map { id in
             let record = PhoneCallRecord(id: id, provider: provider.id, to: to, goal: goal, started: now(), ended: nil, status: "queued", minutes: nil, price: nil)
             lock.lock()

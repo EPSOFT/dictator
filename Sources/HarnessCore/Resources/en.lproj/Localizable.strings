@@ -1401,6 +1401,7 @@
 "phone.active" = "Bland account active";
 "phone.pasteKey" = "Paste the %1$@ API key.";
 "phone.saveKey" = "The key couldn't be saved in the Keychain: %1$@";
+"phone.connectionChanged" = "The Phone Calls connection changed before the call started. Start a new call to try again.";
 "phone.notSetup" = "Phone calls aren't set up.";
 "phone.setupKey" = "Phone calls aren't set up. Ask the user to add a %1$@ API key in Dictator → Plugins → Phone Calls.";
 "phone.goal" = "Say what the call is for (goal).";

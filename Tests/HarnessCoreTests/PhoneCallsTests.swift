@@ -277,6 +277,39 @@ final class PhoneCallsTests: XCTestCase {
         }
     }
 
+    func testDisconnectDuringConfirmationPreventsTheCallAfterReconnect() throws {
+        let (calls, provider) = make()
+        let cancelled = place(calls) { _ in
+            if case .failure = calls.disconnect() {
+                XCTFail("Expected disconnect to succeed")
+            }
+            XCTAssertFalse(calls.isConnected)
+            if case .failure = calls.connect(key: provider.validKey) {
+                XCTFail("Expected reconnect to succeed")
+            }
+            return true
+        }
+        XCTAssertThrowsError(try cancelled.get()) { error in
+            XCTAssertEqual((error as? HarnessFailure)?.message, CoreL10n.message("phone.connectionChanged").english)
+        }
+        XCTAssertEqual(provider.started.count, 0)
+        XCTAssertTrue(calls.history.isEmpty)
+
+        calls.setOptions(concurrentLimit: 1)
+        _ = try place(calls).get()
+        XCTAssertEqual(provider.started.count, 1)
+    }
+
+    func testFailedKeyRemovalReturnsAnError() {
+        let provider = FakePhoneProvider()
+        let calls = PhoneCalls(provider: provider, readKey: { provider.validKey }, writeKey: { _ in
+            throw HarnessFailure("The fixture key store is unavailable")
+        }, url: nil, journal: nil)
+
+        XCTAssertThrowsError(try calls.disconnect().get())
+        XCTAssertTrue(calls.isConnected)
+    }
+
     func testTheKeyIsValidatedBeforeItIsSaved() {
         let (calls, _) = make(key: nil)
         XCTAssertFalse(calls.isConnected)
