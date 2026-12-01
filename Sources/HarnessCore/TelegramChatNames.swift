@@ -71,15 +71,20 @@ public final class TelegramChatNames {
 
     private func load(account: String) {
         var names: [Name] = []
-        var failure: String?
+        var failed = false
+        var declined = false
         var slowest: TimeInterval = 0
-        for (action, params, key) in [("list_chats", ["limit": 100] as [String: Any], ""), ("list_contacts", ["limit": 500] as [String: Any], "contacts")] {
+        requests: for (action, params, key) in [("list_chats", ["limit": 100] as [String: Any], ""), ("list_contacts", ["limit": 500] as [String: Any], "contacts")] {
             let started = now()
             let outcome = call(action, params, account)
             slowest = max(slowest, now().timeIntervalSince(started))
             switch outcome {
             case let .failure(message):
-                failure = failure ?? message
+                failed = true
+                if message.hasPrefix("The user declined") {
+                    declined = true
+                    break requests
+                }
             case let .success(data):
                 let object = try? JSONSerialization.jsonObject(with: data)
                 let items = key.isEmpty ? object as? [[String: Any]] : (object as? [String: Any])?[key] as? [[String: Any]]
@@ -98,7 +103,6 @@ public final class TelegramChatNames {
                 unique.append(name)
             }
         }
-        let declined = failure?.hasPrefix("The user declined") == true
         let slow = slowest > TelegramChatNames.slowCall
         lock.lock()
         loading.remove(account)
@@ -107,12 +111,12 @@ public final class TelegramChatNames {
         } else if slow {
             pausedUntil[account] = now().addingTimeInterval(TelegramChatNames.slowPause)
         }
-        if failure == nil || !unique.isEmpty {
+        if !failed || !unique.isEmpty {
             loaded[account] = (unique, now())
         }
         lock.unlock()
         if declined {
-            journal?.log("client", "chat names for account \(account): Telegram declined the chat list; not asking again until Dictator restarts")
+            journal?.log("client", "chat names for account \(account): Telegram declined a name lookup; not asking again until Dictator restarts")
         } else if slow {
             journal?.log("client", "chat names for account \(account): a list took \(String(format: "%.1f", slowest)) s (a confirmation or a slow Telegram); not loading them again for \(Int(TelegramChatNames.slowPause / 3600)) hours")
         }

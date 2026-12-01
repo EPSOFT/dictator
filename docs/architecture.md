@@ -46,6 +46,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   and Telegram applies it with rules no setting can change:
   - secret chats and service notifications (777000) are never available;
   - blocked chats are refused.
+- The name lookup used for Telegram routing reads chats, then contacts. If the user declines either read,
+  the current lookup stops and automatic name refreshes for that account pause until Dictator restarts.
 - Widgets: ask for weather, a chart, a tracker or a game and the agent builds an interactive widget that appears right
   in the AI Assistant chat. Widgets are written in Loom (see "Loom widgets" below) and drawn natively by Telegram. Widgets
   can call back into the VM for live data (a refresh button), and the agent keeps each widget's source and handler
