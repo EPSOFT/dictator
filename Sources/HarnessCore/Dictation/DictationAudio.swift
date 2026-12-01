@@ -56,15 +56,18 @@ public enum DictationLevels {
 
     public static func blocks(_ samples: [Float], size: Int = blockSamples) -> [(rms: Float, peak: Float)] {
         stride(from: 0, to: samples.count, by: size).map { start in
-            let block = samples[start..<min(start + size, samples.count)]
-            var squares: Float = 0
-            var peak: Float = 0
-            for sample in block {
-                squares += sample * sample
-                peak = max(peak, abs(sample))
-            }
-            return ((squares / Float(block.count)).squareRoot(), peak)
+            level(of: samples[start..<min(start + size, samples.count)])
         }
+    }
+
+    fileprivate static func level(of block: ArraySlice<Float>) -> (rms: Float, peak: Float) {
+        var squares: Float = 0
+        var peak: Float = 0
+        for sample in block {
+            squares += sample * sample
+            peak = max(peak, abs(sample))
+        }
+        return ((squares / Float(block.count)).squareRoot(), peak)
     }
 }
 
@@ -103,10 +106,12 @@ public final class DictationMeter: @unchecked Sendable {
     }
 
     public func ingest(_ samples: [Float], endingAt end: UInt64) {
-        let blocks = DictationLevels.blocks(samples)
-        guard let last = blocks.last else {
+        guard !samples.isEmpty else {
             return
         }
+        let size = DictationLevels.blockSamples
+        let start = (samples.count - 1) / size * size
+        let last = DictationLevels.level(of: samples[start...])
         publish(DictationMeterReading(rms: last.rms, peak: last.peak, at: end))
     }
 }
@@ -295,11 +300,8 @@ public struct DictationClipRecorder {
         let gap = ring.lastGap
         var events: [DictationClipEvent] = []
         for id in active.keys.sorted() {
-            guard var clip = active[id] else {
-                continue
-            }
             if !gapless {
-                if clip.through != nil, let event = complete(id, now: start, force: true) {
+                if let event = complete(id, now: start, force: true) {
                     events.append(event)
                 } else {
                     active[id] = nil
@@ -307,12 +309,12 @@ public struct DictationClipRecorder {
                 }
                 continue
             }
-            if clip.through != nil, gap > Self.tailGap, let event = complete(id, now: start, force: true) {
+            if gap > Self.tailGap, let event = complete(id, now: start, force: true) {
                 events.append(event)
                 continue
             }
-            if clip.samples.isEmpty && end == nil {
-                clip.start = start
+            if end == nil, active[id]?.samples.isEmpty == true {
+                active[id]?.start = start
             }
             var fresh = samples
             if let end, start > end {
@@ -320,8 +322,7 @@ public struct DictationClipRecorder {
             } else if let end, start < end {
                 fresh = Array(samples.dropFirst(min(DictationAudioFormat.samples(nanoseconds: end - start), samples.count)))
             }
-            clip.samples += fresh
-            active[id] = clip
+            active[id]?.samples.append(contentsOf: fresh)
             if !fresh.isEmpty {
                 events.append(.samples(id, fresh))
             }

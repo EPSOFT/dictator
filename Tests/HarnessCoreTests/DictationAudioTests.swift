@@ -68,6 +68,44 @@ final class DictationAudioTests: XCTestCase {
         XCTAssertEqual(early.samples.count, 1_600)
     }
 
+    func testMeterUsesTheLastAlignedBlockAndKeepsItsReadingOnEmptyInput() throws {
+        let meter = DictationMeter()
+        meter.ingest([], endingAt: 0)
+        XCTAssertNil(meter.reading(now: 0))
+
+        for count in [1, 159, 160, 161, 319, 320, 321, 1_024] {
+            let samples = (0..<count).map { Float($0 - 200) / 400 }
+            let expected = try XCTUnwrap(DictationLevels.blocks(samples).last)
+            let end = UInt64(count) * ms
+            meter.ingest(samples, endingAt: end)
+            let reading = try XCTUnwrap(meter.reading(now: end))
+            XCTAssertEqual(reading.rms, expected.rms)
+            XCTAssertEqual(reading.peak, expected.peak)
+            XCTAssertEqual(reading.at, end)
+            meter.ingest([], endingAt: end + ms)
+            XCTAssertEqual(meter.reading(now: end + ms), reading)
+        }
+    }
+
+    func testOverlappingClipsKeepTheirOwnSamplesAndEarlierSnapshots() {
+        var recorder = DictationClipRecorder()
+        let base = DictationClock.second
+        let first = [Float](repeating: 0.25, count: 160)
+        let second = [Float](repeating: 0.5, count: 160)
+        let third = [Float](repeating: -0.5, count: 160)
+        _ = recorder.begin(1, from: base)
+        _ = recorder.ingest(first, at: base)
+        let snapshot = recorder.samples(1)
+        _ = recorder.begin(2, from: base + 10 * ms)
+        XCTAssertNil(recorder.finish(1, releasedAt: base + 10 * ms, through: base + 20 * ms, deadline: base + 30 * ms))
+
+        let clip = DictationClip(id: 1, start: base, samples: first + second, tailSamples: second.count)
+        XCTAssertEqual(recorder.ingest(second, at: base + 10 * ms), [.samples(1, second), .finished(clip), .samples(2, second)])
+        XCTAssertEqual(recorder.ingest(third, at: base + 20 * ms), [.samples(2, third)])
+        XCTAssertEqual(recorder.samples(2), second + third)
+        XCTAssertEqual(snapshot, first)
+    }
+
     func testGapsUpToTwoSecondsAreFilledWithSilenceAndLongerOnesFail() {
         var recorder = DictationClipRecorder()
         let base = DictationClock.second
