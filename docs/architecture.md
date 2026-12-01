@@ -127,6 +127,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   Dictator records the job as stopped and skips launching the local helper.
 - While there are unfinished video or audio uploads on the Mac, the media tool checks for abandoned chunks every
   15 minutes. Chunks older than one hour are eligible for removal even if no new upload starts.
+- Temporary chats can use the Telegram phrasebook for direct replies. Their requests do not add phrases,
+  increment phrase usage, or contribute language observations.
 - Tool learning: the harness watches every turn's tool calls through the proxy.
   - **Shortcuts.** Calls that worked are kept as shortcuts (`recipes.json`), and a similar request gets them up front, so it skips searching for and describing tools.
   - **Lessons.** A failed call becomes a lesson (`tool-learning.json`): a fix lesson when a later, similar call to the same tool got past the error, and a pitfall lesson once the same error repeats. Lessons are keyed by tool and error, and a new sighting updates the entry instead of rewriting it. Hermes's `<untrusted_tool_result>` wrapper is removed before a result is judged.

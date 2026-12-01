@@ -432,19 +432,21 @@ public final class ClientServer {
             let plain = !attached && settingGoal == nil && object["plan"] as? Bool != true && (object["agent"] == nil || object["agent"] is NSNull) && !EvalChats.contains(chat)
             var gate: RouteGate?
             if plain, let broker, hooks.telegramFastPath(), goals?.goal(chat: chat) == nil {
-                noteLanguage(text, chat: chat, broker: broker)
+                if !temporary {
+                    noteLanguage(text, chat: chat, broker: broker)
+                }
                 let builtIn = TelegramFastPath.intent(text) ?? TelegramVocabulary.instantUnread(text)
                 let learned = builtIn == nil ? phrasebookIntent(text, chat: chat) : nil
                 if let intent = builtIn ?? learned?.intent {
                     if !(intent.isBare && mayAnswer(.answer(intent), text: text, names: []) == nil), answerFromTelegram(intent, chat: chat, broker: broker, transcript: transcript, stream: object["stream"] as? Bool == true, writer: writer, sortedBy: learned == nil ? nil : ClientServer.phrasebookLabel, temporary: temporary) {
-                        if let learned {
+                        if !temporary, let learned {
                             phrasebook?.used(learned.key)
                         }
                         return
                     }
                 } else if object["stream"] as? Bool == true, PlanMode.task(text) == nil {
                     if let names = routeCandidate(text, chat: chat) {
-                        gate = routeAlongside(text, names: names, chat: chat, broker: broker)
+                        gate = routeAlongside(text, names: names, chat: chat, broker: broker, temporary: temporary)
                     }
                 } else if let routed = routedDecision(text, chat: chat), case let .answer(intent) = routed.decision, answerFromTelegram(intent, chat: chat, broker: broker, transcript: transcript, stream: object["stream"] as? Bool == true, writer: writer, sortedBy: routed.model, temporary: temporary, learning: (text, routed.names)) {
                     return
@@ -1049,7 +1051,7 @@ public final class ClientServer {
         }
     }
 
-    func routeAlongside(_ text: String, names: [String], chat: String, broker: ActionBroker) -> RouteGate {
+    func routeAlongside(_ text: String, names: [String], chat: String, broker: ActionBroker, temporary: Bool) -> RouteGate {
         let gate = RouteGate()
         let finish = beginRouting(chat)
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
@@ -1069,7 +1071,9 @@ public final class ClientServer {
                 switch TelegramFastPath.run(intent, call: self.telegramCall(chat: chat, broker: broker, quiet: true)) {
                 case let .answered(reply):
                     answer = (reply, routed.model)
-                    self.learnPhrase(text, intent: intent, names: names, chat: chat)
+                    if !temporary {
+                        self.learnPhrase(text, intent: intent, names: names, chat: chat)
+                    }
                 case let .declined(reason):
                     outcome += " but reading Telegram didn't work (\(reason))"
                 }
@@ -1184,7 +1188,7 @@ public final class ClientServer {
             return false
         case let .answered(reply):
             journal.log("client", "chat \(chat): answered from Telegram directly (\(reply.actions) Telegram call\(reply.actions == 1 ? "" : "s"), \(milliseconds) ms, \(model.map { "sorted by the \($0)" } ?? "no model"))")
-            if let learning {
+            if !temporary, let learning {
                 learnPhrase(learning.text, intent: intent, names: learning.names, chat: chat)
             }
             hooks.link()?.addNote(reply.note, for: chat)

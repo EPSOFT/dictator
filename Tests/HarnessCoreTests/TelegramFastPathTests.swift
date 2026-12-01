@@ -516,6 +516,40 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertTrue(String(decoding: next.body, as: UTF8.self).contains("showed them 100 messages"), "the agent learns what the user was shown, so a follow-up has context")
     }
 
+    func testTemporaryDirectReadsLeaveTheSavedPhrasebookUntouched() throws {
+        let hermes = FakeHermes()
+        hermes.hang = true
+        let link = AgentLink(apiKey: "", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
+        XCTAssertTrue(link.waitUntilReady(timeout: 5))
+        let (broker, app, _) = fakeTelegram(messages: 20)
+        defer { app.stop() }
+        let (server, path) = try server(broker: broker, link: link, route: { _ in
+            #"{"action": "messages", "chat": 1, "count": 10}"#
+        })
+        defer { server.stop() }
+        for stream in [false, true] {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: file) }
+            server.phrasebook = TelegramPhrasebook(url: file)
+
+            func read(temporary: Bool) throws {
+                let response = try UnixSocketClient.request(socket: path, method: "POST", path: "/v1/message", json: [
+                    "chat": temporary ? "1-1-1" : "1-1", "text": "покажи последние 10 сообщений из Work", "temporary": temporary, "stream": stream
+                ])
+                let final = try XCTUnwrap(response.body.split(separator: 10).last)
+                let body = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(final)) as? [String: Any])
+                XCTAssertEqual(body["direct"] as? Bool, true)
+            }
+
+            try read(temporary: true)
+            XCTAssertTrue(TelegramPhrasebook(url: file).phrases.isEmpty)
+            try read(temporary: false)
+            let saved = try XCTUnwrap(TelegramPhrasebook(url: file).phrases.first)
+            try read(temporary: true)
+            XCTAssertEqual(TelegramPhrasebook(url: file).phrases, [saved])
+        }
+    }
+
     func testARequestTheRouterSortedOnceIsAnsweredWithoutAModelNextTime() throws {
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
