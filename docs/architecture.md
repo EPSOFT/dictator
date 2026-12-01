@@ -86,6 +86,8 @@ To add a plugin, a tool, a chat control or a Telegram action, see [CONTRIBUTING.
     `files`; captions are the owner's own words; locations, places, contacts (with the vCard), polls and dice become
     short text notes. An album is one message: its parts are collected until 0.8 s pass without a new one or another
     message arrives. A file over the limit gets a clear reply; the rest of the message still runs.
+  - Dictator strips Unicode directional controls from attachment names on intake and from filenames prepared for
+    outgoing bot uploads. This prevents a filename from overriding the display order of its extension.
   - What the agent sends to that chat comes to the bot too: `send_file` as a photo, voice note, audio, video, GIF or
     document (multipart upload; a photo Telegram refuses goes as a document; a caption over 1024 characters follows
     as text), widgets as a short note that only Telegram on the Mac can show them, and timers, automations and app

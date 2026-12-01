@@ -51,8 +51,10 @@ public final class UploadStore {
     }
 
     public static func fileName(_ name: String) -> String {
-        let base = (name as NSString).lastPathComponent.replacingOccurrences(of: "/", with: "_").trimmingCharacters(in: .whitespacesAndNewlines)
-        let clean = String(base.filter { !$0.isNewline && $0 != "\0" }.prefix(120))
+        let base = (name as NSString).lastPathComponent.replacingOccurrences(of: "/", with: "_")
+        let scalars = base.unicodeScalars.filter { !$0.properties.isBidiControl }
+        let trimmed = String(scalars).trimmingCharacters(in: .whitespacesAndNewlines)
+        let clean = String(trimmed.filter { !$0.isNewline && $0 != "\0" }.prefix(120))
         return clean.isEmpty || clean.hasPrefix(".") ? "file" + clean : clean
     }
 

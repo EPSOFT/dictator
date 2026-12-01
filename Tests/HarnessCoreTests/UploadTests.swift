@@ -25,6 +25,23 @@ final class UploadTests: XCTestCase {
         XCTAssertEqual(UploadStore.fileName(""), "file")
     }
 
+    func testAttachmentNamesDropBidirectionalControls() {
+        let controls = "\u{061C}\u{200E}\u{200F}\u{202A}\u{202B}\u{202C}\u{202D}\u{202E}\u{2066}\u{2067}\u{2068}\u{2069}"
+        let store = UploadStore()
+        for control in controls.unicodeScalars {
+            let upload = store.add(name: "notes\(control).txt", mimeType: "text/plain", data: Data())
+            XCTAssertEqual(upload.name, "notes.txt")
+        }
+        XCTAssertEqual(UploadStore.fileName(controls), "file")
+        XCTAssertEqual(UploadStore.fileName("\u{2067} .notes"), "file.notes")
+    }
+
+    func testAttachmentNamesPreserveMultilingualTextAndEmoji() {
+        for name in ["ملخص.txt", "סיכום.txt", "cafe\u{301}.txt", "👩\u{200D}💻.txt"] {
+            XCTAssertEqual(Array(UploadStore.fileName(name).utf8), Array(name.utf8))
+        }
+    }
+
     func testParseValidatesFiles() {
         XCTAssertEqual(try UploadStore.parse(nil).get().count, 0)
         let files = try? UploadStore.parse([["name": "a.txt", "mime_type": "text/plain", "data": Data("hi".utf8).base64EncodedString()]]).get()
