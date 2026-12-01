@@ -94,9 +94,9 @@ public enum HarnessPlugins {
     }
 
     static let whisperServer = #"""
+import io
 import json
 import os
-import tempfile
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -135,10 +135,10 @@ def run(audio, languages):
     return " ".join(segment.text.strip() for segment in segments).strip(), info.language
 
 
-def decode(path):
+def decode(source):
     chunks = []
     resampler = av.audio.resampler.AudioResampler(format="s16", layout="mono", rate=16000)
-    with av.open(path) as container:
+    with av.open(source) as container:
         for frame in container.decode(container.streams.audio[0]):
             for output in resampler.resample(frame):
                 chunks.append(output.to_ndarray().reshape(-1))
@@ -172,15 +172,13 @@ class Handler(BaseHTTPRequestHandler):
         if length <= 0 or length > LIMIT:
             return self.reply(413, {"error": "audio must be between 1 byte and 25 MB"})
         data = self.rfile.read(length)
-        with tempfile.NamedTemporaryFile(suffix=".audio") as handle:
-            handle.write(data)
-            handle.flush()
-            try:
-                audio = decode(handle.name)
-                with LOCK:
-                    text, language = run(audio, candidates(url.query))
-            except Exception as error:
-                return self.reply(422, {"error": "could not decode the audio: %s" % error})
+        try:
+            with io.BytesIO(data) as source:
+                audio = decode(source)
+            with LOCK:
+                text, language = run(audio, candidates(url.query))
+        except Exception as error:
+            return self.reply(422, {"error": "could not decode the audio: %s" % error})
         self.reply(200, {"text": text, "language": language})
 
     def log_message(self, *args):
