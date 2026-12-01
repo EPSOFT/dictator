@@ -171,7 +171,8 @@ public final class PendingRequests {
         guard !stale.isEmpty else {
             return []
         }
-        entries.removeAll { entry in stale.contains { $0.id == entry.id } }
+        let staleIDs = Set(stale.map(\.id))
+        entries.removeAll { staleIDs.contains($0.id) }
         saveLocked()
         return stale
     }

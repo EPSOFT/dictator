@@ -156,6 +156,30 @@ final class PendingRequestsTests: XCTestCase {
         XCTAssertEqual(pending.all.first?.retryAt, now.addingTimeInterval(10))
     }
 
+    func testExpirationKeepsWaitingAndReplayingRequestsInOrderOnDisk() throws {
+        let url = temporaryFile()
+        defer { try? FileManager.default.removeItem(at: url) }
+        let now = Date()
+        let cutoff = now.addingTimeInterval(-PendingRequests.maxAge)
+        func entry(_ id: String, received: Date, attempts: Int = 0) -> PendingRequests.Entry {
+            return PendingRequests.Entry(id: id, chat: "fixture", key: "fixture", text: id, remember: true, received: received, attempts: attempts)
+        }
+        let entries = [
+            entry("old", received: cutoff),
+            entry("replaying", received: cutoff.addingTimeInterval(5)),
+            entry("spent", received: now, attempts: PendingRequests.maxAttempts),
+            entry("waiting", received: now),
+            entry("last", received: cutoff)
+        ]
+        try JSONEncoder().encode(entries).write(to: url)
+        let pending = PendingRequests(url: url, journal: Journal(url: nil))
+        XCTAssertEqual(pending.claim(now: now)?.id, "replaying")
+
+        XCTAssertEqual(pending.takeStale(now: now.addingTimeInterval(10)).map(\.id), ["old", "spent", "last"])
+        XCTAssertEqual(pending.all.map(\.id), ["replaying", "waiting"])
+        XCTAssertEqual(PendingRequests(url: url, journal: Journal(url: nil)).all.map(\.id), ["replaying", "waiting"])
+    }
+
     func testAMessageThatWaitedTooLongOrRanOutOfTriesGetsAResendNote() throws {
         let url = temporaryFile()
         defer { try? FileManager.default.removeItem(at: url) }
