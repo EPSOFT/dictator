@@ -68,13 +68,35 @@ public struct TableCard {
         return !values.isEmpty && values.allSatisfy { Double($0.replacingOccurrences(of: ",", with: "").replacingOccurrences(of: "%", with: "")) != nil }
     }
 
+    private static func fittingRows(_ rows: [[String]], budget: Int) -> [[String]] {
+        guard !rows.isEmpty else { return rows }
+        if let encoded = try? JSONSerialization.data(withJSONObject: rows), encoded.count <= budget {
+            return rows
+        }
+
+        var counts = [rows.count]
+        while let last = counts.last, last > 0 {
+            counts.append(last - max(1, last / 10))
+        }
+        var tooLarge = 0
+        var fits = counts.count - 1
+        while fits - tooLarge > 1 {
+            let middle = tooLarge + (fits - tooLarge) / 2
+            let candidate = Array(rows.prefix(counts[middle]))
+            if let encoded = try? JSONSerialization.data(withJSONObject: candidate), encoded.count <= budget {
+                fits = middle
+            } else {
+                tooLarge = middle
+            }
+        }
+        return Array(rows.prefix(counts[fits]))
+    }
+
     public var state: [String: Any] {
         let width = self.width
-        var shown = Array(rows.prefix(TableCard.maxRows)).map { row in (0..<width).map { $0 < row.count ? TableCard.cell(row[$0]) : "" } }
+        let prepared = rows.prefix(TableCard.maxRows).map { row in (0..<width).map { $0 < row.count ? TableCard.cell(row[$0]) : "" } }
         let budget = LoomWidget.maxStateBytes - 2_048 - title.utf8.count - note.utf8.count - columns.joined().utf8.count
-        while !shown.isEmpty, ((try? JSONSerialization.data(withJSONObject: shown))?.count ?? .max) > budget {
-            shown.removeLast(max(1, shown.count / 10))
-        }
+        let shown = TableCard.fittingRows(prepared, budget: budget)
         let header = columns.contains(where: { !$0.isEmpty }) ? (0..<width).map { $0 < columns.count ? TableCard.text(columns[$0]) : "" } : []
         return [
             "title": title.isEmpty ? "\(rows.count) items" : title,
