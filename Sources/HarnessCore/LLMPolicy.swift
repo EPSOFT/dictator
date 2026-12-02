@@ -285,6 +285,11 @@ public final class UsageCounter {
         return object["count"] as? Int ?? 0
     }
 
+    func usedToday(now: Date = Date()) -> Int {
+        let today = UsageCounter.dayString(now)
+        return lock.withLock { day == today ? count : 0 }
+    }
+
     public func consume(now: Date = Date()) -> (allowed: Bool, count: Int) {
         lock.lock()
         defer { lock.unlock() }

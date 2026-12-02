@@ -51,6 +51,9 @@ the VM; Hermes' own `memory` is always left out because the shared memory servic
 `serviceTier priority` (faster steps that use the plan's limits faster; it turns itself off if the plan refuses it)
 and `verbosity`.
 
+While the agent is running, Settings and status show today's request count from the running limit counter.
+When the agent is stopped, they read the last saved count.
+
 ## Agents working together
 
 Custom agents are named specialists with their own memory. Any agent can ask another (`ask_agent`), ask several in

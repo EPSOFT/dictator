@@ -97,7 +97,8 @@ extension Harness {
     }
 
     public var requestsToday: Int {
-        return UsageCounter.usedToday(url: paths.usage)
+        let proxy = stateLock.withLock { currentProxy }
+        return proxy?.requestsToday ?? UsageCounter.usedToday(url: paths.usage)
     }
 
     public func setDailyLimit(_ value: Int) throws {

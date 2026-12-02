@@ -696,6 +696,8 @@ public final class ProxyServer {
         return name.isEmpty ? "" : " from \(name)"
     }
 
+    var requestsToday: Int { usage.usedToday() }
+
     public func updateDailyLimit(_ value: Int) {
         usage.updateLimit(value)
         journal.log("llm", "daily limit is now \(value) requests")
