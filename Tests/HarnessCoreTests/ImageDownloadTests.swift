@@ -170,3 +170,26 @@ final class SeedDiskTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.cache.appendingPathComponent("seed").path), "the staging folder is removed")
     }
 }
+
+final class ImageToolErrorTests: XCTestCase {
+    func testAFailedToolSaysWhyInTheSetupError() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tool-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let store = ImageStore(paths: HarnessPaths(root: root), journal: Journal(url: nil))
+        let missing = root.appendingPathComponent("missing.tar.xz").path
+        XCTAssertThrowsError(try store.run("/usr/bin/tar", ["-xJf", missing, "-C", root.path])) { error in
+            guard case let .provisioning(message)? = error as? HarnessError else {
+                return XCTFail("\(error)")
+            }
+            XCTAssertTrue(message.hasPrefix("/usr/bin/tar exited with 1: tar: "), message)
+            XCTAssertTrue(message.contains("missing.tar.xz"), message)
+        }
+        XCTAssertThrowsError(try store.run("/usr/bin/false", [])) { error in
+            guard case let .provisioning(message)? = error as? HarnessError else {
+                return XCTFail("\(error)")
+            }
+            XCTAssertEqual(message, "/usr/bin/false exited with 1", "a tool that prints nothing keeps the plain message")
+        }
+    }
+}

@@ -1737,6 +1737,7 @@
 "diagnostic.imageStore.returned" = "%1$@ returned %2$@";
 "diagnostic.imageStore.was.stopped.by.signal.before.it.finished.it.runs.again.on.the.next.start" = "%1$@ was stopped by signal %2$@ before it finished; it runs again on the next start";
 "diagnostic.imageStore.exited.with" = "%1$@ exited with %2$@";
+"diagnostic.imageStore.exited.with.detail" = "%1$@ exited with %2$@: %3$@";
 "diagnostic.responsesBridge.your.chatgpt.plan.s.usage.limit.for.dictator.is.reached.see.chatgpt.settings.usage.or.switch.to.another.provider.in.dictator.model" = "Your ChatGPT plan's usage limit for Dictator is reached. See ChatGPT → Settings → Usage, or switch to another provider in Dictator → Model.";
 "diagnostic.responsesBridge.this.chatgpt.account.can.t.use.its.plan.in.other.apps.it.needs.chatgpt.plus.or.pro" = "This ChatGPT account can't use its plan in other apps. It needs ChatGPT Plus or Pro.";
 "diagnostic.responsesBridge.chatgpt.plan.usage.is.temporarily.unavailable.try.again.in.a.minute" = "ChatGPT plan usage is temporarily unavailable. Try again in a minute.";

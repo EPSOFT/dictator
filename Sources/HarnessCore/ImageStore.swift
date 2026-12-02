@@ -186,17 +186,28 @@ public struct ImageStore {
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }
 
-    private func run(_ tool: String, _ arguments: [String]) throws {
+    func run(_ tool: String, _ arguments: [String]) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
+        let errors = Pipe()
+        process.standardError = errors
         try process.run()
+        let errorOutput = errors.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         if process.terminationReason == .uncaughtSignal {
             throw HarnessError.provisioning("\(tool) was stopped by signal \(process.terminationStatus) before it finished; it runs again on the next start")
         }
         guard process.terminationStatus == 0 else {
-            throw HarnessError.provisioning("\(tool) exited with \(process.terminationStatus)")
+            let reason = String(decoding: errorOutput, as: UTF8.self)
+                .split(whereSeparator: \.isNewline)
+                .lazy
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .first { !$0.isEmpty }
+            guard let reason else {
+                throw HarnessError.provisioning("\(tool) exited with \(process.terminationStatus)")
+            }
+            throw HarnessError.provisioning("\(tool) exited with \(process.terminationStatus): \(reason.prefix(300))")
         }
     }
 }

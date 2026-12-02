@@ -1728,6 +1728,7 @@
 "diagnostic.imageStore.returned" = "%1$@ повернув %2$@";
 "diagnostic.imageStore.was.stopped.by.signal.before.it.finished.it.runs.again.on.the.next.start" = "%1$@ зупинено сигналом %2$@ до завершення. Повтор під час наступного запуску";
 "diagnostic.imageStore.exited.with" = "%1$@ завершився з кодом %2$@";
+"diagnostic.imageStore.exited.with.detail" = "%1$@ завершився з кодом %2$@: %3$@";
 "diagnostic.responsesBridge.your.chatgpt.plan.s.usage.limit.for.dictator.is.reached.see.chatgpt.settings.usage.or.switch.to.another.provider.in.dictator.model" = "Ліміт використання плану ChatGPT у Dictator вичерпано. Відкрийте ChatGPT → Параметри → Використання або змініть провайдера в Dictator → Модель.";
 "diagnostic.responsesBridge.this.chatgpt.account.can.t.use.its.plan.in.other.apps.it.needs.chatgpt.plus.or.pro" = "Цей обліковий запис ChatGPT не підтримує використання плану в інших застосунках. Потрібен ChatGPT Plus або Pro.";
 "diagnostic.responsesBridge.chatgpt.plan.usage.is.temporarily.unavailable.try.again.in.a.minute" = "Використання плану ChatGPT тимчасово недоступне. Спробуйте за хвилину.";

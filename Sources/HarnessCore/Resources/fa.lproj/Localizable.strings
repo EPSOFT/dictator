@@ -1728,6 +1728,7 @@
 "diagnostic.imageStore.returned" = "%1$@ مقدار %2$@ را برگرداند";
 "diagnostic.imageStore.was.stopped.by.signal.before.it.finished.it.runs.again.on.the.next.start" = "%1$@ پیش از پایان با سیگنال %2$@ متوقف شد؛ در راه‌اندازی بعدی دوباره اجرا می‌شود";
 "diagnostic.imageStore.exited.with" = "%1$@ با کد %2$@ پایان یافت";
+"diagnostic.imageStore.exited.with.detail" = "%1$@ با کد %2$@ پایان یافت: %3$@";
 "diagnostic.responsesBridge.your.chatgpt.plan.s.usage.limit.for.dictator.is.reached.see.chatgpt.settings.usage.or.switch.to.another.provider.in.dictator.model" = "سقف استفاده از طرح ChatGPT در Dictator پر شده است. به ChatGPT ← تنظیمات ← میزان استفاده بروید یا در Dictator ← مدل، ارائه‌دهنده را عوض کنید.";
 "diagnostic.responsesBridge.this.chatgpt.account.can.t.use.its.plan.in.other.apps.it.needs.chatgpt.plus.or.pro" = "این حساب ChatGPT نمی‌تواند از طرحش در برنامه‌های دیگر استفاده کند. ChatGPT Plus یا Pro لازم است.";
 "diagnostic.responsesBridge.chatgpt.plan.usage.is.temporarily.unavailable.try.again.in.a.minute" = "استفاده از طرح ChatGPT موقتاً ممکن نیست. یک دقیقهٔ دیگر دوباره تلاش کنید.";
