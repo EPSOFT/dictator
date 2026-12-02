@@ -1952,7 +1952,7 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
     }
 
     private func updateTicker() {
-        let wanted = ((section == .overview && home.ticks) || (section == .plugins && plugins.ticks) || (section == .dictation && dictation.ticks) || (section == .updates && controller.appUpdateLastCheck != nil)) && window.isVisible
+        let wanted = ((section == .overview && home.ticks) || (section == .plugins && plugins.ticks) || (section == .dictation && dictation.ticks) || (section == .updates && controller.appUpdateLastCheck != nil)) && window.isVisible && window.occlusionState.contains(.visible)
         if wanted, ticker == nil {
             ticker = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated {

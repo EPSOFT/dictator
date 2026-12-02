@@ -71,6 +71,7 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   agent's hooks clears only the batches owned by those hooks.
 - The Computer overview waits for the current VM stats request before starting another poll and discards results from a previous VM run.
 - A plugin install completes only after Dictator saves its registration. If registration fails, Dictator reports that failure and ends the current startup attempt.
+- Settings refreshes time-sensitive labels once per second while its window is visible. The ticker pauses when the window is fully covered and refreshes the page when it becomes visible again.
 - Background tasks: ask the agent to do something in the background and keep chatting. It runs in its own session
   and the report appears in the AI Assistant chat when it's done. When a task reaches the restart limit,
   Dictator saves its failed state before notifying Telegram, and the task list stays readable while the
