@@ -61,6 +61,32 @@ final class ToolLearningTests: XCTestCase {
         XCTAssertTrue(trajectory.user.hasSuffix("last messages from Mom"))
     }
 
+    func testOneSnapshotCanFeedBothCompletionLearners() throws {
+        let request = "Read the sample summary"
+        let calls = [
+            bridged("read", "mcp__telegram__get_messages", #"{"chat":"Sample","limit":10}"#, ok),
+            bridged("lookup", "tool_search", #"{"query":"sample"}"#, ok),
+            bridged("check", "mcp__telegram__get_messages", #"{"chat":"Sample","limit":20}"#, limitError)
+        ]
+        let payload = body(user: request, calls: calls)
+        let snapshot = try XCTUnwrap(ToolTurnSnapshot(payload))
+        let recipes = TurnRecipes(url: nil)
+        let learning = ToolLearning(url: nil, recipes: recipes, catalog: [:])
+        recipes.note(snapshot)
+        learning.note(snapshot)
+        learning.finish(chat: "fixture", request: request)
+        recipes.learn(chat: "fixture", request: request)
+
+        let recipe = try XCTUnwrap(recipes.all.first)
+        XCTAssertEqual(recipe.request, request)
+        XCTAssertEqual(recipe.steps.count, 1)
+        XCTAssertTrue(recipe.steps[0].arguments.contains("10"))
+        XCTAssertEqual(learning.profiles["telegram_get_messages"]?.calls, 2)
+        XCTAssertEqual(learning.profiles["telegram_get_messages"]?.failures, 1)
+        XCTAssertNil(learning.profiles["tool_search"])
+        XCTAssertNil(ToolTurnSnapshot(Data("[]".utf8)))
+    }
+
     func testErrorSignaturesIgnoreNumbersAndQuotedValues() {
         XCTAssertEqual(ToolLearning.signature("Limit must be at most 100, got 500"), ToolLearning.signature("limit must be at most 100, got 7"))
         XCTAssertEqual(ToolLearning.signature("no chat named \"Mom\""), ToolLearning.signature("no chat named \"Dad's group\""))

@@ -79,7 +79,13 @@ public final class TurnRecipes {
     }
 
     public func note(body: Data) {
-        guard let parsed = TurnRecipes.parse(body), !parsed.steps.isEmpty else {
+        guard let turn = ToolTurnSnapshot(body) else { return }
+        note(turn)
+    }
+
+    func note(_ turn: ToolTurnSnapshot) {
+        let parsed = TurnRecipes.parse(turn)
+        guard !parsed.steps.isEmpty else {
             return
         }
         lock.lock()
@@ -242,21 +248,14 @@ public final class TurnRecipes {
     }
 
     static func parse(_ body: Data) -> (user: String, steps: [RecipeStep])? {
-        guard let chat = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let messages = chat["messages"] as? [[String: Any]], let userIndex = messages.lastIndex(where: { $0["role"] as? String == "user" }) else {
-            return nil
-        }
-        let user = ToolIO.text(messages[userIndex]["content"])
-        let turn = messages[userIndex...].dropFirst()
-        var outputs: [String: String] = [:]
-        for message in turn where message["role"] as? String == "tool" {
-            if let id = message["tool_call_id"] as? String {
-                outputs[id] = ToolIO.text(message["content"])
-            }
-        }
+        return ToolTurnSnapshot(body).map { parse($0) }
+    }
+
+    private static func parse(_ turn: ToolTurnSnapshot) -> (user: String, steps: [RecipeStep]) {
         var steps: [RecipeStep] = []
-        for message in turn where message["role"] as? String == "assistant" {
+        for message in turn.messages where message["role"] as? String == "assistant" {
             for call in message["tool_calls"] as? [[String: Any]] ?? [] {
-                guard let id = call["id"] as? String, let function = call["function"] as? [String: Any], let name = function["name"] as? String, let output = outputs[id] else {
+                guard let id = call["id"] as? String, let function = call["function"] as? [String: Any], let name = function["name"] as? String, let output = turn.outputs[id] else {
                     continue
                 }
                 let arguments = compact(function["arguments"] as? String ?? "")
@@ -269,7 +268,7 @@ public final class TurnRecipes {
                 }
             }
         }
-        return (user, Array(steps.prefix(maximumSteps)))
+        return (turn.user, Array(steps.prefix(maximumSteps)))
     }
 
     static func compact(_ arguments: String) -> String {

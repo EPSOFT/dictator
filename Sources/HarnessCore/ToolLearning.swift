@@ -139,7 +139,13 @@ public final class ToolLearning {
     }
 
     public func note(body: Data) {
-        guard let trajectory = ToolLearning.parse(body), !trajectory.calls.isEmpty || trajectory.lookups > 0 else {
+        guard let turn = ToolTurnSnapshot(body) else { return }
+        note(turn)
+    }
+
+    func note(_ turn: ToolTurnSnapshot) {
+        let trajectory = ToolLearning.parse(turn)
+        guard !trajectory.calls.isEmpty || trajectory.lookups > 0 else {
             return
         }
         lock.lock()
@@ -497,22 +503,15 @@ public final class ToolLearning {
     }
 
     public static func parse(_ body: Data) -> ToolTrajectory? {
-        guard let chat = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], let messages = chat["messages"] as? [[String: Any]], let userIndex = messages.lastIndex(where: { $0["role"] as? String == "user" }) else {
-            return nil
-        }
-        let user = ToolIO.text(messages[userIndex]["content"])
-        let turn = messages[userIndex...].dropFirst()
-        var outputs: [String: String] = [:]
-        for message in turn where message["role"] as? String == "tool" {
-            if let id = message["tool_call_id"] as? String {
-                outputs[id] = ToolIO.text(message["content"])
-            }
-        }
+        return ToolTurnSnapshot(body).map { parse($0) }
+    }
+
+    private static func parse(_ turn: ToolTurnSnapshot) -> ToolTrajectory {
         var calls: [ToolCallRecord] = []
         var lookups = 0
-        for message in turn where message["role"] as? String == "assistant" {
+        for message in turn.messages where message["role"] as? String == "assistant" {
             for call in message["tool_calls"] as? [[String: Any]] ?? [] {
-                guard let id = call["id"] as? String, let function = call["function"] as? [String: Any], let name = function["name"] as? String, let output = outputs[id] else {
+                guard let id = call["id"] as? String, let function = call["function"] as? [String: Any], let name = function["name"] as? String, let output = turn.outputs[id] else {
                     continue
                 }
                 let arguments = function["arguments"] as? String ?? ""
@@ -538,14 +537,14 @@ public final class ToolLearning {
             }
         }
         var schemas: [String: String] = [:]
-        for tool in chat["tools"] as? [[String: Any]] ?? [] {
+        for tool in turn.tools {
             let function = tool["function"] as? [String: Any] ?? tool
             guard let name = function["name"] as? String else {
                 continue
             }
             schemas[key(name)] = hash(function["parameters"] ?? function["input_schema"] ?? [:])
         }
-        return ToolTrajectory(user: user, calls: calls, lookups: lookups, schemas: schemas)
+        return ToolTrajectory(user: turn.user, calls: calls, lookups: lookups, schemas: schemas)
     }
 
     static func encode(_ object: [String: Any]) -> String {

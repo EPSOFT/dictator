@@ -672,8 +672,9 @@ extension Harness {
             let learning = self.toolLearning!
             proxy.onCompletionRequest = { body in
                 DispatchQueue.global(qos: .utility).async {
-                    recipes.note(body: body)
-                    learning.note(body: body)
+                    guard let turn = ToolTurnSnapshot(body) else { return }
+                    recipes.note(turn)
+                    learning.note(turn)
                 }
             }
             proxy.tools.onCall = { service, tool, seconds, reply in
