@@ -189,17 +189,24 @@ def register(ctx):
     ctx.register_web_search_provider(HarnessWebProvider())
 """#
 
-    static func files(config: HarnessConfig) -> [String: String] {
-        var files = [GuestGuardPlugin.name + "/plugin.yaml": GuestGuardPlugin.manifest, GuestGuardPlugin.name + "/__init__.py": GuestGuardPlugin.initModule]
-        files["harness-context/plugin.yaml"] = "name: harness-context\nversion: 1.0.0\ndescription: Compact the model's view of this conversation.\nprovides_middleware:\n  - llm_request\n"
-        if let url = CoreL10n.bundle.url(forResource: "request_context", withExtension: "py") {
-            files["harness-context/__init__.py"] = try? String(contentsOf: url, encoding: .utf8)
+    static func file(named asset: String, config: HarnessConfig) -> String? {
+        switch asset {
+        case GuestGuardPlugin.name + "/plugin.yaml":
+            return GuestGuardPlugin.manifest
+        case GuestGuardPlugin.name + "/__init__.py":
+            return GuestGuardPlugin.initModule
+        case "harness-context/plugin.yaml":
+            return "name: harness-context\nversion: 1.0.0\ndescription: Compact the model's view of this conversation.\nprovides_middleware:\n  - llm_request\n"
+        case "harness-context/__init__.py":
+            guard let url = CoreL10n.bundle.url(forResource: "request_context", withExtension: "py") else { return nil }
+            return try? String(contentsOf: url, encoding: .utf8)
+        case name + "/plugin.yaml" where config.internet:
+            return manifest
+        case name + "/__init__.py" where config.internet:
+            return initModule
+        default:
+            return nil
         }
-        if config.internet {
-            files["harness-web/plugin.yaml"] = manifest
-            files["harness-web/__init__.py"] = initModule
-        }
-        return files
     }
 
     static func bootstrapLines(config: HarnessConfig) -> [String] {

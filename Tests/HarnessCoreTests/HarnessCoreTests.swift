@@ -156,6 +156,26 @@ final class LLMPolicyTests: XCTestCase {
 }
 
 final class GuestScriptsTests: XCTestCase {
+    func testBundledGuestPluginFilesFollowTheInternetSetting() throws {
+        var config = HarnessConfig.default
+        config.internet = false
+        XCTAssertEqual(GuestFiles.file(named: "harness-guard/plugin.yaml", config: config), GuestGuardPlugin.manifest)
+        XCTAssertEqual(GuestFiles.file(named: "harness-guard/__init__.py", config: config), GuestGuardPlugin.initModule)
+        XCTAssertTrue(GuestFiles.file(named: "harness-context/plugin.yaml", config: config)?.contains("llm_request") == true)
+        let context = try XCTUnwrap(CoreL10n.bundle.url(forResource: "request_context", withExtension: "py"))
+        XCTAssertEqual(GuestFiles.file(named: "harness-context/__init__.py", config: config), try String(contentsOf: context, encoding: .utf8))
+        XCTAssertNil(GuestFiles.file(named: "harness-web/plugin.yaml", config: config))
+        XCTAssertNil(GuestFiles.file(named: "harness-web/__init__.py", config: config))
+
+        config.internet = true
+        XCTAssertEqual(GuestFiles.file(named: "harness-web/plugin.yaml", config: config), GuestWebPlugin.manifest)
+        XCTAssertEqual(GuestFiles.file(named: "harness-web/__init__.py", config: config), GuestWebPlugin.initModule)
+        XCTAssertNil(GuestFiles.file(named: "harness-web/unknown", config: config))
+
+        config.internet = false
+        XCTAssertNil(GuestFiles.file(named: "harness-web/__init__.py", config: config))
+    }
+
     func testBootstrapConfiguresAPIServerWithoutProviderKey() {
         let script = GuestScripts.bootstrap(config: HarnessConfig.default, agentAPIKey: "abc123abc123abc123")
         XCTAssertTrue(script.contains("API_SERVER_KEY 'abc123abc123abc123'"))

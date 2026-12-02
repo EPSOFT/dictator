@@ -18,7 +18,7 @@ public enum GuestFiles {
         case "PLUGINS.md": return PluginLibrary.guide
         case "opencode.json": return openCodeConfig(model: config.model)
         case let name where name.hasPrefix("addon-") && name.hasSuffix(".md"): return HarnessPlugins.guide(for: String(name.dropFirst("addon-".count).dropLast(".md".count)))
-        default: return GuestSkills.file(named: name) ?? GuestWebPlugin.files(config: config)[name]
+        default: return GuestSkills.file(named: name) ?? GuestWebPlugin.file(named: name, config: config)
         }
     }
 
