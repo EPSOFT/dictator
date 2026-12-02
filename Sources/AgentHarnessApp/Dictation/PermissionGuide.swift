@@ -102,12 +102,14 @@ final class PermissionGuide {
     static let flightLift: CFTimeInterval = 0.18
     static let flightDuration: CFTimeInterval = 0.62
     static let flightPatience: CFTimeInterval = 4
+    private static let windowSearchLimit: CFTimeInterval = 12
 
     private var panel: NSPanel?
     private var timer: Timer?
     private var tile: NSView?
     private var kind: DictationPermissionKind?
     private var sawSettings = false
+    private var windowSearchDeadline: CFTimeInterval = 0
     private var flightPanel: NSPanel?
     private var flightLayer: CALayer?
     private var flightTimer: Timer?
@@ -157,6 +159,7 @@ final class PermissionGuide {
         }
         panel.contentView = content
         self.panel = panel
+        windowSearchDeadline = CACurrentMediaTime() + Self.windowSearchLimit
         if draggable && fly, let tile {
             tile.isHidden = true
             panel.alphaValue = 0
@@ -199,7 +202,7 @@ final class PermissionGuide {
             return
         }
         guard let quartz = SystemSettingsOpener.settingsFrame() else {
-            if sawSettings {
+            if sawSettings || CACurrentMediaTime() >= windowSearchDeadline {
                 close()
             }
             return
