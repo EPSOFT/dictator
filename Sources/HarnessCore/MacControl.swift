@@ -24,6 +24,7 @@ public enum MacControl {
         return environment[cursorEnvironment] != "0"
     }
     static let outputLimit = 60_000
+    static let outputBufferLimit = 256 * 1024
 
     static var tools: [[String: Any]] {
         func schema(_ commands: [String], stdin: Bool = false) -> [String: Any] {
@@ -223,17 +224,24 @@ public enum MacControl {
             process.standardInput = FileHandle.nullDevice
         }
         var collected = Data()
+        var outputDiscarded = false
         var errorTail = Data()
         let lock = NSLock()
         let errorsDone = DispatchSemaphore(value: 0)
+        func collect(_ chunk: Data) {
+            lock.withLock {
+                let remaining = outputBufferLimit - collected.count
+                collected.append(contentsOf: chunk.prefix(remaining))
+                outputDiscarded = outputDiscarded || chunk.count > remaining
+            }
+        }
         output.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
             if chunk.isEmpty {
                 handle.readabilityHandler = nil
+            } else {
+                collect(chunk)
             }
-            lock.lock()
-            collected.append(chunk)
-            lock.unlock()
         }
         errors.fileHandleForReading.readabilityHandler = { handle in
             let chunk = handle.availableData
@@ -275,22 +283,36 @@ public enum MacControl {
         _ = errorsDone.wait(timeout: .now() + 0.5)
         errors.fileHandleForReading.readabilityHandler = nil
         output.fileHandleForReading.readabilityHandler = nil
-        let rest = output.fileHandleForReading.readDataToEndOfFile()
-        lock.lock()
-        collected.append(rest)
-        let data = collected
-        lock.unlock()
-        var text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+        while case let chunk = output.fileHandleForReading.availableData, !chunk.isEmpty {
+            collect(chunk)
+        }
+        let (data, discarded) = lock.withLock { (collected, outputDiscarded) }
+        let retained = discarded ? completeUTF8Prefix(data) : data
+        var text = String(decoding: retained, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty {
             lock.lock()
             text = String(decoding: errorTail, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
             lock.unlock()
         }
-        if text.count > outputLimit {
+        if discarded || text.count > outputLimit {
             text = String(text.prefix(outputLimit)) + "\n[truncated: narrow it with --root, -i, --compact or --max-depth]"
         }
         let failed = (envelope(text)?["ok"] as? Bool).map { !$0 } ?? (process.terminationStatus != 0)
         return (text, failed)
+    }
+
+    private static func completeUTF8Prefix(_ data: Data) -> Data {
+        for (trailing, byte) in data.suffix(4).reversed().enumerated() where byte & 0xC0 != 0x80 {
+            let width: Int
+            switch byte {
+            case 0xC2 ... 0xDF: width = 2
+            case 0xE0 ... 0xEF: width = 3
+            case 0xF0 ... 0xF4: width = 4
+            default: return data
+            }
+            return trailing + 1 < width ? data.dropLast(trailing + 1) : data
+        }
+        return data
     }
 
     static func binary(in directory: URL? = Bundle.main.executableURL?.resolvingSymlinksInPath().deletingLastPathComponent()) -> Result<URL, HarnessFailure> {

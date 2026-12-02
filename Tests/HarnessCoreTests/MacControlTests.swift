@@ -51,6 +51,29 @@ final class MacControlTests: XCTestCase {
         XCTAssertFalse(MacControl.run(URL(fileURLWithPath: "/usr/bin/true"), [], input: String(repeating: "x", count: 200_000)).isError, "a command that never reads its input still finishes")
     }
 
+    func testLargeDesktopOutputStillReturnsTheOriginalPrefixAndExitStatus() {
+        let output = String(repeating: "line\n", count: 70_000)
+        let shell = URL(fileURLWithPath: "/bin/sh")
+        let result = MacControl.run(shell, ["-c", "/bin/cat; exit 1"], input: output)
+        XCTAssertTrue(result.isError)
+        XCTAssertEqual(
+            result.text,
+            String(output.prefix(60_000)) + "\n[truncated: narrow it with --root, -i, --compact or --max-depth]"
+        )
+        let fallback = MacControl.run(shell, ["-c", "printf 'fixture error' >&2; exit 1"])
+        XCTAssertTrue(fallback.isError)
+        XCTAssertEqual(fallback.text, "fixture error")
+    }
+
+    func testDesktopOutputByteCapDoesNotReturnAnIncompleteUTF8Scalar() {
+        let grapheme = "a" + String(repeating: "\u{301}", count: 6)
+        let text = String(repeating: grapheme, count: 25_000)
+        let result = MacControl.run(URL(fileURLWithPath: "/bin/cat"), [], input: text)
+        XCTAssertFalse(result.isError)
+        XCTAssertTrue(result.text.hasSuffix("[truncated: narrow it with --root, -i, --compact or --max-depth]"))
+        XCTAssertFalse(result.text.contains("\u{FFFD}"))
+    }
+
     func testOnlyTheBinaryBuiltIntoTeleharnessRuns() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent("mac-control-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

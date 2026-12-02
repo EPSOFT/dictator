@@ -25,7 +25,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   - `agent-harness` is the same core as a command line tool, for scripting and tests.
   - `third-party/agent-desktop` is a submodule: [agent-desktop](https://github.com/vercel-labs/agent-desktop) by Vercel
     Labs (Apache-2.0). `build.sh` builds it and ships it inside the app with its license, and the built-in Mac apps
-    plugin runs it to see and operate apps on the Mac.
+    plugin runs it to see and operate apps on the Mac. Mac app commands keep up to 256 KiB of helper stdout.
+    Larger output is drained and reported with the same truncation marker used for the 60,000-character limit.
 - `packages/LocalAgent` is the Telegram transport:
   - `LocalAgentClient` talks to the socket (status, providers, pairing, credentials, messages, voice) and refuses any
     socket that isn't served by a binary signed as `org.telegram.agent-harness` by team `6N38VWS5BX`.
