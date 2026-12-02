@@ -21,6 +21,7 @@ unblocking a chat, a higher limit, a new MCP server, turning internet on) still 
 
 Local memory search and deduplication normalize ASCII text directly. Text with non-ASCII characters uses Unicode
 letter and number matching.
+Resetting an assistant conversation clears both its current goal and its last finished goal from the local goal store.
 
 ## Command line
 

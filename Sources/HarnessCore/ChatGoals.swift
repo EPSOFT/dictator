@@ -411,8 +411,9 @@ public final class ChatGoals {
 
     public func forget(chat: String) {
         lock.lock()
-        let removed = goals.removeValue(forKey: chat) != nil || finished.removeValue(forKey: chat) != nil
-        if removed {
+        let current = goals.removeValue(forKey: chat)
+        let previous = finished.removeValue(forKey: chat)
+        if current != nil || previous != nil {
             saveLocked()
         }
         lock.unlock()

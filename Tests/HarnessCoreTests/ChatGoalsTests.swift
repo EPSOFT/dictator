@@ -362,6 +362,31 @@ final class ChatGoalsTests: XCTestCase {
         XCTAssertNil(reloaded.goal(chat: "7"), "removing the agent clears its goal")
     }
 
+    func testResetForgetsTheCurrentAndPreviousGoalsAcrossRestart() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("goal-reset-\(UUID().uuidString.prefix(8))")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("goals.json")
+        let goals = ChatGoals(url: url, journal: Journal(url: nil))
+        goals.set(chat: "11", key: "11", agent: nil, condition: "previous fixture goal", turns: 2, seconds: 60)
+        XCTAssertNotNil(goals.clear(chat: "11"))
+        goals.set(chat: "11", key: "11", agent: nil, condition: "current fixture goal", turns: 2, seconds: 60)
+        let otherChat = goals.set(chat: "12", key: "12", agent: nil, condition: "other fixture goal", turns: 2, seconds: 60)
+        let socket = directory.appendingPathComponent("test.sock")
+        let server = ClientServer(socketURL: socket, hooks: ClientHooks(link: { nil }), journal: Journal(url: nil))
+        server.goals = goals
+        try server.start()
+        defer { server.stop() }
+
+        let response = try UnixSocketClient.request(socket: socket.path, method: "POST", path: "/v1/reset", json: ["chat": "11"])
+        XCTAssertEqual(response.status, 200)
+        for store in [goals, ChatGoals(url: url, journal: Journal(url: nil))] {
+            XCTAssertNil(store.goal(chat: "11"))
+            XCTAssertNil(store.lastFinished(chat: "11"))
+            XCTAssertEqual(store.goal(chat: "12")?.id, otherChat.id)
+        }
+    }
+
     func testClearAndStatus() {
         let fake = Fake()
         let goals = fake.goals()
