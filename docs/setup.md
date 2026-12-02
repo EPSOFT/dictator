@@ -138,6 +138,7 @@ and leaves other destination files intact.
 3. Dictator opens its Model page. Sign in with ChatGPT, paste an API key or pick a model on this Mac. Dictator
    checks the key with the provider, stores it in the Keychain, sets up the VM (about 6 minutes the first time) and
    starts the agent. The pinned AI Assistant chat shows the progress in its header.
+   Dictator discards an unsaved provider key when you leave the Model page or close Settings.
 4. For voice messages, install Whisper in Agent Harness → Plugins. Plugins install in a maintenance boot with NAT,
    even when internet access is off.
 5. The first time an Ask me script runs, macOS asks whether Agent Harness may control that app (Reminders, Notes,
