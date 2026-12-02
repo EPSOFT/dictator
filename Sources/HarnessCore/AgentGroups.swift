@@ -220,20 +220,22 @@ public final class AgentGroups {
                 return (listed, true)
             }
         }
-        let lowered = text.lowercased()
-        if AgentGroups.mentions("all", in: lowered) || AgentGroups.mentions("everyone", in: lowered) {
-            return (ids, false)
-        }
-        var remaining = lowered
-        var mentioned = Set<Int>()
-        for member in members.sorted(by: { $0.name.count > $1.name.count }) {
-            if let range = AgentGroups.mentionRange(member.name, in: remaining) {
-                mentioned.insert(member.id)
-                remaining.replaceSubrange(range, with: String(repeating: " ", count: remaining[range].count))
+        if text.utf8.contains(0x40) {
+            let lowered = text.lowercased()
+            if AgentGroups.mentions("all", in: lowered) || AgentGroups.mentions("everyone", in: lowered) {
+                return (ids, false)
             }
-        }
-        if !mentioned.isEmpty {
-            return (ids.filter(mentioned.contains), true)
+            var remaining = lowered
+            var mentioned = Set<Int>()
+            for member in members.sorted(by: { $0.name.count > $1.name.count }) {
+                if let range = AgentGroups.mentionRange(member.name, in: remaining) {
+                    mentioned.insert(member.id)
+                    remaining.replaceSubrange(range, with: String(repeating: " ", count: remaining[range].count))
+                }
+            }
+            if !mentioned.isEmpty {
+                return (ids.filter(mentioned.contains), true)
+            }
         }
         if let replyTo, ids.contains(replyTo) {
             return ([replyTo], true)
