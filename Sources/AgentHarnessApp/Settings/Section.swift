@@ -163,13 +163,20 @@ struct SettingsSearch: Identifiable {
         SettingsSearch(title: L10n.tr("section.mcp.servers.and.plugins"), section: .plugins, focus: nil, keywords: L10n.tr("section.mcp.install.integrations.extensions.tools")),
     ]
 
+    private static let searchableEntries = entries.map { entry in
+        (entry: entry, text: "\(entry.title) \(entry.section.title) \(entry.keywords)".lowercased())
+    }
+
     @MainActor static func results(for query: String) -> [SettingsSearch] {
+        return results(for: query, setupDone: HomeSettingsPage.setupDone(HarnessController.shared))
+    }
+
+    static func results(for query: String, setupDone: Bool) -> [SettingsSearch] {
         let words = query.lowercased().split(separator: " ").map(String.init)
-        let done = HomeSettingsPage.setupDone(HarnessController.shared)
-        return entries.filter { entry in
-            guard done || (entry.focus != "home.menuBarOnly" && entry.focus != "home.openAtLogin") else { return false }
-            let text = "\(entry.title) \(entry.section.title) \(entry.keywords)".lowercased()
-            return words.allSatisfy { text.contains($0) }
+        return searchableEntries.compactMap { candidate in
+            let entry = candidate.entry
+            guard setupDone || (entry.focus != "home.menuBarOnly" && entry.focus != "home.openAtLogin") else { return nil }
+            return words.allSatisfy { candidate.text.contains($0) } ? entry : nil
         }
     }
 }
