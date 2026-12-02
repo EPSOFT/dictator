@@ -49,7 +49,8 @@ public final class MacRuntimes {
     }
 
     public func ensure(_ program: String, path: String, journal: Journal?) throws {
-        guard let runtime = MacRuntime.providing(program), !MacRuntimes.resolves(program, path: path) else {
+        guard !program.contains("/"), let runtime = MacRuntime.providing(program),
+              !MacRuntimes.resolves(program, path: path) else {
             return
         }
         installLock.lock()

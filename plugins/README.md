@@ -21,6 +21,8 @@ There are two kinds:
   sudo) and puts commands in `~/.local/bin`. The rest of the file is the guide the agent reads before using it.
 - `mcp`: an MCP server that runs on the user's Mac, started with `command`. The body is the setup hint shown in
   the app. Each tool the server offers is gated by the user's rule (Allow, Ask, Never; Ask by default).
+  Dictator can install a private runtime for bare Node.js and uv command names. If the command specifies a
+  path, the executable must already exist at that path.
 
 ## Format
 
