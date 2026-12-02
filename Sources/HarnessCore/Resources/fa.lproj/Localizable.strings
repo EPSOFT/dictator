@@ -2222,3 +2222,15 @@
 "telegram.tool.addon_remove.subtitle" = "آن را همراه با داده‌هایش پاک می‌کند";
 "telegram.tool.addon_request_permission.title" = "درخواست مجوز";
 "telegram.tool.addon_request_permission.subtitle" = "کاربر در Telegram پاسخ می‌دهد";
+"golden.boot" = "راه‌اندازی رایانه";
+"golden.check" = "در جست‌وجوی رایانهٔ آماده";
+"golden.download" = "بارگیری رایانهٔ آماده";
+"golden.expand" = "در حال گسترش دیسک";
+"golden.identity" = "ساخت شناسه و کلیدهای این رایانه";
+"golden.included" = "در تصویر گنجانده شده";
+"golden.settings" = "اعمال مدل و تنظیمات عامل";
+"golden.unpack" = "بررسی و باز کردن دیسک";
+"golden.verify" = "بررسی تصویر بارگیری‌شده";
+"diagnostic.install.pack.check" = "در جست‌وجوی بستهٔ آماده";
+"diagnostic.install.pack.install" = "در حال نصب بستهٔ آماده";
+"diagnostic.install.pack.fallback" = "استفاده از نصب‌کنندهٔ پس‌زمینه";

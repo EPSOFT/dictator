@@ -76,6 +76,9 @@ public final class ProxyServer {
     public var onGuestEvent: ((String) -> Void)?
     public var serverless: ServerlessDeployProxy?
     public var maintenanceScript: String?
+    private var servingPacks = Set<String>()
+    var packProgress: ((String, Int64, Int64) -> Void)?
+    var goldenPack: ((String) -> URL?)?
     public var models: MemoryModelStore?
     public var guardianRunner: ActionBroker?
     public var openURL: ((URL) -> Void)?
@@ -477,17 +480,44 @@ public final class ProxyServer {
                 models.start()
             }
             writer.respond(status: 200, contentType: "text/plain; charset=utf-8", body: Data(models.state.guestStatus.utf8))
-        case ("GET", let path) where path.hasPrefix("/harness/models/files/"):
-            guard let url = models?.url(for: String(path.dropFirst("/harness/models/files/".count))),
-                  let handle = try? FileHandle(forReadingFrom: url),
+        case ("GET", let path) where path.hasPrefix("/harness/models/files/") || path.hasPrefix("/harness/packs/"):
+            let id = path.hasPrefix("/harness/packs/") ? String(path.dropFirst("/harness/packs/".count)) : nil
+            if let id {
+                harnessLock.lock()
+                let available = servingPacks.insert(id).inserted
+                harnessLock.unlock()
+                guard available else {
+                    writer.respondJSON(status: 409, ["error": "pack transfer in progress"])
+                    return
+                }
+            }
+            defer {
+                if let id {
+                    harnessLock.lock()
+                    servingPacks.remove(id)
+                    harnessLock.unlock()
+                }
+            }
+            let url = id.map { goldenPack?($0) } ?? models?.url(for: String(path.dropFirst("/harness/models/files/".count)))
+            guard let url, let handle = try? FileHandle(forReadingFrom: url),
                   let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber else {
-                writer.respondJSON(status: 404, ["error": "unknown model file"])
+                writer.respondJSON(status: 404, ["error": "asset unavailable"])
                 return
             }
             defer { try? handle.close() }
             writer.writeHead(status: 200, headers: [("Content-Type", "application/octet-stream")], contentLength: size.intValue)
-            while let chunk = try? handle.read(upToCount: 1024 * 1024), !chunk.isEmpty, !writer.failed {
+            var sent: Int64 = 0
+            if let id { packProgress?(id, 0, size.int64Value) }
+            try? TelegramAssets.readChunks(handle, size: 1024 * 1024) { chunk in
+                guard !writer.failed else {
+                    return false
+                }
                 writer.write(chunk)
+                sent += Int64(chunk.count)
+                if let id, sent % (8 << 20) < chunk.count || sent == size.int64Value {
+                    packProgress?(id, sent, size.int64Value)
+                }
+                return !writer.failed
             }
         case ("GET", let path) where path.hasPrefix("/harness/files/"):
             guard let content = GuestFiles.file(named: String(path.dropFirst("/harness/files/".count)), config: config) else {

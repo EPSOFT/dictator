@@ -97,15 +97,41 @@ public final class Harness {
     public lazy var chatGPTSignIn = ChatGPTSignIn(account: chatGPT) { url in Harness.open(url) }
     public lazy var gmail = GoogleAccount(service: "gmail", title: "Gmail", scopes: GmailAPI.scopes, client: { [weak self] in self.flatMap { GoogleOAuthClient.load(file: $0.paths.googleOAuth) } }, secrets: secrets, journal: journal)
     public lazy var gmailSignIn = GoogleSignIn(account: gmail) { url in Harness.open(url) }
+    public let telegramAssets = TelegramAssets()
     public lazy var hermesReleases = HermesReleases(cacheURL: paths.root.appendingPathComponent("hermes-release.json"))
     public lazy var memoryModels: MemoryModelStore = {
-        let shared = MemoryModels.sharedOverride ?? (paths.isStandardRoot ? HarnessPaths.sandboxedTelegramFolder()?.appendingPathComponent("assets", isDirectory: true).appendingPathComponent(MemoryModels.assetName, isDirectory: true) : nil)
+        let shared = TelegramAssets.folder(TelegramAssets.sharedFolder(paths), name: MemoryModels.assetName, fingerprint: MemoryModels.fingerprint)
         let store = MemoryModelStore(directory: paths.cache.appendingPathComponent("models", isDirectory: true), shared: shared, journal: journal)
         store.onChange = { [weak self] state in
             self?.memoryModelsChanged(state)
         }
+        store.fetchFromTelegram = { [weak self] progress in
+            guard let self else {
+                return .failed("Dictator is quitting")
+            }
+            return self.fetchFromTelegram(MemoryModels.assetName, fingerprint: MemoryModels.fingerprint, progress: progress)
+        }
         return store
     }()
+
+    func fetchFromTelegram(_ name: String, fingerprint: String, stall: TimeInterval = 60, connectWait: TimeInterval = 15, stopped: () -> Bool = { false }, progress: (Int64, Int64) -> Void) -> TelegramAssets.Outcome {
+        if !broker.isAppConnected, TelegramAssets.telegramPresent(paths) {
+            journal.log("assets", "waiting up to \(Int(connectWait)) s for Telegram to connect before asking it for \(name)")
+            let deadline = ProcessInfo.processInfo.systemUptime + connectWait
+            while !broker.isAppConnected, ProcessInfo.processInfo.systemUptime < deadline, !stopped() {
+                Thread.sleep(forTimeInterval: 0.5)
+            }
+        }
+        guard broker.isAppConnected else {
+            return .failed("Telegram isn't connected")
+        }
+        telegramAssets.forget(name)
+        journal.log("assets", "asking Telegram for \(name) \(fingerprint)")
+        guard case .success = broker.notify(event: TelegramAssets.fetchEvent, params: TelegramAssets.request(name: name, fingerprint: fingerprint, build: TelegramAssets.currentBuild), timeout: 15) else {
+            return .failed("Telegram didn't take the request")
+        }
+        return telegramAssets.wait(name: name, fingerprint: fingerprint, stall: stall, stopped: stopped, progress: progress)
+    }
     var agentInstallValue: AgentInstall?
     var updateRunning = false
     let configLock = NSLock()
@@ -1107,6 +1133,7 @@ public final class Harness {
         server.phrasebook = phrasebook
         server.goals = goals
         server.updates = updates
+        server.assets = telegramAssets
         server.dictation = dictationRoutes
         server.setup = setupRoutes
         installSetupRoutes()
@@ -1145,6 +1172,7 @@ public final class Harness {
             sharedServer.phrasebook = phrasebook
             sharedServer.goals = goals
             sharedServer.updates = updates
+            sharedServer.assets = telegramAssets
             let journal = self.journal
             let permissions = paths.telegramPermissions
             let permissionsMirror = paths.sandboxedTelegramPermissions
@@ -1391,12 +1419,11 @@ public final class Harness {
             let source = DispatchSource.makeSignalSource(signal: value, queue: .main)
             source.setEventHandler { [weak self] in
                 self?.journal.log("app", "received signal \(value) from outside; \(self?.machine == nil ? "quitting" : "stopping the VM")")
-                guard let self, let machine = self.machine else {
+                guard let self, self.machine != nil else {
                     self?.journal.flush()
                     exit(130)
                 }
-                self.journal.log("vm", "stopping")
-                machine.stop(graceful: true)
+                self.stop()
             }
             source.resume()
             signalSources.append(source)

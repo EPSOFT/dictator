@@ -834,6 +834,10 @@ final class HarnessController {
             UserDefaults.standard.removeObject(forKey: HarnessController.backgroundSetupDeclinedKey)
             backgroundRetries = 0
         }
+        if !harness.paths.isProvisioned {
+            startProvisioning(thenStart: thenStart)
+            return
+        }
         checkingNetwork = true
         if !automatic {
             message = L10n.tr("harnessController.checking.the.network.before.setting.up.the.agent")

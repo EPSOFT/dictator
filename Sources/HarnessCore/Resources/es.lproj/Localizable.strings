@@ -2222,3 +2222,15 @@
 "telegram.tool.addon_remove.subtitle" = "Lo borra junto con sus datos";
 "telegram.tool.addon_request_permission.title" = "Pedir un permiso";
 "telegram.tool.addon_request_permission.subtitle" = "El usuario responde en Telegram";
+"golden.boot" = "Configurar tu ordenador";
+"golden.check" = "Buscando un ordenador ya preparado";
+"golden.download" = "Descargar el ordenador ya preparado";
+"golden.expand" = "Expandiendo el disco";
+"golden.identity" = "Creando la identidad y las claves de este ordenador";
+"golden.included" = "Incluido en la imagen";
+"golden.settings" = "Aplicando tu modelo y los ajustes del agente";
+"golden.unpack" = "Verificar y descomprimir el disco";
+"golden.verify" = "Comprobando la imagen descargada";
+"diagnostic.install.pack.check" = "buscando un paquete ya preparado";
+"diagnostic.install.pack.install" = "instalando el paquete ya preparado";
+"diagnostic.install.pack.fallback" = "usando el instalador en segundo plano";

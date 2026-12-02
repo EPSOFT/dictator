@@ -86,6 +86,7 @@ public final class ClientServer {
     public var phrasebook: TelegramPhrasebook?
     public var goals: ChatGoals?
     public var updates: AppUpdates?
+    public var assets: TelegramAssets?
     public let liveTurns = LiveTurns()
     public var dictation: DictationRouteHook?
     public var setup: SetupRouteHook?
@@ -885,6 +886,12 @@ public final class ClientServer {
             handleGoals(request, writer: writer)
         case (_, let path) where path.hasPrefix("/v1/update/"):
             handleUpdate(request, path: path, writer: writer)
+        case ("POST", "/v1/assets/progress"):
+            guard let assets, let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any], TelegramAssetProgress(object) != nil else {
+                writer.respondJSON(status: 400, ["error": "expected {\"name\", \"fingerprint\", \"state\": downloading|ready|failed, \"bytes\", \"total\", \"folder\", \"error\"}"])
+                return
+            }
+            writer.respondJSON(status: 200, ["ok": assets.progress(object)])
         default:
             writer.respondJSON(status: 404, ["error": "unknown route"])
         }

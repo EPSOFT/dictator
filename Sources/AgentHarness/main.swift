@@ -4,7 +4,8 @@ import HarnessCore
 let usage = """
 usage: agent-harness <command>
 
-  provision [--force]         download Debian, install Hermes Agent in a VM, save a clean snapshot
+  golden recipes|provision|seal|pack DIRECTORY   run a release builder step
+  provision [--force]         prepare the agent VM from the matching golden image or the Debian installer
   run [--fresh] [--connect]   boot the isolated VM, serve the proxy and the Telegram client socket (Ctrl-C to stop);
                               --connect asks Telegram to pair. Mac scripts that need confirmation are declined here
   plugins [list]              available and installed plugins
@@ -63,6 +64,12 @@ func readSecret(prompt: String) -> String {
     return (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
 }
 
+func runVirtualMachineLoop() -> Never {
+    RunLoop.main.add(Port(), forMode: .default)
+    RunLoop.main.run()
+    fail("the VM event loop ended unexpectedly")
+}
+
 func finish(_ harness: Harness) -> (Result<Void, Error>) -> Void {
     return { result in
         harness.journal.flush()
@@ -89,8 +96,21 @@ guard let command = arguments.first else {
 }
 arguments.removeFirst()
 
+if command == "golden" {
+    guard arguments.count == 2 else { fail("usage: agent-harness golden recipes|provision|seal|pack DIRECTORY") }
+    do {
+        try GoldenBuilder.build(arguments[0], output: URL(fileURLWithPath: arguments[1], isDirectory: true)) { result in
+            switch result {
+            case let .success(directory): print(directory.path); exit(0)
+            case let .failure(error): fail("\(error)")
+            }
+        }
+        runVirtualMachineLoop()
+    } catch { fail("\(error)") }
+}
+
 let instanceLock = InstanceLock.forHarness()
-if command == "run", !instanceLock.acquire(waiting: 5) {
+if ["run", "provision"].contains(command), !instanceLock.acquire(waiting: 5) {
     print("another harness is already running" + (instanceLock.owner.map { " (pid \($0))" } ?? ""))
     exit(1)
 }
@@ -99,14 +119,15 @@ do {
     let harness = try Harness()
     switch command {
     case "provision":
+        try? harness.startControl()
         harness.provision(force: arguments.contains("--force"), completion: finish(harness))
-        dispatchMain()
+        runVirtualMachineLoop()
     case "run":
         if arguments.contains("--connect") {
             harness.pairingRequested = true
         }
         harness.run(fresh: arguments.contains("--fresh"), completion: finish(harness))
-        dispatchMain()
+        runVirtualMachineLoop()
     case "plugins":
         switch arguments.first {
         case "list", nil:
@@ -117,7 +138,7 @@ do {
         case "install":
             guard arguments.count == 2 else { fail("usage: agent-harness plugins install <id>") }
             harness.installPlugin(id: arguments[1], completion: finish(harness))
-            dispatchMain()
+            runVirtualMachineLoop()
         default:
             fail("usage: agent-harness plugins list|install <id>")
         }

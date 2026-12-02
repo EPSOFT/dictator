@@ -47,10 +47,10 @@ extension Harness {
             return []
         }
         let store = plugins
-        return HarnessPlugins.defaults.compactMap { id in
-            guard let plugin = resolvedPlugin(id: id) else {
-                return nil
-            }
+        let defaults = HarnessPlugins.defaults.compactMap(resolvedPlugin)
+        let addons = paths.goldenBase == nil ? defaults : defaults + [GoldenPacks.opencode]
+        return addons.compactMap { plugin in
+            let id = plugin.id
             let record = store.installed[id]
             let current = HarnessPlugins.isCurrent(plugin, installed: record?.signature)
             if current && record?.diskOnly != true {
@@ -100,9 +100,20 @@ extension Harness {
             }
         }
         journal.log("plugin", "the agent starts now; \(ListFormatter.localizedString(byJoining: plugins.map(\.name))) install in the background if this disk doesn't have them yet")
-        if plugins.contains(where: { $0.id == HarnessPlugins.memoryId }) {
+        if paths.goldenBase == nil, plugins.contains(where: { $0.id == HarnessPlugins.memoryId }) {
             memoryModelsChanged(memoryModels.state)
         }
+        notify(onPhaseChange)
+    }
+
+    func packProgress(_ id: String, bytes: Int64, total: Int64) {
+        stateLock.lock()
+        if let index = backgroundInstallsValue.firstIndex(where: { $0.id == id && $0.isActive }) {
+            backgroundInstallsValue[index].packageBytes = bytes
+            backgroundInstallsValue[index].modelBytes = 0
+            backgroundInstallsValue[index].total = total
+        }
+        stateLock.unlock()
         notify(onPhaseChange)
     }
 
@@ -139,11 +150,11 @@ extension Harness {
             return
         }
         clearPluginFailures()
-        if failed.contains(where: { $0.id == HarnessPlugins.memoryId }) {
+        if paths.goldenBase == nil, failed.contains(where: { $0.id == HarnessPlugins.memoryId }) {
             memoryModels.start()
         }
         notify(onPhaseChange)
-        restartWhenIdle(reason: "installing \(ListFormatter.localizedString(byJoining: failed.compactMap { HarnessPlugins.plugin(id: $0.id)?.name })) again")
+        restartWhenIdle(reason: "installing \(ListFormatter.localizedString(byJoining: failed.map(\.name))) again")
     }
 
     func handleBackgroundInstall(_ line: String, plugins: [HarnessPlugin]) {
@@ -174,9 +185,13 @@ extension Harness {
         updateBackgroundSetup { $0.apply(guestLine: line) }
         switch BackgroundOutcome(text) {
         case .progress:
+            if plugin.id == HarnessPlugins.memoryId, text == "using the background installer", (try? loadConfig().internet) == true { memoryModels.start() }
             stateLock.lock()
             if let index = backgroundInstallsValue.firstIndex(where: { $0.id == plugin.id && $0.isActive }) {
                 backgroundInstallsValue[index].detail = SetupProgress.sentence(text)
+                if text == "using the background installer" {
+                    backgroundInstallsValue[index] = BackgroundInstall.starting(plugin, detail: SetupProgress.sentence(text))
+                }
                 if plugin.id == HarnessPlugins.memoryId, text == "downloading the search models" {
                     backgroundInstallsValue[index].packageBytes = HarnessPlugins.hindsightPackageBytes
                 }

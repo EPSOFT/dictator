@@ -253,7 +253,7 @@ public struct SetupReport: Equatable {
             }
             return step
         }
-        return Step("vm", title, .needsAction, "Not set up yet. Setup downloads Linux and installs the agent in about \(max(SetupProgress.typicalMinutes, 1)) minutes; it can run before a model is chosen.", required: true)
+        return Step("vm", title, .needsAction, "The computer can be set up before a model is chosen. Allow about \(SetupProgress.goldenMinutes) minutes with a prebuilt image. Installing from Debian takes longer.", required: true)
             .next(.setupCommand, command("provision"))
     }
 

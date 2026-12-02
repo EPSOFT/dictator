@@ -73,6 +73,9 @@ public struct SetupProgress: Equatable {
         public var startedAt: Date?
         public var finishedAt: Date?
 
+        var goldenTitle: String?
+        public var title: String { goldenTitle ?? step.title }
+
         public var id: Step { step }
 
         public func duration(at now: Date) -> TimeInterval? {
@@ -185,6 +188,12 @@ public struct SetupProgress: Equatable {
 
     public mutating func downloaded(_ bytes: Int64, of total: Int64, at now: Date = Date()) {
         begin(.download, at: now)
+        let golden = self[.download].goldenTitle != nil
+        if golden, bytes < downloadedBytes {
+            sampleAt = nil
+            bytesPerSecond = 0
+            self[.download].fraction = nil
+        }
         downloadedBytes = bytes
         downloadTotal = total
         if total > 0 {
@@ -202,12 +211,13 @@ public struct SetupProgress: Equatable {
             sampleBytes = bytes
             sampleAt = now
         }
-        self[.download].detail = SetupProgress.downloadDetail(bytes: bytes, total: total, perSecond: bytesPerSecond)
+        self[.download].detail = SetupProgress.downloadDetail(bytes: bytes, total: total, perSecond: bytesPerSecond, megabytes: golden)
     }
 
-    static func downloadDetail(bytes: Int64, total: Int64, perSecond: Double) -> String {
+    static func downloadDetail(bytes: Int64, total: Int64, perSecond: Double, megabytes: Bool = false) -> String {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
+        if megabytes { formatter.allowedUnits = .useMB }
         formatter.zeroPadsFractionDigits = true
         formatter.allowsNonnumericFormatting = false
         var text = total > 0 ? CoreL10n.tr("setupProgress.of", CoreL10n.argument(formatter.string(fromByteCount: bytes)), CoreL10n.argument(formatter.string(fromByteCount: total))) : formatter.string(fromByteCount: bytes)

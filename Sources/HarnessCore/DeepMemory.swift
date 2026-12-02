@@ -134,6 +134,39 @@ extension HarnessPlugins {
         "HF_HUB_DISABLE_TELEMETRY=1"
     ] + memoryFootprintTuning
 
+    static let memoryService = """
+    [Unit]
+    Description=Dictator deep memory (Hindsight)
+    After=network.target postgresql.service
+    Wants=postgresql.service
+    [Service]
+    User=hindsight
+    WorkingDirectory=/var/lib/harness-hindsight
+    EnvironmentFile=/etc/harness-hindsight/env
+    ExecStartPre=-+/usr/bin/find /var/log/harness-hindsight -name '*.log' -size +5M -delete
+    ExecStart=/opt/harness-hindsight/bin/hindsight-api
+    StandardOutput=append:/var/log/harness-hindsight/hindsight.log
+    StandardError=append:/var/log/harness-hindsight/hindsight.log
+    Restart=always
+    RestartSec=5
+    Nice=5
+    MemoryMax=3G
+    [Install]
+    WantedBy=multi-user.target
+    """
+
+    static let memoryListener = """
+    [Unit]
+    Description=Expose deep memory to the host over vsock
+    [Service]
+    ExecStartPre=-/sbin/modprobe vmw_vsock_virtio_transport
+    ExecStart=/usr/bin/socat VSOCK-LISTEN:\(memoryPort),reuseaddr,fork TCP:127.0.0.1:\(memoryPort)
+    Restart=always
+    RestartSec=1
+    [Install]
+    WantedBy=multi-user.target
+    """
+
     static var memory: HarnessPlugin {
         HarnessPlugin(
             id: memoryId,
@@ -217,35 +250,10 @@ extension HarnessPlugins {
             chown root:hindsight /etc/harness-hindsight/env
             chmod 640 /etc/harness-hindsight/env
             cat > /etc/systemd/system/harness-hindsight.service <<'HARNESS_UNIT'
-            [Unit]
-            Description=Dictator deep memory (Hindsight)
-            After=network.target postgresql.service
-            Wants=postgresql.service
-            [Service]
-            User=hindsight
-            WorkingDirectory=/var/lib/harness-hindsight
-            EnvironmentFile=/etc/harness-hindsight/env
-            ExecStartPre=-+/usr/bin/find /var/log/harness-hindsight -name '*.log' -size +5M -delete
-            ExecStart=/opt/harness-hindsight/bin/hindsight-api
-            StandardOutput=append:/var/log/harness-hindsight/hindsight.log
-            StandardError=append:/var/log/harness-hindsight/hindsight.log
-            Restart=always
-            RestartSec=5
-            Nice=5
-            MemoryMax=3G
-            [Install]
-            WantedBy=multi-user.target
+            \(memoryService)
             HARNESS_UNIT
             cat > /etc/systemd/system/harness-hindsight-listener.service <<'HARNESS_UNIT'
-            [Unit]
-            Description=Expose deep memory to the host over vsock
-            [Service]
-            ExecStartPre=-/sbin/modprobe vmw_vsock_virtio_transport
-            ExecStart=/usr/bin/socat VSOCK-LISTEN:\(memoryPort),reuseaddr,fork TCP:127.0.0.1:\(memoryPort)
-            Restart=always
-            RestartSec=1
-            [Install]
-            WantedBy=multi-user.target
+            \(memoryListener)
             HARNESS_UNIT
             systemctl daemon-reload
             systemctl enable harness-hindsight.service harness-hindsight-listener.service >>"$LOG" 2>&1 || fail "enable services"

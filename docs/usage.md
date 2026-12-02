@@ -65,10 +65,21 @@ Deep Memory is a default plugin that runs [Hindsight](https://github.com/vectori
 open-source agent memory engine, inside the VM: PostgreSQL with pgvector, multilingual ONNX embeddings
 (`multilingual-e5-small`) and a FlashRank reranker, all local. The VM never downloads the models itself: Dictator takes
 the pinned files (`MemoryModels`, checked against their built-in SHA-256) from the folder Telegram fills from the
-updates channel, or downloads them from huggingface.co with resume and a 30-second stall limit, and the install copies
+updates channel (`<Telegram group container>/AgentHarness/assets/memory-models/<fingerprint>/`, holding
+`dictator-memory-models-<fingerprint>.tar` and its signed `.json`; the fingerprint is the first 16 hex digits of the
+SHA-256 of the sorted `path<TAB>bytes<TAB>sha256` lines joined by line feeds). When the archive isn't there and
+Telegram is connected, Dictator sends it `assets.fetch` with the name, fingerprint and build; Telegram joins its own
+download if one is running, otherwise finds `dictator-memory-models-<fingerprint>.json` in the updates channel, checks
+its Ed25519 signature (Telegram's update key) before reading it, downloads the `.tar`, checks its size and SHA-256 and
+stores the pair, unopened, in that folder, reporting `POST /v1/assets/progress`, which the Deep Memory row shows.
+Dictator unpacks only the listed members into its own cache and checks every file against the SHA-256 built into it.
+If Telegram is away, fails or makes no progress for a minute, Dictator downloads the files from huggingface.co with
+resume and a 30-second stall limit, and the install copies
 them in through the proxy (`/harness/models/`) and runs Hindsight with `HF_HUB_OFFLINE=1`. If neither source works,
 the install stops at once with the reason, Home offers Try Again, and the next start tries again.
-`scripts/pack-memory-models.py --build <n> --out <folder>` packs the same files and a manifest for the channel.
+`scripts/pack-memory-models.py --build <n> --out <folder>` packs the same files and a manifest for the channel;
+Telegram's `buildbox/dictator-assets-publish.py` signs the manifest and posts both before the appcast, which must stay
+the newest post because released Telegram builds without the asset fetcher read only the newest post.
 The packages install with uv (`UV_HTTP_TIMEOUT=30`, three tries, a retry after 90 seconds without progress) and report
 their size as they arrive. Extraction calls go through the proxy on the fast lane
 (`harness-fast`). Conversations are sent in batches (4 turns, or after 10 minutes), saved facts mirror one document

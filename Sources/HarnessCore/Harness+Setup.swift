@@ -24,7 +24,7 @@ extension Harness {
         snapshot.provisioned = paths.isProvisioned
         if let setup = setupProgress {
             snapshot.setupFailure = setup.failure
-            snapshot.setupStep = setup.active.first?.step.title
+            snapshot.setupStep = setup.active.first?.title
             snapshot.setupFraction = setup.isFinished ? 1 : setup.fraction()
         }
         snapshot.networkProblem = setupNetworkProblem

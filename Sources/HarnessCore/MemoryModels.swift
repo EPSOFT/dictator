@@ -38,14 +38,6 @@ public enum MemoryModels {
         files.first { $0.path == path }
     }
 
-    static var sharedOverride: URL? {
-        #if DEBUG
-        return ProcessInfo.processInfo.environment["AGENT_HARNESS_SHARED_ASSETS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
-        #else
-        return nil
-        #endif
-    }
-
     static var sourceOverride: [String]? {
         #if DEBUG
         return ProcessInfo.processInfo.environment["AGENT_HARNESS_MODEL_SOURCES"].map { $0.split(separator: ",").map(String.init) }
@@ -61,8 +53,12 @@ public enum MemoryModels {
         return [URL(string: file.upstream)].compactMap { $0 }
     }
 
+    public static var fingerprint: String {
+        TelegramAssets.fingerprint(files.map { (path: $0.path, bytes: $0.bytes, sha256: $0.sha256) })
+    }
+
     public static func manifest() -> [String: Any] {
-        return ["asset": assetName, "files": files.map { ["path": $0.path, "bytes": $0.bytes, "sha256": $0.sha256, "upstream": $0.upstream] }, "totalBytes": totalBytes]
+        return ["name": assetName, "fingerprint": fingerprint, "files": files.map { ["path": $0.path, "bytes": $0.bytes, "sha256": $0.sha256, "upstream": $0.upstream] }, "totalBytes": totalBytes]
     }
 }
 
@@ -92,6 +88,7 @@ public final class MemoryModelStore {
     var sources: (MemoryModelFile) -> [URL] = { MemoryModels.sources($0) }
     var files = MemoryModels.files
     var stallTimeout: TimeInterval = 30
+    public var fetchFromTelegram: ((_ progress: @escaping (Int64, Int64) -> Void) -> TelegramAssets.Outcome)?
     var attemptsWithProgress = 4
     var makeSession: (URLSessionConfiguration, URLSessionDelegate) -> URLSession = { URLSession(configuration: $0, delegate: $1, delegateQueue: nil) }
     public var onChange: ((State) -> Void)?
@@ -119,6 +116,42 @@ public final class MemoryModelStore {
         Thread.detachNewThread { [weak self] in
             self?.run()
         }
+    }
+
+    func fromTelegram(_ missing: [MemoryModelFile], done: Int64, total: Int64) -> [MemoryModelFile] {
+        guard let fetch = fetchFromTelegram else {
+            return missing
+        }
+        journal.log("memory", "asking Telegram for the search models")
+        let missingBytes = missing.reduce(0) { $0 + $1.bytes }
+        let outcome = fetch { [weak self] bytes, size in
+            let fraction = size > 0 ? Double(bytes) / Double(size) : 0
+            self?.set(.downloading(bytes: done + Int64(Double(missingBytes) * min(max(fraction, 0), 1)), total: total))
+        }
+        if case let .failed(reason) = outcome {
+            journal.log("memory", "Telegram couldn't fetch the search models (\(reason)); downloading them from huggingface.co")
+            return missing
+        }
+        let left = adoptShared(missing)
+        journal.log("memory", left.isEmpty ? "took the search models Telegram fetched from its updates channel" : "Telegram's copy lacks \(left.count) of the search model files; downloading them from huggingface.co")
+        return left
+    }
+
+    func adoptShared(_ missing: [MemoryModelFile]) -> [MemoryModelFile] {
+        guard !missing.isEmpty, let shared, let archive = TelegramAssets.archive(shared.deletingLastPathComponent().deletingLastPathComponent(), name: MemoryModels.assetName, fingerprint: shared.lastPathComponent),
+              let size = TelegramAssets.regularFileSize(archive), size > 0 else {
+            return missing
+        }
+        let manager = FileManager.default
+        let staging = directory.appendingPathComponent(".telegram-\(UUID().uuidString)", isDirectory: true)
+        defer { try? manager.removeItem(at: staging) }
+        guard (try? manager.createDirectory(at: staging, withIntermediateDirectories: true)) != nil,
+              TelegramAssets.extract(archive, members: missing.map { "\(MemoryModels.assetName)/\($0.path)" }, into: staging) else {
+            journal.log("memory", "Telegram's archive of the search models couldn't be unpacked")
+            return missing
+        }
+        let unpacked = staging.appendingPathComponent(MemoryModels.assetName, isDirectory: true)
+        return missing.filter { !adopt($0, from: unpacked.appendingPathComponent($0.path)) }
     }
 
     public func url(for path: String) -> URL? {
@@ -162,22 +195,26 @@ public final class MemoryModelStore {
         let total = files.reduce(0) { $0 + $1.bytes }
         var done: Int64 = 0
         var missing: [MemoryModelFile] = []
-        var fromTelegram = 0
         for file in files {
             if MemoryModelStore.verified(location(file), file) {
                 done += file.bytes
-            } else if let shared, adopt(file, from: shared.appendingPathComponent(file.path)) {
-                done += file.bytes
-                fromTelegram += 1
             } else {
                 missing.append(file)
             }
         }
-        if fromTelegram > 0 {
-            journal.log("memory", "took \(fromTelegram) search model files that Telegram downloaded")
+        let fromShared = adoptShared(missing)
+        if fromShared.count < missing.count {
+            journal.log("memory", "took \(missing.count - fromShared.count) search model files that Telegram downloaded")
+            done += missing.filter { !fromShared.contains($0) }.reduce(0) { $0 + $1.bytes }
+            missing = fromShared
+        }
+        if !missing.isEmpty {
+            set(.downloading(bytes: done, total: total))
+            missing = fromTelegram(missing, done: done, total: total)
+            done = total - missing.reduce(0) { $0 + $1.bytes }
         }
         guard !missing.isEmpty else {
-            journal.log("memory", "the search models are already on this Mac")
+            journal.log("memory", "the search models are on this Mac")
             set(.ready)
             return
         }
@@ -303,14 +340,16 @@ public final class MemoryModelStore {
     }
 
     static func verified(_ url: URL, _ file: MemoryModelFile) -> Bool {
-        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber, size.int64Value == file.bytes,
-              let handle = try? FileHandle(forReadingFrom: url) else {
+        guard TelegramAssets.regularFileSize(url) == file.bytes, let handle = try? FileHandle(forReadingFrom: url) else {
             return false
         }
         defer { try? handle.close() }
         var hasher = SHA256()
-        while let chunk = try? handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
+        guard (try? TelegramAssets.readChunks(handle, size: 4 * 1024 * 1024, { chunk in
             hasher.update(data: chunk)
+            return true
+        })) != nil else {
+            return false
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined() == file.sha256
     }

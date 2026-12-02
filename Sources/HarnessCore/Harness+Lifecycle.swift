@@ -10,7 +10,7 @@ extension Harness {
         }
     }
 
-    public func provision(force: Bool, attempt: Int = 1, completion: @escaping (Result<Void, Error>) -> Void) {
+    public func provision(force: Bool, attempt: Int = 1, useGolden: Bool = true, completion: @escaping (Result<Void, Error>) -> Void) {
         let completion = attempt == 1 ? Harness.keepingAwake("Setting up the agent's computer", completion) : completion
         if attempt == 1 {
             setupNetworkProblem = nil
@@ -46,11 +46,9 @@ extension Harness {
             completion(.failure(HarnessFailure(CoreL10n.Message(english: english, localized: problem))))
             return
         }
-        let background = Harness.installsDefaultsInBackground(config)
+        let firstGolden = useGolden && attempt == 1 && !paths.isProvisioned
+        let background = firstGolden || Harness.installsDefaultsInBackground(config)
         let defaults = background ? [] : setupDefaults()
-        if setupDefaults().contains(where: { $0.id == HarnessPlugins.memoryId }) {
-            memoryModels.start()
-        }
         setPhase(.provisioning, CoreL10n.tr("setup.downloadDebian"))
         startSetup(plugins: defaults.map(\.id), background: background ? HarnessPlugins.defaults : [])
         if attempt > 1 {
@@ -59,6 +57,15 @@ extension Harness {
             updateSetup { $0.begin(.download, CoreL10n.tr("setup.checkImage")) }
         }
         var images = ImageStore(paths: paths, journal: journal)
+        if firstGolden {
+            prepareGolden(config: config, completion: completion) {
+                self.provision(force: force, useGolden: false, completion: completion)
+            }
+            return
+        }
+        if setupDefaults().contains(where: { $0.id == HarnessPlugins.memoryId }) {
+            memoryModels.start()
+        }
         images.onDownloadProgress = { [weak self] received, total in
             self?.updateSetup { $0.downloaded(received, of: total) }
         }
@@ -270,7 +277,7 @@ extension Harness {
             forgetDiskOnlyPlugins()
         }
         let config = try? loadConfig()
-        let pending = machine == nil && !(config.map(Harness.installsDefaultsInBackground) ?? false) ? pendingDefaultPlugins() : []
+        let pending = machine == nil && !(config.map(Harness.installsDefaultsInBackground) ?? false) ? offlineDefaults() : []
         if pending.count > 1, !defaultBatchFailed {
             journal.log("plugin", "installing \(ListFormatter.localizedString(byJoining: pending.map(\.name))) together before the VM starts")
             install(together: pending) { [weak self] result in
@@ -348,6 +355,7 @@ extension Harness {
         if id == HarnessPlugins.toolboxId {
             return HarnessPlugins.toolbox(extras: ToolboxExtras.load(from: paths.toolboxExtras))
         }
+        if id == GoldenPacks.opencode.id, paths.goldenBase != nil { return GoldenPacks.opencode }
         return HarnessPlugins.plugin(id: id)
     }
 
@@ -393,7 +401,8 @@ extension Harness {
                 forgetDiskOnlyPlugins()
                 journal.log("run", "started from a clean snapshot")
             }
-            let background = Harness.installsDefaultsInBackground(config) ? backgroundDefaultPlugins() : []
+            let base = paths.goldenBase
+            let background = (base != nil || Harness.installsDefaultsInBackground(config)) ? backgroundDefaultPlugins() : []
             let installed = plugins.installed
             let missing = background.filter { !HarnessPlugins.isCurrent($0, installed: installed[$0.id]?.signature) }
             if !missing.isEmpty {
@@ -409,12 +418,34 @@ extension Harness {
             }
             let proxy = ProxyServer(config: config, llmKey: llmKey, agentAPIKey: agentAPIKey, journal: journal, usageURL: paths.usage, broker: broker, macScripts: macScripts, secrets: vault, tasks: tasks, widgets: WidgetLibrary(directory: paths.widgets), widgetRunner: widgetRunner, uploads: uploads, automations: automations, agents: agents, integrations: integrations, missions: missions, timers: timers, appHooks: appHooks, groups: groups)
             proxy.models = memoryModels
-            if missing.contains(where: { $0.id == HarnessPlugins.memoryId }) {
+            let packs = base == nil ? [] : background.filter(GoldenPacks.supported)
+            if !packs.contains(where: { $0.id == HarnessPlugins.memoryId }), missing.contains(where: { $0.id == HarnessPlugins.memoryId }) {
                 memoryModels.start()
             }
-            proxy.maintenanceScript = (HarnessPlugins.bootScript(internet: config.internet, whisper: plugins.isInstalled("whisper"), desktop: plugins.isInstalled(HarnessPlugins.desktopId)) ?? "#!/bin/bash\n") + HarnessPlugins.backgroundLauncher(background)
+            if let base {
+                proxy.packProgress = { [weak self] id, bytes, total in self?.packProgress(id, bytes: bytes, total: total) }
+                let ids = Set(packs.map(\.id))
+                proxy.goldenPack = { [weak self] id in
+                    guard let self, ids.contains(id) else { return nil }
+                    do {
+                        var image = self.goldenImage()
+                        image.progress = { received, total in self.packProgress(id, bytes: received, total: total) }
+                        let (layer, url) = try image.asset(id + "-pack", base: base)
+                        self.journal.log("golden", "serving \(layer.name) \(layer.fingerprint)")
+                        return url
+                    } catch {
+                        self.journal.log("golden", "\(id)-pack unavailable: \(HarnessMessage.diagnostic(error))")
+                        return nil
+                    }
+                }
+            }
+            proxy.maintenanceScript = (HarnessPlugins.bootScript(internet: config.internet, whisper: plugins.isInstalled("whisper"), desktop: plugins.isInstalled(HarnessPlugins.desktopId)) ?? "#!/bin/bash\n") + HarnessPlugins.backgroundLauncher(background, packs: packs)
             proxy.serverless = makeServerlessProxy()
+            let offlineBase = config.internet ? nil : base
             proxy.onGuestEvent = { [weak self] line in
+                if let self, let base = offlineBase, let plugin = background.first(where: { line == "plugin \($0.id): failed: the VM had no network" }) {
+                    _ = FileManager.default.createFile(atPath: self.offlineInstallMarker(plugin, base: base).path, contents: Data())
+                }
                 self?.handleGuestHealth(line)
                 if !background.isEmpty {
                     self?.handleBackgroundInstall(line, plugins: background)

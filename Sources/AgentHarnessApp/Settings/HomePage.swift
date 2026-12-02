@@ -422,7 +422,7 @@ enum HomeSettingsPage {
 
     private static func activity(_ setup: SetupProgress) -> String {
         guard let item = setup.items.first(where: { $0.state == .active }) else { return "" }
-        return item.detail.isEmpty ? item.step.title : "\(item.step.title) · \(item.detail)"
+        return item.detail.isEmpty ? item.title : "\(item.title) · \(item.detail)"
     }
 
     @MainActor
@@ -477,7 +477,7 @@ enum HomeSettingsPage {
         if let blocked = controller.setupBlocked {
             return blocked
         }
-        return L10n.tr("homePage.a.private.linux.computer.just.for.the.agent", L10n.argument(SetupProgress.typicalMinutes))
+        return L10n.tr("homePage.a.private.linux.computer.just.for.the.agent", L10n.argument(SetupProgress.goldenMinutes))
     }
 
     private static func fraction(_ setup: SetupProgress, _ state: HomePageState, _ now: Date) -> Double {
@@ -493,7 +493,7 @@ enum HomeSettingsPage {
     }
 
     private static func stepRows(_ setup: SetupProgress, _ now: Date, note: (SetupProgress.Item) -> String?) -> [SettingsRowSpec] {
-        return setup.items.map { item in
+        return setup.visibleSteps.map { item in
             let detail = note(item) ?? (item.detail.isEmpty ? nil : item.detail)
             let timed = item.state == .active || item.state == .done || item.state == .failed
             let duration = timed ? item.duration(at: now).map(SetupTime.clock) : nil
@@ -508,7 +508,7 @@ enum HomeSettingsPage {
             let running = item.state == .active
             let fraction = running ? item.fraction.flatMap { $0 > 0 ? min($0, 1) : nil } : nil
             let stage: SettingsRowStage = running ? .running : item.state == .pending ? .waiting : .finished
-            var spec = SettingsRowSpec("setupStep.\(item.step.rawValue)", ["\(item.state)", detail, duration, fraction.map { Int($0 * 100) }] as [AnyHashable?], icon: icon, title: item.step.title, subtitle: detail, titleLines: 1, accessory: running ? .pace(duration ?? "", fraction, true) : duration.map { .pace($0, nil, false) } ?? .none)
+            var spec = SettingsRowSpec("setupStep.\(item.step.rawValue)", [item.title, "\(item.state)", detail, duration, fraction.map { Int($0 * 100) }] as [AnyHashable?], icon: icon, title: item.title, subtitle: detail, titleLines: 1, accessory: running ? .pace(duration ?? "", fraction, true) : duration.map { .pace($0, nil, false) } ?? .none)
             spec.stage = stage
             return spec
         }

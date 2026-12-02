@@ -134,6 +134,45 @@ final class BackgroundPluginTests: XCTestCase {
         try parses(boot)
     }
 
+    func testGoldenBaseStartsWithThreePendingPacksAndKeepsCustomToolboxRecipe() throws {
+        try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion, "goldenBase": "1234567890abcdef"]).write(to: harness.paths.imageInfo)
+        let addons = harness.backgroundDefaultPlugins()
+        XCTAssertEqual(addons.map(\.id), ["toolbox", "memory", "opencode"])
+        XCTAssertTrue(harness.offlineDefaults().isEmpty)
+        let mark = harness.offlineInstallMarker(GoldenPacks.opencode, base: "1234567890abcdef")
+        try Data().write(to: mark)
+        XCTAssertEqual(harness.offlineDefaults().map(\.id), ["opencode"])
+        let packs = addons.filter(GoldenPacks.supported)
+        XCTAssertEqual(packs.count, 3)
+        let script = HarnessPlugins.backgroundScript(addons, packs: packs)
+        try parses(script)
+        let ready = try XCTUnwrap(script.range(of: "/health >/dev/null"))
+        let offline = try XCTUnwrap(script.range(of: "try_pack()"))
+        let online = try XCTUnwrap(script.range(of: "apt-get update"))
+        XCTAssertLessThan(ready.lowerBound, offline.lowerBound)
+        XCTAssertLessThan(offline.lowerBound, online.lowerBound)
+        XCTAssertTrue(script.contains("bash install.sh\n  bash check.sh"))
+        var extras = ToolboxExtras()
+        extras.apt = ["cowsay"]
+        XCTAssertFalse(GoldenPacks.supported(HarnessPlugins.toolbox(extras: extras)))
+        harness.beginBackgroundInstalls(addons)
+        harness.packProgress("memory", bytes: 1024, total: 2048)
+        let progress = harness.backgroundInstalls.first { $0.id == "memory" }
+        XCTAssertEqual(progress?.bytes, 1024)
+        XCTAssertEqual(progress?.total, 2048)
+        XCTAssertTrue(harness.plugins.installed.isEmpty)
+    }
+
+    func testMissingOpencodePackUsesTheSameVerifiedRelease() throws {
+        let repository = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let data = try Data(contentsOf: repository.appendingPathComponent("scripts/golden/opencode-pack/release.json"))
+        let pin = try JSONDecoder().decode([String: String].self, from: data)
+        for field in ["url", "sha256", "version"] {
+            XCTAssertTrue(GoldenPacks.opencode.installScript.contains(try XCTUnwrap(pin[field])), field)
+        }
+        XCTAssertTrue(GoldenPacks.opencode.installScript.contains("sha256sum -c -"))
+    }
+
     func testDeepMemoryKeepsTheOpenAIClientHindsightWasBuiltFor() {
         let memory = HarnessPlugins.memory
         XCTAssertEqual(memory.installScript.components(separatedBy: "flashrank 'openai<3'").count, 3, "both the uv and the pip install keep openai 2, whose httpx Hindsight 1.1 passes its timeout to")

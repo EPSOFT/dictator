@@ -130,6 +130,12 @@ public struct HarnessPaths {
     public var plugins: URL { root.appendingPathComponent("plugins.json") }
     public var toolboxExtras: URL { root.appendingPathComponent("toolbox.json") }
 
+    var goldenBase: String? {
+        guard isProvisioned, let data = try? Data(contentsOf: imageInfo),
+              let info = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return nil }
+        return info["goldenBase"] as? String
+    }
+
     public var imageVersion: Int {
         guard isProvisioned else { return 0 }
         guard let data = try? Data(contentsOf: imageInfo),

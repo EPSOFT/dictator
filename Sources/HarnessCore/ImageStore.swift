@@ -180,8 +180,9 @@ public struct ImageStore {
         let handle = try FileHandle(forReadingFrom: url)
         defer { try? handle.close() }
         var hasher = SHA512()
-        while let chunk = try handle.read(upToCount: 8 * 1024 * 1024), !chunk.isEmpty {
+        try TelegramAssets.readChunks(handle, size: 8 * 1024 * 1024) { chunk in
             hasher.update(data: chunk)
+            return true
         }
         return hasher.finalize().map { String(format: "%02x", $0) }.joined()
     }

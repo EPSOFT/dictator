@@ -21,6 +21,26 @@ embed_compiler() {
       "$COMPILER_DIR/Info.plist" > "$service/Contents/Info.plist"
   codesign --force --sign "$IDENTITY" --options runtime --entitlements "$COMPILER_DIR/LoomCompileService.entitlements" "$service"
 }
+scripts/golden-decoder.sh
+GOLDEN_DECODER="${GOLDEN_DECODER_CACHE:-.build/golden-zstd-1.5.7}"
+GOLDEN_BUILD="${CI_PIPELINE_IID:-1}"
+if [ -n "${DICTATOR_GOLDEN_CATALOG:-}" ]; then
+  GOLDEN_BUILD=$(plutil -extract build raw -expect string "$DICTATOR_GOLDEN_CATALOG")
+  [[ "$GOLDEN_BUILD" =~ ^[0-9]{1,20}$ ]] || { echo "Invalid Dictator build in $DICTATOR_GOLDEN_CATALOG" >&2; exit 1; }
+fi
+embed_golden_decoder() {
+  local bundle="$1"
+  mkdir -p "$bundle/Contents/Helpers" "$bundle/Contents/Resources"
+  cp "$GOLDEN_DECODER/dictator-unzstd" "$bundle/Contents/Helpers/"
+  local catalog="$bundle/Contents/Resources/golden-layers.json"
+  if [ -n "${DICTATOR_GOLDEN_CATALOG:-}" ]; then
+    cp "$DICTATOR_GOLDEN_CATALOG" "$catalog"
+  else
+    rm -f "$catalog"
+  fi
+  cp "$GOLDEN_DECODER/LICENSE" "$bundle/Contents/Resources/zstd-LICENSE"
+  codesign --force --sign "$IDENTITY" --options runtime "$bundle/Contents/Helpers/dictator-unzstd"
+}
 CLI="bin/AgentHarnessCLI.app"
 mkdir -p "$CLI/Contents/MacOS"
 cp "$BIN_DIR/agent-harness" "$CLI/Contents/MacOS/agent-harness"
@@ -28,7 +48,10 @@ plutil -create xml1 "$CLI/Contents/Info.plist"
 plutil -insert CFBundleExecutable -string agent-harness "$CLI/Contents/Info.plist"
 plutil -insert CFBundleIdentifier -string org.telegram.agent-harness "$CLI/Contents/Info.plist"
 plutil -insert CFBundlePackageType -string APPL "$CLI/Contents/Info.plist"
+plutil -insert CFBundleVersion -string "$GOLDEN_BUILD" "$CLI/Contents/Info.plist"
+plutil -insert DictatorGoldenChannel -string "${HARNESS_FEED:-beta}" "$CLI/Contents/Info.plist"
 embed_compiler "$CLI"
+embed_golden_decoder "$CLI"
 CATALOG="../../packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json"
 [ -f "$CATALOG" ] || CATALOG="Resources/telegram-tools.json"
 cp "$CATALOG" bin/telegram-tools.json
@@ -73,7 +96,10 @@ STAGED="bin/.Dictator.app"
 rm -rf "$STAGED"
 mkdir -p "$STAGED/Contents/MacOS" "$STAGED/Contents/Resources"
 cp App/Info.plist "$STAGED/Contents/Info.plist"
+plutil -replace CFBundleVersion -string "$GOLDEN_BUILD" "$STAGED/Contents/Info.plist"
 embed_compiler "$STAGED"
+embed_golden_decoder "$STAGED"
+plutil -insert DictatorGoldenChannel -string "${HARNESS_FEED:-beta}" "$STAGED/Contents/Info.plist"
 COMMIT="$(git rev-parse --short=9 HEAD 2>/dev/null || true)"
 if [ -n "$COMMIT" ] && [ -n "$(git status --porcelain --untracked-files=no 2>/dev/null)$(git -C ../.. status --porcelain --untracked-files=no -- packages 2>/dev/null)" ]; then
   COMMIT="$COMMIT+"

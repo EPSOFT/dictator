@@ -8,7 +8,7 @@ import tarfile
 import tempfile
 import urllib.request
 
-ASSET = "memory-models"
+NAME = "memory-models"
 EMBEDDING = "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/onnx/"
 RERANKER = "https://huggingface.co/prithivida/flashrank/resolve/858a1ac046a05663a35367eac852d7f76feeefdd/"
 FILES = [
@@ -48,6 +48,11 @@ def fetch(path, url, size, sha256, sources, target):
         sys.exit("error: %s doesn't match its size or sha256" % path)
 
 
+def fingerprint():
+    lines = sorted("%s\t%d\t%s" % (path, size, sha256) for path, _, size, sha256 in FILES)
+    return hashlib.sha256("\n".join(lines).encode()).hexdigest()[:16]
+
+
 def normalized(info):
     info.mtime = 0
     info.uid = info.gid = 0
@@ -58,32 +63,42 @@ def normalized(info):
 
 def main():
     parser = argparse.ArgumentParser(description="Pack Deep Memory's search models for the Dictator updates channel.")
-    parser.add_argument("--build", required=True, help="the Dictator build these models go with")
+    parser.add_argument("--build", required=True, help="the first Dictator build these models go with")
     parser.add_argument("--out", required=True, help="folder for the archive and the manifest")
     parser.add_argument("--from", dest="sources", action="append", default=[], help="a folder that already holds <model>/<file>; checked before downloading")
     arguments = parser.parse_args()
     os.makedirs(arguments.out, exist_ok=True)
+    stamp = fingerprint()
+    existing = os.path.join(arguments.out, "dictator-%s-%s.json" % (NAME, stamp))
+    if os.path.isfile(existing):
+        with open(existing) as handle:
+            packed = json.load(handle)["archive"]
+        archive = os.path.join(arguments.out, packed["name"])
+        if os.path.isfile(archive) and os.path.getsize(archive) == packed["bytes"] and digest(archive) == packed["sha256"]:
+            print(json.dumps(packed))
+            return
     manifest = {
-        "asset": ASSET,
-        "dictatorBuild": arguments.build,
+        "name": NAME,
+        "fingerprint": stamp,
+        "dictatorBuild": int(arguments.build),
         "files": [{"path": path, "bytes": size, "sha256": sha256} for path, _, size, sha256 in FILES],
         "totalBytes": sum(size for _, _, size, _ in FILES),
     }
     with tempfile.TemporaryDirectory(dir=arguments.out) as staging:
         for path, url, size, sha256 in FILES:
-            fetch(path, url, size, sha256, arguments.sources, os.path.join(staging, ASSET, path))
-        manifest_path = os.path.join(staging, ASSET, "manifest.json")
+            fetch(path, url, size, sha256, arguments.sources, os.path.join(staging, NAME, path))
+        manifest_path = os.path.join(staging, NAME, "manifest.json")
         with open(manifest_path, "w") as handle:
             json.dump(manifest, handle, indent=2, sort_keys=True)
             handle.write("\n")
-        archive = os.path.join(arguments.out, "dictator-%s-%s.tar" % (ASSET, arguments.build))
+        archive = os.path.join(arguments.out, "dictator-%s-%s.tar" % (NAME, stamp))
         with tarfile.open(archive + ".part", "w", format=tarfile.PAX_FORMAT) as tar:
-            tar.add(manifest_path, arcname=ASSET + "/manifest.json", filter=normalized)
+            tar.add(manifest_path, arcname=NAME + "/manifest.json", filter=normalized)
             for path, _, _, _ in FILES:
-                tar.add(os.path.join(staging, ASSET, path), arcname=ASSET + "/" + path, filter=normalized)
+                tar.add(os.path.join(staging, NAME, path), arcname=NAME + "/" + path, filter=normalized)
         os.replace(archive + ".part", archive)
     manifest["archive"] = {"name": os.path.basename(archive), "bytes": os.path.getsize(archive), "sha256": digest(archive)}
-    with open(os.path.join(arguments.out, "dictator-%s-%s.json" % (ASSET, arguments.build)), "w") as handle:
+    with open(os.path.join(arguments.out, "dictator-%s-%s.json" % (NAME, stamp)), "w") as handle:
         json.dump(manifest, handle, indent=2, sort_keys=True)
         handle.write("\n")
     print(json.dumps(manifest["archive"]))

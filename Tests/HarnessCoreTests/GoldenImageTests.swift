@@ -1,0 +1,247 @@
+import Foundation
+import XCTest
+@testable import HarnessCore
+
+final class GoldenImageTests: XCTestCase {
+    private var root: URL!
+    private var paths: HarnessPaths!
+    private var manifestURL: URL!
+    private var source: URL!
+
+    override func setUpWithError() throws {
+        root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        paths = HarnessPaths(root: root.appendingPathComponent("home"))
+        try paths.prepare()
+        manifestURL = root.appendingPathComponent("release/42/manifest.json")
+        source = manifestURL.deletingLastPathComponent().appendingPathComponent(GoldenImage.filename)
+        try FileManager.default.createDirectory(at: source.deletingLastPathComponent(), withIntermediateDirectories: true)
+    }
+
+    override func tearDownWithError() throws {
+        try FileManager.default.removeItem(at: root)
+    }
+
+    private func store(decoder: URL = URL(fileURLWithPath: "/usr/bin/false")) -> GoldenImage {
+        GoldenImage(paths: paths, journal: Journal(url: nil), build: "42", manifest: manifestURL, decoder: decoder)
+    }
+
+    @discardableResult
+    private func writeManifest(rawBytes: Int64 = (32 << 20) + 8, build: String = "42") throws -> GoldenLayer {
+        let directory = source.deletingLastPathComponent()
+        let inputs = directory.appendingPathComponent("inputs.json")
+        try Data("[]".utf8).write(to: inputs)
+        let files = try [source, inputs].map { url in
+            GoldenLayer.File(path: url.lastPathComponent, bytes: try GoldenImage.size(url), sha256: try GoldenImage.digest(url))
+        }
+        let fp = GoldenLayer.fingerprint(files)
+        let name = "dictator-golden-base-\(fp).tar"
+        let target = directory.deletingLastPathComponent().appendingPathComponent("golden-base/\(fp)")
+        try FileManager.default.createDirectory(at: target, withIntermediateDirectories: true)
+        let archive = target.appendingPathComponent(name)
+        let tar = try GoldenImage.process(URL(fileURLWithPath: "/usr/bin/tar"), ["-cf", archive.path, "-C", directory.path] + files.map(\.path))
+        tar.waitUntilExit()
+        XCTAssertEqual(tar.terminationStatus, 0)
+        let layer = GoldenLayer(name: "golden-base", fingerprint: fp, baseFingerprint: nil, rawBytes: rawBytes, files: files, archive: .init(name: name, bytes: try GoldenImage.size(archive), sha256: try GoldenImage.digest(archive)))
+        try Data("{}".utf8).write(to: target.appendingPathComponent("dictator-golden-base-\(fp).json"))
+        try JSONEncoder().encode(GoldenCatalog(build: build, layers: [layer.name: layer])).write(to: manifestURL)
+        return layer
+    }
+
+    func testChannelPairBeforeSocketAndHTTPSAndPersistentFingerprintCache() throws {
+        try Data([1, 2, 3]).write(to: source)
+        let layer = try writeManifest()
+        let directory = manifestURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(layer.directory)
+        var image = store()
+        let shared = try XCTUnwrap(image.sharedAssets).appendingPathComponent(layer.directory)
+        try FileManager.default.createDirectory(at: shared.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var requests = [String]()
+        image.fetchFromTelegram = { name, fingerprint, progress in
+            requests.append(name)
+            XCTAssertEqual(fingerprint, layer.fingerprint)
+            progress(1, 2)
+            do { try FileManager.default.moveItem(at: directory, to: shared) } catch { XCTFail("\(error)") }
+            return .ready
+        }
+        let (_, first) = try image.asset("golden-base")
+        XCTAssertEqual(requests, ["golden-base"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: shared.appendingPathComponent(layer.archive.name).path))
+        try FileManager.default.removeItem(at: first)
+        _ = try image.asset("golden-base")
+        XCTAssertEqual(requests.count, 1)
+        try FileManager.default.removeItem(at: shared)
+        _ = try image.asset("golden-base")
+        XCTAssertEqual(requests.count, 1)
+    }
+
+    func testATamperedSharedArchiveIsSkippedForTelegramAndThenTheMirror() throws {
+        try Data([1, 2, 3]).write(to: source)
+        let layer = try writeManifest()
+        var image = store()
+        let shared = try XCTUnwrap(TelegramAssets.archive(image.sharedAssets, name: layer.name, fingerprint: layer.fingerprint))
+        try FileManager.default.createDirectory(at: shared.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 9, count: Int(layer.archive.bytes)).write(to: shared)
+        var asked = 0
+        image.fetchFromTelegram = { _, _, _ in
+            asked += 1
+            return .ready
+        }
+        let (_, archive) = try image.asset("golden-base")
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(try GoldenImage.digest(archive), layer.archive.sha256, "the mirror's copy, checked against the catalog")
+        image.fetchFromTelegram = { _, _, _ in .failed("no post") }
+        try FileManager.default.removeItem(at: archive)
+        let mirror = manifestURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(layer.directory + "/" + layer.archive.name)
+        try Data(repeating: 8, count: Int(layer.archive.bytes)).write(to: mirror)
+        XCTAssertThrowsError(try image.asset("golden-base"), "nothing that doesn't match the catalog is ever used")
+    }
+
+    func testPacksAreRequestedFromTelegramAsSoonAsTheBaseIsReady() throws {
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.golden.tests.\(getpid())"))
+        harness.handlesSignals = false
+        let pack = GoldenLayer(name: "memory-pack", fingerprint: "0123456789abcdef", baseFingerprint: "fedcba9876543210", rawBytes: nil, files: [], archive: .init(name: "dictator-memory-pack-0123456789abcdef.tar", bytes: 10, sha256: String(repeating: "a", count: 64)))
+        try JSONEncoder().encode(GoldenCatalog(build: "42", layers: ["memory-pack": pack])).write(to: manifestURL)
+        _ = harness.broker.next(wait: 0)
+        harness.askTelegramForPacks(store(), base: "1111111111111111")
+        XCTAssertNil(harness.broker.next(wait: 0.5), "a pack for another base is never asked for")
+        harness.askTelegramForPacks(store(), base: "fedcba9876543210")
+        let request = try XCTUnwrap(harness.broker.next(wait: 3))
+        XCTAssertEqual(request.action, "assets.fetch")
+        let params = try XCTUnwrap(JSONSerialization.jsonObject(with: request.paramsJSON) as? [String: Any])
+        XCTAssertEqual(params["name"] as? String, "memory-pack")
+        XCTAssertEqual(params["fingerprint"] as? String, "0123456789abcdef")
+        XCTAssertTrue(harness.broker.complete(id: request.id, result: .success(Data("{}".utf8))))
+    }
+
+    func testHashingABigArchiveKeepsMemoryFlat() throws {
+        let big = root.appendingPathComponent("big.tar")
+        XCTAssertTrue(FileManager.default.createFile(atPath: big.path, contents: nil))
+        let handle = try FileHandle(forWritingTo: big)
+        try handle.truncate(atOffset: 384 << 20)
+        try handle.close()
+        func peak() -> Int {
+            var usage = rusage()
+            getrusage(RUSAGE_SELF, &usage)
+            return usage.ru_maxrss
+        }
+        let before = peak()
+        _ = try GoldenImage.digest(big)
+        XCTAssertLessThan(peak() - before, 64 << 20, "a chunk is released before the next one is read")
+    }
+
+    func testABuildWithoutACatalogNeverTrustsTheNetwork() throws {
+        let image = GoldenImage(paths: paths, journal: Journal(url: nil), build: "42", decoder: URL(fileURLWithPath: "/usr/bin/false"))
+        XCTAssertNil(image.catalogURL)
+        XCTAssertFalse(image.trustsRemoteCatalog)
+        XCTAssertThrowsError(try image.asset("golden-base")) { error in
+            XCTAssertEqual((error as? HarnessFailure)?.message, "This Dictator build carries no golden catalog")
+        }
+    }
+
+    func testWrongBuildAndCorruptionPreserveWorkingDisk() throws {
+        let old = Data("working disk".utf8)
+        try old.write(to: paths.disk)
+        try Data([1, 2]).write(to: source)
+        try writeManifest(build: "41")
+        XCTAssertThrowsError(try store().asset("golden-base"))
+        let layer = try writeManifest()
+        let archive = manifestURL.deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent(layer.directory + "/" + layer.archive.name)
+        let bytes = try GoldenImage.size(archive)
+        try Data(repeating: 1, count: Int(bytes)).write(to: archive)
+        XCTAssertThrowsError(try store().prepare(sizeGB: 1))
+        XCTAssertEqual(try Data(contentsOf: paths.disk), old)
+        XCTAssertFalse(paths.isProvisioned)
+    }
+
+    func testIncompatibleBaseRejectedBeforeRequest() throws {
+        try Data([1, 2]).write(to: source)
+        let layer = try writeManifest()
+        XCTAssertThrowsError(try layer.validate(name: "memory-pack", base: "abc"))
+        var image = store()
+        image.fetchFromTelegram = { _, _, _ in XCTFail("Requested incompatible asset"); return .failed("asked") }
+        XCTAssertThrowsError(try image.asset("golden-base", base: "0123456789abcdef"))
+    }
+
+    func testSparseDecodeWithTrailingSizeValidation() throws {
+        let package = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+        let candidates = [package.appendingPathComponent(".build/golden-zstd-1.5.7/dictator-unzstd").path, "/opt/homebrew/bin/zstd", "/usr/local/bin/zstd"]
+        guard let decoder = candidates.first(where: FileManager.default.isExecutableFile) else { throw XCTSkip("Run scripts/golden-decoder.sh for the decoder integration test") }
+        let image = store(decoder: URL(fileURLWithPath: decoder))
+        var frame = Data([0x28, 0xb5, 0x2f, 0xfd, 0, 0x38])
+        frame.append(contentsOf: [0x20, 0, 0])
+        frame.append(Data("Here".utf8))
+        for _ in 0..<256 { frame.append(contentsOf: [2, 0, 16, 0]) }
+        frame.append(contentsOf: [0x21, 0, 0])
+        frame.append(Data("Done".utf8))
+        try frame.write(to: source)
+        try writeManifest(rawBytes: ((32 << 20) + 8) + 1)
+        XCTAssertThrowsError(try image.prepare(sizeGB: 0))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths.disk.path))
+        try writeManifest()
+        _ = try image.prepare(sizeGB: 1)
+        XCTAssertEqual(try GoldenImage.size(paths.disk), 1 << 30)
+        let handle = try FileHandle(forReadingFrom: paths.disk)
+        defer { try? handle.close() }
+        XCTAssertEqual(try handle.read(upToCount: 4), Data("Here".utf8))
+        try handle.seek(toOffset: ((32 << 20) + 8) - 4)
+        XCTAssertEqual(try handle.read(upToCount: 8), Data("Done".utf8) + Data(repeating: 0, count: 4))
+        var info = stat()
+        XCTAssertEqual(stat(paths.disk.path, &info), 0)
+        XCTAssertLessThan(info.st_blocks * 512, 1 << 20)
+    }
+
+    func testStallRetriesFromPartialAndUpdatesBytes() throws {
+        var image = store()
+        image.stallTimeout = 1.25
+        image.curlTool = root.appendingPathComponent("curl")
+        let script = """
+        #!/bin/sh
+        while [ "$1" != --output ]; do shift; done
+        file=$2
+        shift 2
+        [ "$1" = --continue-at ] && [ "$2" = - ] || exit 2
+        if [ -s "$file" ]; then
+            printf cd >> "$file"
+        else
+            printf ab > "$file"
+            exec /bin/sleep 15
+        fi
+        """
+        try script.write(to: image.curlTool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: image.curlTool.path)
+        var progress = [Int64]()
+        image.progress = { bytes, total in progress.append(bytes); XCTAssertEqual(total, 4) }
+        let output = root.appendingPathComponent("image.part")
+        let start = ProcessInfo.processInfo.systemUptime
+        try image.download(URL(string: "https://example.invalid/image")!, to: output, bytes: 4)
+        XCTAssertLessThan(ProcessInfo.processInfo.systemUptime - start, 8)
+        XCTAssertEqual(try Data(contentsOf: output), Data("abcd".utf8))
+        XCTAssertTrue(progress.contains(2))
+        XCTAssertEqual(progress.last, 4)
+    }
+
+    func testASecondInterruptedTransferGivesUpAndKeepsThePartialFile() throws {
+        var image = store()
+        image.curlTool = root.appendingPathComponent("interrupted")
+        let script = """
+        #!/bin/sh
+        while [ "$1" != --output ]; do shift; done
+        printf a >> "$2"
+        exit 18
+        """
+        try script.write(to: image.curlTool, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: image.curlTool.path)
+        let output = root.appendingPathComponent("image.part")
+        XCTAssertThrowsError(try image.download(URL(string: "https://example.invalid/image")!, to: output, bytes: 8))
+        XCTAssertEqual(try Data(contentsOf: output), Data("aa".utf8))
+    }
+
+    func testChannelsAndGoldenTimeEstimate() {
+        XCTAssertEqual(GoldenImage.feed(build: "42", beta: false).absoluteString, "https://osx.telegram.org/updates/dictator-golden/42/manifest.json")
+        XCTAssertEqual(GoldenImage.feed(build: "42", beta: true).absoluteString, "https://osx.telegram.org/updates/beta/dictator-golden/42/manifest.json")
+        var progress = SetupProgress(background: HarnessPlugins.defaults)
+        progress.beginGolden()
+        XCTAssertEqual(SetupProgress.goldenMinutes, 3)
+        XCTAssertEqual(progress.visibleSteps.map(\.step), [.download, .unpack, .boot, .toolbox, .memory, .start])
+        XCTAssertLessThan(progress.remaining(), 180)
+    }
+}

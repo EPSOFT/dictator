@@ -23,7 +23,7 @@ public enum GuestScripts {
         """
     }
 
-    public static func userData(config: HarnessConfig, hermes: HermesRelease? = nil) -> String {
+    public static func userData(config: HarnessConfig, hermes: HermesRelease? = nil, golden: Bool = false) -> String {
         let installArgs = HermesInstaller.arguments(channel: config.hermesChannel, release: hermes)
         let installerURL = HermesInstaller.scriptURL(hermes)
         return """
@@ -164,6 +164,7 @@ public enum GuestScripts {
               reach() { curl -fsS --connect-timeout 10 --max-time 20 -o /dev/null "https://$1/" 2>/dev/null; code=$?; [ "$code" = 0 ] || [ "$code" = 22 ] || netfail "$code" "$1"; }
               export DEBIAN_FRONTEND=noninteractive
               aptget() { apt-get -o Dpkg::Options::=--force-confold "$@" 2>&1 | tee -a /var/log/harness-apt.log; }
+              \(golden ? GoldenBuilder.pinPackages.replacingOccurrences(of: "\n", with: "\n              ") : "")
               packages=0
               for attempt in 1 2 3; do
                 if aptget update && aptget install -y \(firstPackages.joined(separator: " ")); then packages=1; break; fi
@@ -197,6 +198,7 @@ public enum GuestScripts {
                 defaults=$!
               fi
               (
+                \(golden ? "exit 0" : "")
                 report "provision: installing opencode"
                 for attempt in 1 2 3; do
                   su - hermes -c 'curl -fsSL https://opencode.ai/install | bash -s -- --no-modify-path' >>/var/log/opencode-install.log 2>&1 && break
@@ -221,6 +223,7 @@ public enum GuestScripts {
                 netfail "$code" raw.githubusercontent.com
                 fail /var/log/hermes-download.log "couldn't download the agent installer from raw.githubusercontent.com ($(tail -n 1 /var/log/hermes-download.log)). The VM reaches the internet through this Mac: if GitHub is blocked on this network, turn on a VPN that covers the whole Mac, not just the browser, and set up the VM again"
               fi
+              \(golden ? GoldenBuilder.shallowCheckout : "")
               chmod 644 /tmp/hermes-install.sh
               : > /var/log/hermes-install.log
               ( tail -n +1 -F /var/log/hermes-install.log 2>/dev/null | grep --line-buffered -E '^(→|✓) ' | while IFS= read -r line; do report "provision: agent: ${line#* }"; done ) &

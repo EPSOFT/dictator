@@ -14,6 +14,7 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
     private let proxy: ProxyServer
     private let journal: Journal
     private let diskURL: URL
+    var buildDirectory: URL?
     private let display: Bool
     public private(set) var machine: VZVirtualMachine?
     private let listener = VZVirtioSocketListener()
@@ -178,6 +179,11 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
             configuration.networkDevices = [network]
         } else {
             configuration.networkDevices = []
+        }
+        if let buildDirectory {
+            let mount = VZVirtioFileSystemDeviceConfiguration(tag: "golden")
+            mount.share = VZSingleDirectoryShare(directory: VZSharedDirectory(url: buildDirectory, readOnly: false))
+            configuration.directorySharingDevices = [mount]
         }
         configuration.storageDevices = storage
 

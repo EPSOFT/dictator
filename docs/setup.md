@@ -5,9 +5,7 @@ Getting started, setting it up with another AI agent, installing, and running it
 ## Getting started
 
 1. Open Dictator. It starts preparing the agent's computer (its private Linux VM) in the background right away. The
-   first time takes about 5–7 minutes on a good connection, and Home shows each step with the time left. The agent
-   answers as soon as its own parts are in; Toolbox and Deep Memory then finish in the background, and Home shows them
-   as still installing.
+   first setup uses a prebuilt computer when available and otherwise provisions Debian. Home shows progress. The agent can answer while Toolbox and Deep Memory finish installing in the background. [Golden VM images](golden-image.md)
 2. Press **Connect** in the Set up your agent card. Telegram comes to the front and asks you to allow Dictator.
 3. Press **Choose** and sign in with your ChatGPT plan (the recommended, key-free option), or add an API key or a model
    that runs on this Mac.

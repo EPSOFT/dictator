@@ -2222,3 +2222,15 @@
 "telegram.tool.addon_remove.subtitle" = "Видаляє доповнення та його дані";
 "telegram.tool.addon_request_permission.title" = "Запитати дозвіл";
 "telegram.tool.addon_request_permission.subtitle" = "Користувач відповідає в Telegram";
+"golden.boot" = "Налаштування комп’ютера";
+"golden.check" = "Шукаємо готовий комп’ютер";
+"golden.download" = "Завантаження готового комп’ютера";
+"golden.expand" = "Розгортаємо диск";
+"golden.identity" = "Створюємо ключі та ідентифікатор цього комп’ютера";
+"golden.included" = "Уже в образі";
+"golden.settings" = "Застосовуємо вашу модель і налаштування агента";
+"golden.unpack" = "Перевірка й розпакування диска";
+"golden.verify" = "Перевіряємо завантажений образ";
+"diagnostic.install.pack.check" = "шукаємо готовий пакет";
+"diagnostic.install.pack.install" = "встановлюємо готовий пакет";
+"diagnostic.install.pack.fallback" = "встановлюємо звичайним способом у фоні";

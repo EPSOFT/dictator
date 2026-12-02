@@ -514,11 +514,12 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
 
     public static let defaultMarkers = "/var/lib/harness/defaults"
 
-    public static func backgroundScript(_ plugins: [HarnessPlugin]) -> String {
+    public static func backgroundScript(_ plugins: [HarnessPlugin], packs: [HarnessPlugin] = []) -> String {
         let ordered = setupOrder(plugins)
         let checks = ordered.map { plugin in
             "if [ \"$(cat \(defaultMarkers)/\(plugin.id) 2>/dev/null)\" = \(signature(plugin)) ]; then report \"plugin \(plugin.id): present\"; else todo=\"$todo \(plugin.id)\"; fi"
         }.joined(separator: "\n")
+        let signatures = ordered.map { "\($0.id)) echo \(signature($0)) ;;" }.joined(separator: "\n")
         let first = ordered.compactMap { plugin in
             plugin.aptFirst.map { snippet in
                 """
@@ -570,6 +571,10 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
           curl -fsS --max-time 2 http://127.0.0.1:\(GuestScripts.agentPort)/health >/dev/null 2>&1 && break
           sleep 1
         done
+        expected_signature() { case "$1" in
+        \(signatures)
+        esac; }
+        \(GoldenPacks.script(packs))
         online=0
         for attempt in $(seq 1 120); do
           if getent hosts deb.debian.org >/dev/null 2>&1; then online=1; break; fi
@@ -593,14 +598,14 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         """
     }
 
-    public static func backgroundLauncher(_ plugins: [HarnessPlugin]) -> String {
+    public static func backgroundLauncher(_ plugins: [HarnessPlugin], packs: [HarnessPlugin] = []) -> String {
         guard !plugins.isEmpty else {
             return ""
         }
         return """
         rm -f /run/harness-background-failed-*
         cat > /run/harness-background.sh <<'HARNESS_BACKGROUND'
-        \(backgroundScript(plugins))
+        \(backgroundScript(plugins, packs: packs))
         HARNESS_BACKGROUND
         systemctl stop harness-background.service >/dev/null 2>&1 || true
         systemctl reset-failed harness-background.service >/dev/null 2>&1 || true
