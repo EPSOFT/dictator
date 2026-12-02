@@ -91,19 +91,29 @@ public final class Integrations {
     }
 
     public var all: [HarnessIntegration] {
-        let files = userManifests.compactMap(\.integration).map { plugin -> HarnessIntegration in
+        let user = userManifests
+        let custom = lock.withLock { stored.custom }
+        return Integrations.combined(user: user, custom: custom)
+    }
+
+    private static func combined(user: [PluginManifest], custom: [HarnessIntegration]) -> [HarnessIntegration] {
+        let files = user.compactMap(\.integration).map { plugin -> HarnessIntegration in
             var plugin = plugin
             plugin.custom = true
             return plugin
         }
         let fileIds = Set(files.map(\.id))
-        lock.lock()
-        defer { lock.unlock() }
-        return Integrations.builtIn + files + stored.custom.filter { !fileIds.contains($0.id) }
+        return Integrations.builtIn + files + custom.filter { !fileIds.contains($0.id) }
     }
 
     public var commands: [(plugin: PluginManifest, command: PluginCommand)] {
-        return all.filter { installedAt($0.id) != nil }.compactMap { manifest($0.id) }.flatMap { plugin in plugin.commands.map { (plugin, $0) } }
+        let user = userManifests
+        let stored = lock.withLock { self.stored }
+        let manifests = Dictionary((PluginLibrary.builtIn + user).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return Integrations.combined(user: user, custom: stored.custom)
+            .filter { stored.installed[$0.id] != nil }
+            .compactMap { manifests[$0.id] }
+            .flatMap { plugin in plugin.commands.map { (plugin, $0) } }
     }
 
     public func manifest(_ id: String) -> PluginManifest? {

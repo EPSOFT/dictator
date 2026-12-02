@@ -102,6 +102,29 @@ final class PluginManifestTests: XCTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("plugins/coda.md").path))
     }
 
+    func testInstalledPluginCommandsUseManifestOrderAndCurrentInstallState() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("command-list-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
+        for id in ["plugin2", "plugin1", "plugin3"] {
+            let file = """
+            ---
+            id: \(id)
+            name: \(id)
+            commands:
+              \(id): Show fixture.
+            ---
+            Fixture guide.
+            """
+            _ = try integrations.save(markdown: file).get()
+        }
+        integrations.markInstalled("plugin2", true)
+        integrations.markInstalled("plugin1", true)
+        XCTAssertEqual(integrations.commands.map { $0.command.name }, ["plugin1", "plugin2"])
+        integrations.markInstalled("plugin1", false)
+        XCTAssertEqual(integrations.commands.map { $0.command.name }, ["plugin2"])
+    }
+
     func testPluginsAddTheirOwnChatCommands() throws {
         let file = """
         ---
