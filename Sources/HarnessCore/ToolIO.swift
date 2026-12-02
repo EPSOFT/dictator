@@ -74,7 +74,7 @@ public struct ToolProgressUpdate: Equatable {
     static let textLimit = 120
 
     public init(text: String, title: String? = nil, fraction: Double? = nil, done: Int? = nil, total: Int? = nil) {
-        let line = text.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }.last(where: { !$0.isEmpty }) ?? ""
+        let line = Self.lastNonblankLine(text)
         self.text = line.count > ToolProgressUpdate.textLimit ? String(line.prefix(ToolProgressUpdate.textLimit - 1)) + "…" : line
         self.title = title
         if let fraction, fraction.isFinite {
@@ -86,6 +86,22 @@ public struct ToolProgressUpdate: Equatable {
         }
         self.done = done
         self.total = total
+    }
+
+    private static func lastNonblankLine(_ text: String) -> String {
+        var end = text.endIndex
+        while end > text.startIndex {
+            let separator = text[..<end].lastIndex(where: \.isNewline)
+            let start = separator.map { text.index(after: $0) } ?? text.startIndex
+            if start < end {
+                let line = text[start..<end].trimmingCharacters(in: .whitespaces)
+                if !line.isEmpty {
+                    return line
+                }
+            }
+            end = separator ?? text.startIndex
+        }
+        return ""
     }
 
     var json: [String: Any] {

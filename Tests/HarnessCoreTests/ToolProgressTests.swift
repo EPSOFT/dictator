@@ -11,6 +11,16 @@ final class ToolProgressTests: XCTestCase {
         XCTAssertNil(ToolProgressUpdate(text: "x", fraction: .nan).fraction)
     }
 
+    func testProgressTakesTheLastNonblankLineAcrossDifferentSeparators() {
+        let header = String(repeating: "Compiling fixture\n", count: 100)
+        let message = header + "Skipped\r\n  Build complete 🧪\t\u{2028}\t \r\n\n"
+        XCTAssertEqual(ToolProgressUpdate(text: message).text, "Build complete 🧪")
+        XCTAssertEqual(ToolProgressUpdate(text: "\u{2029}  \t\r\n\n").text, "")
+        let grapheme = "👩‍💻"
+        let long = ToolProgressUpdate(text: String(repeating: grapheme, count: 121))
+        XCTAssertEqual(long.text, String(repeating: grapheme, count: 119) + "…")
+    }
+
     func testTheThrottleDropsRepeatsAndBurstsButNotTheLastStep() {
         var throttle = ToolProgressThrottle()
         let a = ToolProgressUpdate(text: "Reading Foo.swift")
