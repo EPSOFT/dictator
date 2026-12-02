@@ -19,6 +19,7 @@ Generated from the Telegram source by `swift run --package-path packages/Assista
 - `addon_set_enabled` (the user confirms in Telegram): Turns an installed add-on off (its views close, background work stops, data stays) or back on. The user confirms in Telegram.
 - `addon_remove` (the user confirms in Telegram): Removes an add-on the assistant made, with its stored data; the user confirms in Telegram. Its history stays, so addon_rollback can bring the last version back.
 - `addon_request_permission` (the user confirms in Telegram): Asks the user in Telegram to allow a permission the installed add-on declares (for example messages.read after they declined it at install). Returns whether they allowed it. You can never grant permissions yourself.
+- `addon_edit_installed` (the user confirms in Telegram): Makes a local copy of an installed plugin from any publisher as a Loom Developer project and opens it, so the user can fix a bug or change it with you. The copy runs instead of the original under the same id, is marked Modified, and keeps exactly the permissions the user gave the original; a permission it adds waits for the user's review in Telegram. Settings → Plugins → Restore Original brings the original back, and a publisher update never replaces the user's edits. Returns the project's id and folder: change its files with addon_read and addon_write while it is open in Loom Developer. For a plugin that already is a Loom Developer project it opens that project.
 
 ## Loom Developer projects
 
