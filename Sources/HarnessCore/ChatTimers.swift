@@ -20,10 +20,16 @@ public struct ChatTimer: Codable, Equatable {
 public enum TurnClock {
     private static let lock = NSLock()
     private static var starts: [String: Date] = [:]
+    private static var nextCleanup = Date.distantPast
     static let latencyAllowance: TimeInterval = 30
 
     public static func note(_ chat: String, at date: Date = Date()) {
         lock.lock()
+        if date >= nextCleanup {
+            let oldest = date.addingTimeInterval(-latencyAllowance)
+            starts = starts.filter { $0.value >= oldest }
+            nextCleanup = date.addingTimeInterval(latencyAllowance)
+        }
         starts[chat] = date
         lock.unlock()
     }
