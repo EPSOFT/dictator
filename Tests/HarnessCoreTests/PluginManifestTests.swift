@@ -83,6 +83,25 @@ final class PluginManifestTests: XCTestCase {
         XCTAssertEqual(integrations.all.first { $0.id == "standup" }?.name, "Standup Notes", "an edited file is picked up")
     }
 
+    func testRemovingAPluginDoesNotRevealAnotherDefinitionWithTheSameID() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let integrations = Integrations(url: root.appendingPathComponent("integrations.json"), journal: Journal(url: nil))
+        let first = "---\nid: sample\nname: Sample\nsummary: A sample plugin.\n---\nGuide."
+        _ = try integrations.save(markdown: first).get()
+        let sibling = first.replacingOccurrences(of: "id: sample", with: "id: sibling").replacingOccurrences(of: "name: Sample", with: "name: Sibling")
+        _ = try integrations.save(markdown: sibling).get()
+        let directory = try XCTUnwrap(integrations.userDirectory)
+        let alternate = directory.appendingPathComponent("sample-copy.md")
+        try first.replacingOccurrences(of: "name: Sample", with: "name: Alternate").write(to: alternate, atomically: true, encoding: .utf8)
+
+        XCTAssertEqual(integrations.userManifests.filter { $0.id == "sample" }.map(\.name), ["Alternate"])
+        XCTAssertTrue(integrations.remove("sample"))
+        XCTAssertNil(integrations.manifest("sample"))
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: directory.path), ["sibling.md"])
+        XCTAssertNotNil(integrations.manifest("sibling"))
+    }
+
     func testUserPluginFilesSaveListAndRemove() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("plugins-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

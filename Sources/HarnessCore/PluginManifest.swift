@@ -231,13 +231,17 @@ public enum PluginLibrary {
     }
 
     public static func files(in directory: URL?) -> [(url: URL, manifest: PluginManifest)] {
+        return files(in: directory, includingDuplicateIDs: false)
+    }
+
+    static func files(in directory: URL?, includingDuplicateIDs: Bool) -> [(url: URL, manifest: PluginManifest)] {
         guard let directory, let names = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else {
             return []
         }
         var seen = Set<String>()
         return names.filter { $0.hasSuffix(".md") && $0 != "README.md" }.sorted().compactMap { name in
             let url = directory.appendingPathComponent(name)
-            guard let text = try? String(contentsOf: url, encoding: .utf8), case let .success(manifest) = PluginManifest.parse(text), seen.insert(manifest.id).inserted else {
+            guard let text = try? String(contentsOf: url, encoding: .utf8), case let .success(manifest) = PluginManifest.parse(text), includingDuplicateIDs || seen.insert(manifest.id).inserted else {
                 return nil
             }
             return (url, manifest)

@@ -246,7 +246,7 @@ public final class Integrations {
     @discardableResult
     public func remove(_ id: String) -> Bool {
         var deletedFile = false
-        for file in PluginLibrary.files(in: userDirectory) where file.manifest.id == id {
+        for file in PluginLibrary.files(in: userDirectory, includingDuplicateIDs: true) where file.manifest.id == id {
             deletedFile = (try? FileManager.default.removeItem(at: file.url)) != nil || deletedFile
         }
         lock.lock()
