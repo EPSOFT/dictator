@@ -222,6 +222,23 @@ final class MediaToolsTests: XCTestCase {
         XCTAssertEqual(try Data(contentsOf: finished), Data([2]))
     }
 
+    func testRepeatedVideoSamplesReuseAnalysisAtTheSameSourceTime() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("media-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: url) }
+        try Self.writeVideo(to: url, frames: 6, size: CGSize(width: 320, height: 240))
+        var analyzed = 0
+        let result = try offMain {
+            MediaAnalyzer.videoHere(url: url, frames: 16, options: .frame, timeout: 25, transcribe: false, language: nil) { _, _ in
+                analyzed += 1
+                return ["text": "frame \(analyzed)"]
+            }
+        }.get()
+        let frames = try XCTUnwrap(result["frames"] as? [[String: Any]])
+        XCTAssertEqual(frames.count, 16)
+        XCTAssertEqual(analyzed, 6)
+        XCTAssertEqual(frames.filter { $0["text"] as? String == "(same text as before)" }.count, 10)
+    }
+
     func testTextInsightFindsLanguageAndNames() {
         let result = OnDeviceAI.analyzeText("Tim Cook flew to Paris to meet engineers from Apple and Google. It was a wonderful, happy trip.")
         XCTAssertEqual(result["language"] as? String, "en")

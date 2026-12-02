@@ -262,7 +262,10 @@ public enum MediaAnalyzer {
         return videoHere(url: url, frames: frames, options: options, timeout: timeout, transcribe: transcribe, language: language)
     }
 
-    static func videoHere(url: URL, frames: Int, options: Options, timeout: TimeInterval, transcribe: Bool, language: String?) -> Result<[String: Any], HarnessFailure> {
+    static func videoHere(
+        url: URL, frames: Int, options: Options, timeout: TimeInterval, transcribe: Bool, language: String?,
+        analyzeFrame: (CGImage, Options) -> [String: Any] = { analyze($0, options: $1) }
+    ) -> Result<[String: Any], HarnessFailure> {
         let asset = AVURLAsset(url: url)
         guard let info = blocking(timeout: 30, { () async throws -> (CMTime, [AVAssetTrack], [AVAssetTrack]) in
             let duration = try await asset.load(.duration)
@@ -304,6 +307,7 @@ public enum MediaAnalyzer {
         generator.requestedTimeToleranceAfter = tolerance
         let deadline = Date().addingTimeInterval(timeout)
         var sampled: [[String: Any]] = []
+        var analysisByTime: [CMTime: [String: Any]] = [:]
         var seen = Set<String>()
         for index in 0..<count {
             guard Date() < deadline else {
@@ -314,7 +318,15 @@ public enum MediaAnalyzer {
             guard let frame = blocking(timeout: 20, { try await generator.image(at: time) }) else {
                 continue
             }
-            var entry = analyze(frame.image, options: options)
+            var entry: [String: Any]
+            if let previous = analysisByTime[frame.actualTime] {
+                entry = previous
+            } else {
+                entry = analyzeFrame(frame.image, options)
+                if frame.actualTime.isNumeric {
+                    analysisByTime[frame.actualTime] = entry
+                }
+            }
             entry.removeValue(forKey: "width")
             entry.removeValue(forKey: "height")
             if let text = entry["text"] as? String {

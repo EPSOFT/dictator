@@ -54,6 +54,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
 - The name lookup used for Telegram routing reads chats, then contacts. If the user declines either read,
   the current lookup stops and automatic name refreshes for that account pause until Dictator restarts.
 - Clearing Telegram Activity discards any refresh that began before the log was cleared. The page then reads new activity from disk.
+- Video analysis samples frames through AVFoundation. Samples that resolve to the same source timestamp reuse
+  the Vision result within that request. Each sample still appears in the response.
 - Widgets: ask for weather, a chart, a tracker or a game and the agent builds an interactive widget that appears right
   in the AI Assistant chat. Widgets are written in Loom (see "Loom widgets" below) and drawn natively by Telegram. Widgets
   can call back into the VM for live data (a refresh button), and the agent keeps each widget's source and handler
