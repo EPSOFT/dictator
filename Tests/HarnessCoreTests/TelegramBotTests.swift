@@ -1556,6 +1556,20 @@ final class TelegramBotFormatTests: XCTestCase {
         assertValid(wrapped)
     }
 
+    func testLongReportKeepsEmphasisOnEitherSideOfEachCodeRange() {
+        let row = "**🧩 ready `first` and `second` done**"
+        let report = Array(repeating: row, count: 100).joined(separator: "\n")
+        let formatted = TelegramBotMarkdown.render(report)
+        XCTAssertEqual(entity(formatted, "bold"), (0 ..< 100).flatMap { _ in ["🧩 ready ", " and ", " done"] })
+        XCTAssertEqual(entity(formatted, "code"), (0 ..< 100).flatMap { _ in ["first", "second"] })
+
+        let chunks = formatted.split(limit: 100)
+        XCTAssertGreaterThan(chunks.count, 1)
+        for chunk in chunks {
+            assertValid(chunk)
+        }
+    }
+
     func testLinksHeadingsListsAndEscapes() {
         let formatted = TelegramBotMarkdown.render("## Plan *today*\n- [docs](https://example.com/a_(b)) and `x`\n* [ ] task\n10. ten\n[bad](javascript:alert(1)) \\*not italic\\*")
         XCTAssertEqual(formatted.text, "Plan today\n• docs and x\n☐ task\n10. ten\n[bad](javascript:alert(1)) *not italic*")

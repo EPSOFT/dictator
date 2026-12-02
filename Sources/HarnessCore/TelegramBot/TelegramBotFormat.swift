@@ -575,12 +575,20 @@ public enum TelegramBotMarkdown {
         entities.removeAll { entity in
             entity.type == "code" && links.contains { $0.offset <= entity.offset && entity.end <= $0.end }
         }
-        let code = entities.filter(\.isCode)
+        let code = entities.filter(\.isCode).sorted { $0.offset < $1.offset }
+        var furthestEnds: [Int] = []
+        furthestEnds.reserveCapacity(code.count)
+        for block in code {
+            furthestEnds.append(max(furthestEnds.last ?? block.end, block.end))
+        }
         entities = entities.flatMap { entity -> [TelegramBotEntity] in
             guard entity.isEmphasis else { return [entity] }
             var pieces: [TelegramBotEntity] = []
             var start = entity.offset
-            for block in code.sorted(by: { $0.offset < $1.offset }) where block.end > start && block.offset < entity.end {
+            let first = firstIntersectingCode(after: start, furthestEnds: furthestEnds)
+            for block in code[first...] {
+                guard block.offset < entity.end else { break }
+                guard block.end > start else { continue }
                 if block.offset > start {
                     pieces.append(TelegramBotEntity(entity.type, offset: start, length: block.offset - start))
                 }
@@ -593,6 +601,20 @@ public enum TelegramBotMarkdown {
         }
         entities.sort { $0.offset != $1.offset ? $0.offset < $1.offset : $0.length > $1.length }
         return TelegramBotFormatted(formatted.text, entities: entities)
+    }
+
+    private static func firstIntersectingCode(after offset: Int, furthestEnds: [Int]) -> Int {
+        var lower = 0
+        var upper = furthestEnds.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if furthestEnds[middle] <= offset {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        return lower
     }
 
     public static func cut(_ text: Substring, limit: Int) -> (head: String, rest: Substring)? {
