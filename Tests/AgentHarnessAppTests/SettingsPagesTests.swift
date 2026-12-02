@@ -195,6 +195,25 @@ final class SettingsPagesTests: XCTestCase {
         XCTAssertEqual(SettingsTheme.inset(SettingsTheme.contentWidth + 400), 200)
     }
 
+    func testSettingsPickerReusesRowsThatKeepTheirPositionStyle() throws {
+        let picker = SettingsPickerController(title: "Model", options: ["First", "Alpha One", "Alpha Two", "Alpha Three", "Last"].map { .init(id: $0, title: $0) }, selectedID: nil, copy: Self.pickerCopy) { _ in }
+        let table = try XCTUnwrap(picker.view as? SettingsPickerView).results
+        let inner = try XCTUnwrap(table.item(stableId: "Alpha Two") as? SettingsRowItem)
+        let oldFirst = try XCTUnwrap(table.item(stableId: "Alpha One") as? SettingsRowItem)
+        let oldLast = try XCTUnwrap(table.item(stableId: "Alpha Three") as? SettingsRowItem)
+
+        picker.filter("Alpha")
+        XCTAssertEqual(picker.results.map(\.id), ["Alpha One", "Alpha Two", "Alpha Three"])
+        XCTAssertTrue(table.item(at: 2) === inner)
+        XCTAssertFalse(table.item(at: 1) === oldFirst)
+        XCTAssertFalse(table.item(at: 3) === oldLast)
+        XCTAssertEqual((table.item(at: 1) as? SettingsRowItem)?.position, .first)
+        XCTAssertEqual((table.item(at: 3) as? SettingsRowItem)?.position, .last)
+
+        picker.filter("alpha ")
+        XCTAssertTrue(table.item(at: 2) === inner)
+    }
+
     func testTheTabControlIsAsTallAsTheSearchFieldNotAsTheLargeTelegramOne() throws {
         let table = TableView(frame: NSMakeRect(0, 0, 640, 300))
         let item = SettingsTabsItem(NSMakeSize(640, 0), id: "tabs", titles: ["Saved · 0", "Learned · 0"], selected: 0, choose: { _ in })

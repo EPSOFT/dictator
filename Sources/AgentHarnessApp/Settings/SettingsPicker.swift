@@ -134,8 +134,8 @@ final class SettingsPickerController: ModalViewController {
     private let copy: Copy
     private let options: [Option]
     private let choose: (String) -> Void
-    private var query = ""
     private(set) var results: [Option] = []
+    private var rowAppearance: (theme: PresentationTheme, rtl: Bool)?
 
     static func height(options: Int) -> CGFloat {
         let rows = options > 8 ? 8.5 : CGFloat(max(3, options))
@@ -207,7 +207,7 @@ final class SettingsPickerController: ModalViewController {
     }
 
     func filter(_ text: String) {
-        query = text
+        let previous = results
         let terms = text.split(whereSeparator: \.isWhitespace)
         results = options.filter { option in
             terms.allSatisfy { term in
@@ -218,22 +218,43 @@ final class SettingsPickerController: ModalViewController {
         let view = pickerView
         let table = view.results
         let size = view.frame.size
-        let items: [TableRowItem] = results.enumerated().map { index, option in
+        let appearance = (theme: presentation, rtl: SettingsTheme.isRTL)
+        let reuseRows = rowAppearance?.theme === appearance.theme && rowAppearance?.rtl == appearance.rtl
+        rowAppearance = appearance
+        func row(_ option: Option, at index: Int) -> TableRowItem {
             let isSelected = option.id == selectedID
             return SettingsRowItem(size, id: option.id, title: option.title, titleLines: 1, accessory: isSelected ? .mark("checkmark", presentation.colors.accent) : .none, position: .of(index, in: results.count), action: { [weak self] in
                 self?.select(option)
             })
         }
-        view.emptyState.isHidden = !items.isEmpty
+        view.emptyState.isHidden = !results.isEmpty
         if table.count == 0 {
             let search = SettingsPickerSearchItem(size, field: view.search)
             let footer = SettingsSpacerItem(size, id: Spacer.footer, height: SettingsTheme.inset(size.width))
+            let items = results.enumerated().map { row($0.element, at: $0.offset) }
             table.insert(items: [search] + items + [footer])
-        } else {
-            let oldResults = Array(1..<(table.count - 1))
-            let newResults = items.enumerated().map { ($0.offset + 1, $0.element) }
-            table.merge(with: TableUpdateTransition(deleted: oldResults, inserted: newResults, updated: [], state: .up(false)))
+            return
         }
+
+        guard !reuseRows || previous != results else {
+            table.scroll(to: .up(false))
+            return
+        }
+        let kept = Set(results.map(\.id))
+        let positions = Dictionary(uniqueKeysWithValues: previous.enumerated().map { ($0.element.id, SettingsPosition.of($0.offset, in: previous.count)) })
+        let deleted = previous.indices.filter { !kept.contains(previous[$0].id) }.map { $0 + 1 }
+        var inserted: [(Int, TableRowItem)] = []
+        var updated: [(Int, TableRowItem)] = []
+        for (index, option) in results.enumerated() {
+            if let position = positions[option.id] {
+                if !reuseRows || position != SettingsPosition.of(index, in: results.count) {
+                    updated.append((index + 1, row(option, at: index)))
+                }
+            } else {
+                inserted.append((index + 1, row(option, at: index)))
+            }
+        }
+        table.merge(with: TableUpdateTransition(deleted: deleted, inserted: inserted, updated: updated, state: .up(false)))
     }
 
     override func returnKeyAction() -> KeyHandlerResult {
