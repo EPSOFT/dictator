@@ -11,6 +11,7 @@ final class ShortcutRecorderModel: ObservableObject {
     }
 
     static let savedDuration: TimeInterval = 1
+    private static weak var recordingOwner: ShortcutRecorderModel?
 
     @Published private(set) var phase = Phase.idle
     @Published private(set) var held: ShortcutModifiers?
@@ -48,6 +49,10 @@ final class ShortcutRecorderModel: ObservableObject {
     }
 
     func start() {
+        guard Self.recordingOwner !== self else { return }
+        let previous = Self.recordingOwner
+        Self.recordingOwner = self
+        previous?.stop()
         savedReset?.cancel()
         capture = ShortcutCapture()
         held = nil
@@ -70,7 +75,10 @@ final class ShortcutRecorderModel: ObservableObject {
         held = nil
         if phase == .recording {
             phase = .idle
-            setActive(false)
+            if Self.recordingOwner === self {
+                Self.recordingOwner = nil
+                setActive(false)
+            }
         }
     }
 
