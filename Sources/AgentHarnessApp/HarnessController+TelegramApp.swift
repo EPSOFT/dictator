@@ -6,6 +6,8 @@ extension HarnessController {
 
     func refreshTelegramApp(connected: Bool, force: Bool = false) {
         guard !connected else {
+            telegramAppScanTask?.cancel()
+            telegramAppScanTask = nil
             telegramAppScan = nil
             if telegramAppProblem != nil {
                 telegramAppProblem = nil
@@ -20,15 +22,26 @@ extension HarnessController {
         let identifiers = TelegramApps.allBundleIdentifiers
         let running = identifiers.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }.filter { !$0.isTerminated }.compactMap(\.bundleURL)
         let refused = ClientPeer.refusedRecently().compactMap { NSRunningApplication(processIdentifier: $0) }.filter { identifiers.contains($0.bundleIdentifier ?? "") }.compactMap(\.bundleURL)
-        Task.detached(priority: .utility) {
-            let problem = TelegramApps.problem(installed: TelegramApps.installed(), running: running.compactMap { TelegramApps.app(at: $0) }, refused: refused.compactMap { TelegramApps.app(at: $0) }, connected: false)
+        scanTelegramApp {
+            TelegramApps.problem(installed: TelegramApps.installed(), running: running.compactMap { TelegramApps.app(at: $0) }, refused: refused.compactMap { TelegramApps.app(at: $0) }, connected: false)
+        }
+    }
+
+    @discardableResult
+    func scanTelegramApp(_ scan: @escaping @Sendable () -> TelegramAppProblem?) -> Task<Void, Never> {
+        telegramAppScanTask?.cancel()
+        let task = Task.detached(priority: .utility) { [weak self] in
+            guard !Task.isCancelled else { return }
+            let problem = scan()
             await MainActor.run { [weak self] in
-                guard let self, !self.telegramConnected, self.telegramAppProblem != problem else {
+                guard let self, !Task.isCancelled, !self.telegramConnected, self.telegramAppProblem != problem else {
                     return
                 }
                 self.telegramAppProblem = problem
             }
         }
+        telegramAppScanTask = task
+        return task
     }
 
     func getTelegramForTeleharness() {

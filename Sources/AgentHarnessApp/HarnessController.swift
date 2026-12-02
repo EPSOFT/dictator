@@ -18,6 +18,7 @@ final class HarnessController {
     private(set) var telegramConnected = false
     var telegramAppProblem: TelegramAppProblem?
     var telegramAppScan: Date?
+    @ObservationIgnored var telegramAppScanTask: Task<Void, Never>?
     private(set) var paired = false
     private(set) var pairingRequested = false
     private(set) var pairingDeclined = false
