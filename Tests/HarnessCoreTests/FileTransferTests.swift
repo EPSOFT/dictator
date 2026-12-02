@@ -174,6 +174,19 @@ final class FileTransferTests: XCTestCase {
         XCTAssertNotNil(UploadStore.parse([["name": "huge", "data": ref(String(repeating: "e", count: 32), bytes: 1).json.merging(["bytes": Int.max]) { $1 }]], transfer: transfer).failureText)
     }
 
+    func testOversizedBatchLeavesTransferredAttachmentsAvailableToRetry() throws {
+        let data = Data(repeating: 3, count: 24 * 1_048_576)
+        let first = try XCTUnwrap(transfer.write(data))
+        let second = try XCTUnwrap(transfer.write(data))
+        let batch = [["name": "first.bin", "data": first.json], ["name": "second.bin", "data": second.json]]
+
+        XCTAssertEqual(UploadStore.parse(batch, transfer: transfer).failureText, "Attachments are at most 40 MB per message.")
+        XCTAssertEqual(Set(files()), [first.name, second.name])
+        let retry = try UploadStore.parse([batch[0]], transfer: transfer).get()
+        XCTAssertTrue(retry.first?.data == data)
+        XCTAssertEqual(files(), [second.name])
+    }
+
     func testDeclarationsAreStrict() throws {
         let good = ref(String(repeating: "a", count: 32), bytes: 10).json.merging(["path": ["data"]]) { $1 }
         XCTAssertEqual(try TransferDeclaration.parse([good]).get().first?.path, [.key("data")])

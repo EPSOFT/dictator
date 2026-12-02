@@ -89,18 +89,25 @@ public final class UploadStore {
         guard let items = value as? [[String: Any]], items.count <= maximumFiles else {
             return .failure(HarnessFailure("files must be a list of at most \(maximumFiles) {name, mime_type, data} objects"))
         }
+        let sizeError = "Attachments are at most 40 MB per message."
+        let declaredBytes = items.reduce(0) { total, item in
+            total + (TransferRef(item["data"])?.bytes ?? 0)
+        }
+        guard declaredBytes <= maximumBytes else {
+            return .failure(HarnessFailure(sizeError))
+        }
         var files: [(name: String, mimeType: String, data: Data)] = []
         var total = 0
         for item in items {
             if TransferRef.looksLikeRef(item["data"]), let ref = TransferRef(item["data"]), ref.bytes > maximumBytes - total {
-                return .failure(HarnessFailure("Attachments are at most 40 MB per message."))
+                return .failure(HarnessFailure(sizeError))
             }
             guard item["data"] is String || item["data"] is [String: Any], case let .success(found) = FileTransfer.payload(item["data"], transfer: transfer, limit: maximumBytes), let data = found else {
                 return .failure(HarnessFailure("file data must be base64 or a transferred file"))
             }
             total += data.count
             guard total <= maximumBytes else {
-                return .failure(HarnessFailure("Attachments are at most 40 MB per message."))
+                return .failure(HarnessFailure(sizeError))
             }
             files.append((item["name"] as? String ?? "file", item["mime_type"] as? String ?? "", data))
         }
