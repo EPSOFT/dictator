@@ -1637,6 +1637,7 @@
 "diagnostic.appUpdates.the.update.isn.t.signed.by.telegram" = "به‌روزرسانی با امضای Telegram نیست (%1$@).";
 "diagnostic.appUpdates.telegram.couldn.t.download.it.trying.again.soon" = "Telegram نتوانست آن را بارگیری کند: %1$@. به‌زودی دوباره تلاش می‌شود.";
 "diagnostic.appUpdates.no.update.was.offered" = "به‌روزرسانی %1$@ ارائه نشده است.";
+"diagnostic.appUpdates.update.is.already.being.checked" = "به‌روزرسانی %1$@ در حال بررسی است.";
 "diagnostic.appUpdates.this.copy.of.dictator.has.no.update.key.so.it.can.t.check.updates" = "این نسخهٔ Dictator کلید به‌روزرسانی ندارد و نمی‌تواند به‌روزرسانی‌ها را بررسی کند.";
 "diagnostic.appUpdates.the.update.couldn.t.be.copied" = "کپی به‌روزرسانی ممکن نشد: %1$@";
 "diagnostic.appUpdates.the.update.s.signature.doesn.t.match.it.was.not.installed" = "امضای به‌روزرسانی مطابقت ندارد. نصب انجام نشد.";

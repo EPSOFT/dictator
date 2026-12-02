@@ -169,6 +169,8 @@ for line endings, and decodes each complete line once before routing notificatio
   the Telegram team, and a Developer ID build must also carry the hardened runtime and no `get-task-allow`, so an old
   or unhardened copy can't be used to carry someone else's code to the socket. The journal names the rule a refused
   process broke.
+- Dictator checks one delivered archive per build at a time. If Telegram delivers that build again while
+  it is being checked, the original check keeps ownership of its staging folder.
 - A Dictator update is installed only when its archive carries the DSA signature from the appcast and the app
   inside is the announced build signed by the Telegram team. Once `Resources/keys/ed25519_pub.txt` is in the tree,
   builds made from it also ask for an Ed25519 signature (`sparkle:edSignature`) and never offer an item without one.

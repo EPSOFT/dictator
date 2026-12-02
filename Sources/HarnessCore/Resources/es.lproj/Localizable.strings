@@ -1637,6 +1637,7 @@
 "diagnostic.appUpdates.the.update.isn.t.signed.by.telegram" = "La actualización no está firmada por Telegram (%1$@).";
 "diagnostic.appUpdates.telegram.couldn.t.download.it.trying.again.soon" = "Telegram no pudo descargarlo: %1$@. Se volverá a intentar pronto.";
 "diagnostic.appUpdates.no.update.was.offered" = "No se ha ofrecido la actualización %1$@.";
+"diagnostic.appUpdates.update.is.already.being.checked" = "Ya se está verificando la actualización %1$@.";
 "diagnostic.appUpdates.this.copy.of.dictator.has.no.update.key.so.it.can.t.check.updates" = "Esta copia de Dictator no tiene clave de actualización y no puede buscar actualizaciones.";
 "diagnostic.appUpdates.the.update.couldn.t.be.copied" = "No se pudo copiar la actualización: %1$@";
 "diagnostic.appUpdates.the.update.s.signature.doesn.t.match.it.was.not.installed" = "La firma de la actualización no coincide. No se ha instalado.";

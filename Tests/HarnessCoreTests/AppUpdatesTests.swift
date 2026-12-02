@@ -271,6 +271,45 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertFalse(updates.recheckIfStalled(now: later.addingTimeInterval(24 * 3600)))
     }
 
+    func testDuplicateArchiveDoesNotReplaceStagingDuringVerification() throws {
+        let key = makeKey("fixture")
+        let archive = makeArchive(build: 3978)
+        let entered = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let lock = NSLock()
+        var checks = 0
+        let updates = updates(publicKey: key, verifyCode: { _, _ in
+            let first = lock.withLock {
+                checks += 1
+                return checks == 1
+            }
+            if first {
+                entered.signal()
+                _ = release.wait(timeout: .now() + 10)
+            }
+            return .success(())
+        })
+        XCTAssertNotNil(updates.appcast(appcast([(3978, sign(archive, key: "fixture"), false, "10.13")])))
+        let checked = expectation(description: "first archive checked")
+        DispatchQueue.global().async {
+            if case let .failure(error) = updates.archive(at: archive, build: 3978) {
+                XCTFail(error.message)
+            }
+            checked.fulfill()
+        }
+        XCTAssertEqual(entered.wait(timeout: .now() + 10), .success)
+        let duplicate = updates.archive(at: archive, build: 3978)
+        release.signal()
+        wait(for: [checked], timeout: 10)
+
+        XCTAssertThrowsError(try duplicate.get())
+        XCTAssertEqual(lock.withLock { checks }, 1)
+        guard case let .ready(_, app) = updates.state else {
+            return XCTFail("expected the first verified archive to be ready")
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: app.path))
+    }
+
     func testAnOlderBuildCheckedLateDoesNotReplaceANewerOffer() throws {
         let key = makeKey("good")
         let old = makeArchive(build: 3978)

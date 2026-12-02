@@ -301,6 +301,7 @@ public final class AppUpdates {
     private let unzip: (URL, URL) -> Bool
     private let lock = NSLock()
     private var stateValue: State = .idle
+    private var verifyingBuilds: Set<Int> = []
     private var stateSinceValue = Date()
     private var downloadValue: Download?
     private var activityValue = Date()
@@ -541,13 +542,22 @@ public final class AppUpdates {
     }
 
     public func archive(at path: URL, build: Int) -> Result<HarnessAppcastItem, HarnessFailure> {
-        guard let item = state.item, item.build == build else {
+        lock.lock()
+        guard let item = stateValue.item, item.build == build else {
+            lock.unlock()
             return .failure(HarnessFailure("No update \(build) was offered."))
         }
-        guard let publicKey else {
-            return fail(item, "This copy of Dictator has no update key, so it can't check updates.")
+        guard verifyingBuilds.insert(build).inserted else {
+            lock.unlock()
+            return .failure(HarnessFailure("Update \(build) is already being checked."))
         }
-        set(.verifying(item))
+        applyLocked(.verifying(item), now: Date())
+        lock.unlock()
+        defer { lock.withLock { _ = verifyingBuilds.remove(build) } }
+        onChange?()
+        guard let publicKey else {
+            return failVerifying(item, "This copy of Dictator has no update key, so it can't check updates.")
+        }
         let folder = directory.appendingPathComponent(String(build), isDirectory: true)
         let archive = folder.appendingPathComponent("Teleharness.app.zip")
         let unpacked = folder.appendingPathComponent("unpacked", isDirectory: true)
@@ -699,12 +709,6 @@ public final class AppUpdates {
         if !set(.failed(item, message), ifVerifying: item) {
             journal?.log("update", "Dictator \(item.title): a newer update was offered meanwhile, so this failure isn't shown")
         }
-        return .failure(HarnessFailure(message))
-    }
-
-    private func fail(_ item: HarnessAppcastItem, _ message: String) -> Result<HarnessAppcastItem, HarnessFailure> {
-        journal?.log("update", "Dictator \(item.title): \(message)")
-        set(.failed(item, message))
         return .failure(HarnessFailure(message))
     }
 

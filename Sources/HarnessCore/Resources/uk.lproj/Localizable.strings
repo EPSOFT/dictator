@@ -1637,6 +1637,7 @@
 "diagnostic.appUpdates.the.update.isn.t.signed.by.telegram" = "Оновлення не підписано Telegram (%1$@).";
 "diagnostic.appUpdates.telegram.couldn.t.download.it.trying.again.soon" = "Telegram не зміг завантажити оновлення: %1$@. Невдовзі спробуємо знову.";
 "diagnostic.appUpdates.no.update.was.offered" = "Оновлення %1$@ не пропонувалося.";
+"diagnostic.appUpdates.update.is.already.being.checked" = "Оновлення %1$@ вже перевіряється.";
 "diagnostic.appUpdates.this.copy.of.dictator.has.no.update.key.so.it.can.t.check.updates" = "У цій копії Dictator немає ключа оновлень. Перевірка оновлень недоступна.";
 "diagnostic.appUpdates.the.update.couldn.t.be.copied" = "Не вдалося скопіювати оновлення: %1$@";
 "diagnostic.appUpdates.the.update.s.signature.doesn.t.match.it.was.not.installed" = "Підпис оновлення не збігається. Оновлення не встановлено.";

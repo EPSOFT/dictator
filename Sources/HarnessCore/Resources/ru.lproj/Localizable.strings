@@ -1637,6 +1637,7 @@
 "diagnostic.appUpdates.the.update.isn.t.signed.by.telegram" = "Обновление не подписано Telegram (%1$@).";
 "diagnostic.appUpdates.telegram.couldn.t.download.it.trying.again.soon" = "Telegram не смог скачать обновление: %1$@. Скоро попробуем снова.";
 "diagnostic.appUpdates.no.update.was.offered" = "Обновление %1$@ не предлагалось.";
+"diagnostic.appUpdates.update.is.already.being.checked" = "Обновление %1$@ уже проверяется.";
 "diagnostic.appUpdates.this.copy.of.dictator.has.no.update.key.so.it.can.t.check.updates" = "В этой копии Dictator нет ключа обновлений. Проверка обновлений недоступна.";
 "diagnostic.appUpdates.the.update.couldn.t.be.copied" = "Не удалось скопировать обновление: %1$@";
 "diagnostic.appUpdates.the.update.s.signature.doesn.t.match.it.was.not.installed" = "Подпись обновления не совпадает. Обновление не установлено.";
