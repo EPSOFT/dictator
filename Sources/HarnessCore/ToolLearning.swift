@@ -232,15 +232,21 @@ public final class ToolLearning {
         }
     }
 
-    public func reset() {
+    @discardableResult
+    public func reset() -> Bool {
         lock.lock()
-        let paused = state.paused
-        state = Stored()
-        state.paused = paused
+        defer { lock.unlock() }
+        guard recipes?.reset() != false else { return false }
+        let cleared = Stored(paused: state.paused)
+        do {
+            try writeLocked(cleared)
+        } catch {
+            return false
+        }
+        state = cleared
         pending.removeAll()
         injected.removeAll()
-        lock.unlock()
-        save()
+        return true
     }
 
     public func report(limit: Int = 8) -> String {
@@ -458,15 +464,18 @@ public final class ToolLearning {
     }
 
     private func save() {
-        guard let url else {
-            return
-        }
+        guard url != nil else { return }
         lock.lock()
         defer { lock.unlock() }
+        try? writeLocked(state)
+    }
+
+    private func writeLocked(_ snapshot: Stored) throws {
+        guard let url else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        try? encoder.encode(state).write(to: url, options: .atomic)
+        try encoder.encode(snapshot).write(to: url, options: .atomic)
     }
 
     static func block(_ lessons: [ToolLesson]) -> String {

@@ -186,6 +186,19 @@ public final class TurnRecipes {
         return removed
     }
 
+    func reset() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        do {
+            try writeLocked([])
+        } catch {
+            return false
+        }
+        items.removeAll()
+        pending.removeAll()
+        return true
+    }
+
     public func hint(for text: String, chat: String) -> String? {
         guard let recipe = match(text, chat: chat) else {
             return nil
@@ -379,15 +392,18 @@ public final class TurnRecipes {
     }
 
     private func save() {
-        guard let url else {
-            return
-        }
+        guard url != nil else { return }
         lock.lock()
         defer { lock.unlock() }
+        try? writeLocked(items.map(\.recipe))
+    }
+
+    private func writeLocked(_ snapshot: [TurnRecipe]) throws {
+        guard let url else { return }
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys]
-        try? encoder.encode(items.map(\.recipe)).write(to: url, options: .atomic)
+        try encoder.encode(snapshot).write(to: url, options: .atomic)
     }
 }
 

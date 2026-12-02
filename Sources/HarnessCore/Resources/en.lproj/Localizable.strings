@@ -1272,6 +1272,7 @@
 "command.general.requests.get.tool.lessons.and.shortcuts.again" = "Requests get tool lessons and shortcuts again.";
 "command.general.requests.no.longer.get.tool.lessons.and" = "Requests no longer get tool lessons and shortcuts; the agent keeps learning. Turn them back on with /tools learned on.";
 "command.general.usage.tools.learned.tools.learned.on.off" = "Usage: /tools learned, /tools learned on|off|reset.";
+"command.general.couldnt.erase.tool.learning" = "Couldn’t erase all tool learning. Try again.";
 "command.general.erased.what.the.agent.learned.about.its" = "Erased what the agent learned about its tools.";
 "command.general.usage.tool.service.tool.json.see.tools" = "Usage: /tool <service>/<tool> {json}. See /tools.";
 "command.general.the.arguments.must.be.a.json.object" = "The arguments must be a JSON object, e.g. {\"id\": \"weather\"}.";

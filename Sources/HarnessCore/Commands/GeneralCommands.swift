@@ -136,7 +136,9 @@ extension ClientServer {
             default:
                 return CoreL10n.tr("command.general.usage.tools.learned.tools.learned.on.off")
             }
-            toolLearning.reset()
+            guard toolLearning.reset() else {
+                return CoreL10n.tr("command.general.couldnt.erase.tool.learning")
+            }
             journal.log("tools", "tool lessons erased by command")
             return CoreL10n.tr("command.general.erased.what.the.agent.learned.about.its")
         }

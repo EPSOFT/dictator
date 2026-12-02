@@ -1263,6 +1263,7 @@
 "command.general.requests.get.tool.lessons.and.shortcuts.again" = "Le richieste ricevono di nuovo lezioni e scorciatoie degli strumenti.";
 "command.general.requests.no.longer.get.tool.lessons.and" = "Le richieste non ricevono più lezioni e scorciatoie; l’agente continua a imparare. Riattivale con /tools learned on.";
 "command.general.usage.tools.learned.tools.learned.on.off" = "Uso: /tools learned, /tools learned on|off|reset.";
+"command.general.couldnt.erase.tool.learning" = "Non è stato possibile cancellare tutti i dati di apprendimento degli strumenti. Riprova.";
 "command.general.erased.what.the.agent.learned.about.its" = "Eliminato ciò che l’agente ha imparato sugli strumenti.";
 "command.general.usage.tool.service.tool.json.see.tools" = "Uso: /tool <service>/<tool> {json}. Vedi /tools.";
 "command.general.the.arguments.must.be.a.json.object" = "Gli argomenti devono essere un oggetto JSON, ad es. {\"id\": \"weather\"}.";

@@ -1263,6 +1263,7 @@
 "command.general.requests.get.tool.lessons.and.shortcuts.again" = "Las solicitudes vuelven a recibir lecciones y atajos de herramientas.";
 "command.general.requests.no.longer.get.tool.lessons.and" = "Las solicitudes ya no reciben lecciones ni atajos; el agente sigue aprendiendo. Reactívalos con /tools learned on.";
 "command.general.usage.tools.learned.tools.learned.on.off" = "Uso: /tools learned, /tools learned on|off|reset.";
+"command.general.couldnt.erase.tool.learning" = "No se pudieron borrar todos los datos de aprendizaje de las herramientas. Inténtalo de nuevo.";
 "command.general.erased.what.the.agent.learned.about.its" = "Se borró lo que el agente aprendió de sus herramientas.";
 "command.general.usage.tool.service.tool.json.see.tools" = "Uso: /tool <service>/<tool> {json}. Consulta /tools.";
 "command.general.the.arguments.must.be.a.json.object" = "Los argumentos deben ser un objeto JSON, p. ej. {\"id\": \"weather\"}.";

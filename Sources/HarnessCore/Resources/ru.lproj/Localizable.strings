@@ -1263,6 +1263,7 @@
 "command.general.requests.get.tool.lessons.and.shortcuts.again" = "В запросах снова используются уроки и быстрые команды инструментов.";
 "command.general.requests.no.longer.get.tool.lessons.and" = "В запросах больше не используются уроки и быстрые команды; агент продолжает учиться. Включить снова: /tools learned on.";
 "command.general.usage.tools.learned.tools.learned.on.off" = "Формат: /tools learned, /tools learned on|off|reset.";
+"command.general.couldnt.erase.tool.learning" = "Не удалось полностью очистить данные обучения инструментам. Попробуйте ещё раз.";
 "command.general.erased.what.the.agent.learned.about.its" = "Знания агента об инструментах удалены.";
 "command.general.usage.tool.service.tool.json.see.tools" = "Формат: /tool <service>/<tool> {json}. См. /tools.";
 "command.general.the.arguments.must.be.a.json.object" = "Аргументы должны быть объектом JSON, например {\"id\": \"weather\"}.";
