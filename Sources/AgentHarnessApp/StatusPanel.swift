@@ -167,12 +167,31 @@ class StatusPanelButton: SettingsPressControl {
     }
 }
 
+private struct StatusPanelLayoutStyle: Equatable {
+    let theme: PresentationTheme
+    let width: CGFloat
+    let scale: CGFloat?
+    let rtl: Bool
+
+    @MainActor init(_ view: NSView) {
+        theme = presentation
+        width = view.frame.width
+        scale = view.window?.backingScaleFactor
+        rtl = SettingsTheme.isRTL
+    }
+
+    static func == (left: Self, right: Self) -> Bool {
+        left.theme === right.theme && left.width == right.width && left.scale == right.scale && left.rtl == right.rtl
+    }
+}
+
 final class StatusPanelRow: StatusPanelButton {
     static let height: CGFloat = 36
     private let icon = ImageView(frame: NSMakeRect(0, 0, SettingsTheme.iconSize, SettingsTheme.iconSize))
     private let title = TextView()
     private let hint = TextView()
     private(set) var command: StatusPanelCommand?
+    private var layoutStyle: StatusPanelLayoutStyle?
 
     required init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -199,8 +218,16 @@ final class StatusPanelRow: StatusPanelButton {
     }
 
     func update(_ command: StatusPanelCommand, animated: Bool) {
-        let changed = self.command.map { $0.title != command.title || $0.symbol != command.symbol } ?? false
+        let previous = self.command
         self.command = command
+        let style = StatusPanelLayoutStyle(self)
+        if style == layoutStyle, let previous,
+           previous.title == command.title, previous.symbol == command.symbol, previous.color == command.color,
+           previous.shortcut == command.shortcut, previous.enabled == command.enabled {
+            return
+        }
+        layoutStyle = style
+        let changed = previous.map { $0.title != command.title || $0.symbol != command.symbol } ?? false
         isEnabled = command.enabled
         icon.contentGravity = .resize
         icon.image = SettingsTheme.icon(command.symbol, command.color, scale: window?.backingScaleFactor)
@@ -245,6 +272,7 @@ final class StatusPanelTile: StatusPanelButton {
     private let value = TextView()
     private let caption = TextView()
     private(set) var stat: StatusPanelStat?
+    private var layoutStyle: StatusPanelLayoutStyle?
 
     required init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -270,8 +298,14 @@ final class StatusPanelTile: StatusPanelButton {
     }
 
     func update(_ stat: StatusPanelStat, animated: Bool) {
-        let changed = self.stat?.value != stat.value
+        let previous = self.stat
         self.stat = stat
+        let style = StatusPanelLayoutStyle(self)
+        if style == layoutStyle, previous?.value == stat.value, previous?.caption == stat.caption {
+            return
+        }
+        layoutStyle = style
+        let changed = previous?.value != stat.value
         var number = TextViewLayout(L10n.directionalText(.initialize(string: stat.value, color: presentation.colors.text, font: .monospacedDigitSystemFont(ofSize: 16, weight: .semibold))), maximumNumberOfLines: 1, alignment: .center)
         number.measure(width: frame.width - 8)
         for size in [14, 12.5, 11] as [CGFloat] where !number.isPerfectSized {
