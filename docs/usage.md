@@ -57,7 +57,9 @@ Custom agents are named specialists with their own memory. Any agent can ask ano
 parallel (`ask_agents`), or hand one a whole job in the background (`delegate_to_agent`); the delegating agent gets a
 turn with the result. Missions keep long jobs with other people (hotel quotes, bookings, staff tasks) on record with
 contacts, offers and follow-ups that wake the agent, and every message to a contact waits for the user's approval
-unless they allow otherwise. See CONTRIBUTING.md for how these fit together and how to extend them.
+unless they allow otherwise. Once a mission reaches 40 contacts, existing contacts can still be updated. An
+addition rejected at the limit leaves the saved mission and its update time alone. See CONTRIBUTING.md for
+how these features fit together and how to extend them.
 
 The shared memory is searched by meaning as well as words. Saved facts and past conversations from every chat are
 embedded with the provider's embeddings endpoint and kept on the Mac in `memory-vectors.json`. `embeddingModel`

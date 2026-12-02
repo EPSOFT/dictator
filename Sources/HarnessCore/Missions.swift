@@ -242,6 +242,7 @@ public final class Missions {
             if let note = Missions.clean(note) {
                 mission.events.append(.init(at: date, text: String(note.prefix(1000))))
             }
+            return nil
         }
     }
 
@@ -281,20 +282,17 @@ public final class Missions {
         if let minutes = change.followUpMinutes, minutes < 0 || minutes > 60 * 24 * 60 {
             return .failure(HarnessFailure("follow_up_minutes is 0 (cancel) to 86400"))
         }
-        var failure: HarnessFailure?
-        let result = modify(id) { mission, date in
-            var index = mission.contacts.firstIndex { $0.name.caseInsensitiveCompare(name) == .orderedSame }
-            if index == nil {
+        return modify(id) { mission, date in
+            let index: Int
+            if let existing = mission.contacts.firstIndex(where: { $0.name.caseInsensitiveCompare(name) == .orderedSame }) {
+                index = existing
+            } else {
                 guard mission.contacts.count < Missions.maximumContacts else {
-                    failure = HarnessFailure("a mission holds at most \(Missions.maximumContacts) contacts")
-                    return
+                    return HarnessFailure("a mission holds at most \(Missions.maximumContacts) contacts")
                 }
                 mission.contacts.append(.init(id: (mission.contacts.map(\.id).max() ?? 0) + 1, name: String(name.prefix(80)), status: "new"))
                 index = mission.contacts.count - 1
                 mission.events.append(.init(at: date, text: "Added \(name)"))
-            }
-            guard let index else {
-                return
             }
             var contact = mission.contacts[index]
             if let channel = Missions.clean(change.channel) {
@@ -337,11 +335,8 @@ public final class Missions {
                 }
             }
             mission.contacts[index] = contact
+            return nil
         }
-        if let failure {
-            return .failure(failure)
-        }
-        return result
     }
 
     public func remove(_ id: Int) -> Bool {
@@ -359,7 +354,7 @@ public final class Missions {
         return removed
     }
 
-    private func modify(_ id: Int, _ apply: (inout Mission, Date) -> Void) -> Result<Mission, HarnessFailure> {
+    private func modify(_ id: Int, _ apply: (inout Mission, Date) -> HarnessFailure?) -> Result<Mission, HarnessFailure> {
         lock.lock()
         guard let index = items.firstIndex(where: { $0.id == id }) else {
             lock.unlock()
@@ -367,7 +362,10 @@ public final class Missions {
         }
         let date = now()
         var mission = items[index]
-        apply(&mission, date)
+        if let failure = apply(&mission, date) {
+            lock.unlock()
+            return .failure(failure)
+        }
         if mission.events.count > Missions.maximumEvents {
             mission.events.removeFirst(mission.events.count - Missions.maximumEvents)
         }

@@ -68,6 +68,36 @@ final class MissionsTests: XCTestCase {
         XCTAssertEqual((done.summary["by_status"] as? [String: Int])?["replied"], 1)
     }
 
+    func testARejectedContactLeavesTheMissionAndItsSavedFileAlone() throws {
+        let clock = Clock()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let url = folder.appendingPathComponent("missions.json")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let journal = Journal(url: nil)
+        let missions = Missions(url: url, journal: journal, now: { clock.date })
+        let mission = try missions.create(title: "Fixture", goal: "Collect quotes", kind: "purchase", chat: "1").get()
+        for id in 1 ... Missions.maximumContacts {
+            _ = try missions.contact(mission.id, .init(name: "Vendor \(id)")).get()
+        }
+        let before = try XCTUnwrap(missions.mission(mission.id))
+        let file = try Data(contentsOf: url)
+        var notifications = 0
+        missions.onChange = { notifications += 1 }
+        clock.date = clock.date.addingTimeInterval(60)
+
+        XCTAssertThrowsError(try missions.contact(mission.id, .init(name: "Next vendor")).get())
+        XCTAssertEqual(missions.mission(mission.id), before)
+        XCTAssertEqual(try Data(contentsOf: url), file)
+        XCTAssertEqual(notifications, 0)
+        XCTAssertEqual(Missions(url: url, journal: journal).mission(mission.id), before)
+
+        let changed = try missions.contact(mission.id, .init(name: "Vendor 1", note: "Waiting for a quote")).get()
+        XCTAssertEqual(changed.contacts.count, Missions.maximumContacts)
+        XCTAssertEqual(changed.contacts.first?.note, "Waiting for a quote")
+        XCTAssertEqual(notifications, 1)
+        XCTAssertEqual(Missions(url: url, journal: journal).mission(mission.id), changed)
+    }
+
     func testFollowUpsTheAgentReArmsDuringTheWakeStillCountTowardTheCap() throws {
         let clock = Clock()
         let missions = Missions(url: nil, journal: Journal(url: nil), now: { clock.date })
