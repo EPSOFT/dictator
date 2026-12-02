@@ -48,6 +48,8 @@ extension Harness {
         snapshot.lockdown = isLockdown
         if let install = pluginInstallProgress, install.finishedAt == nil {
             snapshot.pluginInstalling = install.name
+        } else if backgroundInstalls.contains(where: \.isActive) {
+            snapshot.pluginInstalling = backgroundInstalls.filter(\.isActive).map { HarnessPlugins.plugin(id: $0.id)?.name ?? $0.id }.joined(separator: ", ")
         }
         let store = plugins
         snapshot.installedPlugins = HarnessPlugins.all.filter { store.isInstalled($0.id) }.map(\.id)

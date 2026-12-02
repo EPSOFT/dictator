@@ -497,6 +497,11 @@
 "homePage.sign.in.to.chatgpt.again" = "Sign in to ChatGPT again";
 "homePage.sign.in.with.chatgpt.or.use.an.api" = "Sign in with ChatGPT, or use an API key or a model on this Mac.";
 "homePage.something.went.wrong.with.the.agent" = "Something went wrong with the agent.";
+"homePage.background.installing" = "%1$@: installing…";
+"homePage.background.installing.of" = "%1$@: installing… %2$@ of %3$@ MB";
+"homePage.background.failed" = "%1$@ didn't install";
+"homePage.background.retries" = "Dictator tries again the next time the agent starts, or now with Try Again.";
+"homePage.the.agent.already.answers.these.finish.in.the.background" = "The agent already answers. These finish in the background.";
 "homePage.starting.the.agent" = "Starting the agent…";
 "homePage.summarize.my.unread.chats" = "Summarize my unread chats";
 "homePage.switch.telegram" = "Switch Telegram";

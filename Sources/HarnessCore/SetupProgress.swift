@@ -43,14 +43,14 @@ public struct SetupProgress: Equatable {
         var expected: TimeInterval {
             switch self {
             case .download: return 60
-            case .unpack: return 10
-            case .boot: return 50
-            case .agent: return 280
-            case .tools: return 75
+            case .unpack: return 15
+            case .boot: return 30
+            case .agent: return 180
+            case .tools: return 30
             case .toolbox: return 180
             case .memory: return 240
-            case .warmup: return 8
-            case .start: return 30
+            case .warmup: return 65
+            case .start: return 20
             }
         }
 
@@ -82,6 +82,7 @@ public struct SetupProgress: Equatable {
     }
 
     public private(set) var items: [Item]
+    public private(set) var background: Set<Step> = []
     public let startedAt: Date
     public private(set) var finishedAt: Date?
     public private(set) var failure: String?
@@ -104,16 +105,26 @@ public struct SetupProgress: Equatable {
     ]
 
     public static var typicalMinutes: Int {
-        return Int((SetupProgress().remaining() / 60).rounded())
+        return Int((SetupProgress(background: HarnessPlugins.defaults).remaining() / 60).rounded())
     }
 
-    public init(at now: Date = Date(), plugins: [String] = [HarnessPlugins.toolboxId, HarnessPlugins.memoryId]) {
+    public init(at now: Date = Date(), plugins: [String] = [HarnessPlugins.toolboxId, HarnessPlugins.memoryId], background: [String] = []) {
         startedAt = now
         items = Step.allCases.map { Item(step: $0) }
-        for step in [Step.toolbox, .memory] where !plugins.contains(step.pluginId ?? "") {
-            self[step].state = .skipped
-            self[step].detail = CoreL10n.tr("setupProgress.already.installed")
+        for step in [Step.toolbox, .memory] {
+            let id = step.pluginId ?? ""
+            if background.contains(id) {
+                self.background.insert(step)
+                self[step].detail = CoreL10n.tr("setupProgress.installs.after.the.agent.starts")
+            } else if !plugins.contains(id) {
+                self[step].state = .skipped
+                self[step].detail = CoreL10n.tr("setupProgress.already.installed")
+            }
         }
+    }
+
+    public var installingInBackground: [Item] {
+        items.filter { background.contains($0.step) && ($0.state == .pending || $0.state == .active) }
     }
 
     public subscript(step: Step) -> Item {
@@ -229,7 +240,7 @@ public struct SetupProgress: Equatable {
         for item in items where item.state == .pending || item.state == .active {
             if item.step == .start {
                 finish(.start, CoreL10n.tr("setupProgress.ready"), at: now)
-            } else {
+            } else if !background.contains(item.step) {
                 skip(item.step, "")
             }
         }
@@ -246,6 +257,8 @@ public struct SetupProgress: Equatable {
             let text = String(line.dropFirst("plugin \(id): ".count))
             if text == "installed" {
                 finish(step, CoreL10n.tr("setupProgress.installed"), at: now)
+            } else if text == "present" {
+                finish(step, CoreL10n.tr("setupProgress.already.installed"), at: now)
             } else if text.hasPrefix("failed: ") {
                 fail(step, CoreL10n.tr("setupProgress.installs.later", CoreL10n.argument(text.dropFirst("failed: ".count))), at: now)
             } else if !text.contains(PluginInstallProgress.marker) {
@@ -257,7 +270,7 @@ public struct SetupProgress: Equatable {
             for step in [Step.agent, .tools, .warmup] where self[step].state == .pending || self[step].state == .active {
                 finish(step, at: now)
             }
-            for step in [Step.toolbox, .memory] {
+            for step in [Step.toolbox, .memory] where !background.contains(step) {
                 skip(step, CoreL10n.tr("setupProgress.installs.before.the.agent.starts"))
             }
             begin(.start, CoreL10n.tr("setupProgress.saving.the.clean.snapshot"), at: now)
@@ -307,6 +320,11 @@ public struct SetupProgress: Equatable {
             begin(.warmup, CoreL10n.tr("setupProgress.starting.the.api.server.once"), at: now)
             return true
         }
+        if text.hasPrefix("preparing the agent's settings") {
+            finish(.agent, at: now)
+            begin(.warmup, CoreL10n.tr("setupProgress.preparing.the.agent.s.settings"), at: now)
+            return true
+        }
         if text.hasPrefix("API server ready") {
             finish(.warmup, at: now)
             return true
@@ -327,6 +345,9 @@ public struct SetupProgress: Equatable {
 
     func left(_ step: Step, at now: Date) -> TimeInterval {
         let item = self[step]
+        if background.contains(step) {
+            return 0
+        }
         switch item.state {
         case .done, .failed, .skipped:
             return 0

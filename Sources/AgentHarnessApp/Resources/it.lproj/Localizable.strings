@@ -497,6 +497,11 @@
 "homePage.sign.in.to.chatgpt.again" = "Accedi di nuovo a ChatGPT";
 "homePage.sign.in.with.chatgpt.or.use.an.api" = "Accedi con ChatGPT, usa una chiave API o un modello su questo Mac.";
 "homePage.something.went.wrong.with.the.agent" = "Si è verificato un problema con l’agente.";
+"homePage.background.installing" = "%1$@: installazione…";
+"homePage.background.installing.of" = "%1$@: installazione… %2$@ di %3$@ MB";
+"homePage.background.failed" = "%1$@ non si è installata";
+"homePage.background.retries" = "Dictator riproverà al prossimo avvio dell’agente, oppure subito con Riprova.";
+"homePage.the.agent.already.answers.these.finish.in.the.background" = "L’agente risponde già. Il resto termina in background.";
 "homePage.starting.the.agent" = "Avvio dell’agente…";
 "homePage.summarize.my.unread.chats" = "Riassumi le chat non lette";
 "homePage.switch.telegram" = "Cambia Telegram";

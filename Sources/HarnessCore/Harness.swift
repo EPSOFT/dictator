@@ -66,6 +66,9 @@ public final class Harness {
     private var detailValue = ""
     private var progressValue: Double?
     private var setupValue: SetupProgress?
+    var backgroundInstallsValue: [BackgroundInstall] = []
+    var backgroundInstallsRound = 0
+    let backgroundStoreLock = NSLock()
     var bootTimeouts = 0
     private var pluginInstallValue: PluginInstallProgress?
     private var pluginInstallCancelled = false
@@ -95,6 +98,14 @@ public final class Harness {
     public lazy var gmail = GoogleAccount(service: "gmail", title: "Gmail", scopes: GmailAPI.scopes, client: { [weak self] in self.flatMap { GoogleOAuthClient.load(file: $0.paths.googleOAuth) } }, secrets: secrets, journal: journal)
     public lazy var gmailSignIn = GoogleSignIn(account: gmail) { url in Harness.open(url) }
     public lazy var hermesReleases = HermesReleases(cacheURL: paths.root.appendingPathComponent("hermes-release.json"))
+    public lazy var memoryModels: MemoryModelStore = {
+        let shared = MemoryModels.sharedOverride ?? (paths.isStandardRoot ? HarnessPaths.sandboxedTelegramFolder()?.appendingPathComponent("assets", isDirectory: true).appendingPathComponent(MemoryModels.assetName, isDirectory: true) : nil)
+        let store = MemoryModelStore(directory: paths.cache.appendingPathComponent("models", isDirectory: true), shared: shared, journal: journal)
+        store.onChange = { [weak self] state in
+            self?.memoryModelsChanged(state)
+        }
+        return store
+    }()
     var agentInstallValue: AgentInstall?
     var updateRunning = false
     let configLock = NSLock()
@@ -587,15 +598,24 @@ public final class Harness {
         return setupValue
     }
 
-    func startSetup(plugins: [String]) {
+    func startSetup(plugins: [String], background: [String] = []) {
         stateLock.lock()
-        setupValue = SetupProgress(plugins: plugins)
+        setupValue = SetupProgress(plugins: plugins, background: background)
         stateLock.unlock()
     }
 
     func updateSetup(_ change: (inout SetupProgress) -> Void) {
         stateLock.lock()
         if var setup = setupValue, !setup.isFinished {
+            change(&setup)
+            setupValue = setup
+        }
+        stateLock.unlock()
+    }
+
+    func updateBackgroundSetup(_ change: (inout SetupProgress) -> Void) {
+        stateLock.lock()
+        if var setup = setupValue, !setup.isFailed {
             change(&setup)
             setupValue = setup
         }

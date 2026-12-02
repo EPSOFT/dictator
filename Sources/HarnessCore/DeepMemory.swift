@@ -5,6 +5,55 @@ extension HarnessPlugins {
     public static let memoryPort: UInt32 = 8888
     static let hindsightPackage = "hindsight-api-slim[local-onnx]==1.1.0"
     static let hindsightPins = ["openai<3"]
+    static let hindsightPackageBytes: Int64 = 1_240_000_000
+    static let packageStall: TimeInterval = 90
+    static let offlineStartWait: TimeInterval = 180
+    static let modelRoot = "/var/lib/harness-hindsight/models"
+    static let rerankerCache = "/var/lib/harness-hindsight/flashrank"
+
+    static var offlineEnvironment: [String] {
+        let embedding = "\(modelRoot)/\(MemoryModels.embedding)"
+        return [
+            "HINDSIGHT_API_EMBEDDINGS_ONNX_MODEL_PATH=\(embedding)/\(MemoryModels.embeddingFile)",
+            "HINDSIGHT_API_EMBEDDINGS_ONNX_TOKENIZER_NAME_OR_PATH=\(embedding)",
+            "HF_HUB_OFFLINE=1",
+            "TRANSFORMERS_OFFLINE=1"
+        ]
+    }
+
+    static var modelScript: String {
+        let copies = MemoryModels.files.map { file in
+            let target = "\(modelRoot)/\(file.path)"
+            return """
+            curl -fsS --max-time 900 \(GuestScripts.guestProxyURL)/harness/models/files/\(file.path) -o \(target).part >>"$LOG" 2>&1 || fail "the search models didn't copy into the VM"
+            echo "\(file.sha256)  \(target).part" | sha256sum -c --status || fail "the search models changed on the way into the VM"
+            mv -f \(target).part \(target)
+            """
+        }.joined(separator: "\n")
+        return """
+        offline=""
+        state=""
+        for attempt in $(seq 1 1800); do
+          state=$(curl -fsS --max-time 5 \(GuestScripts.guestProxyURL)/harness/models/status 2>/dev/null) || { state=""; break; }
+          case "$state" in ready|failed*) break ;; esac
+          sleep 2
+        done
+        case "$state" in
+        ready)
+        rm -rf \(modelRoot) \(rerankerCache)/\(MemoryModels.reranker)
+        mkdir -p \(Set(MemoryModels.files.map(\.model)).sorted().map { "\(modelRoot)/\($0)" }.joined(separator: " ")) \(rerankerCache)
+        \(copies)
+        python3 -m zipfile -e \(modelRoot)/\(MemoryModels.reranker)/\(MemoryModels.rerankerArchive) \(rerankerCache)/ >>"$LOG" 2>&1 || fail "the reranker didn't unpack"
+        rm -rf \(rerankerCache)/__MACOSX \(modelRoot)/\(MemoryModels.reranker)
+        chown -R hindsight \(modelRoot) \(rerankerCache)
+        offline=1
+        ;;
+        failed*)
+        fail "${state#failed }"
+        ;;
+        esac
+        """
+    }
     static let memoryReranker = "ms-marco-MultiBERT-L-12"
     static let memoryEmbedding = "intfloat/multilingual-e5-small"
 
@@ -98,6 +147,8 @@ extension HarnessPlugins {
             minimumMemoryMB: 4096,
             installScript: """
             report "plugin memory: installing the database"
+            state=$(curl -fsS --max-time 5 \(GuestScripts.guestProxyURL)/harness/models/status 2>/dev/null) || state=""
+            case "$state" in failed*) fail "${state#failed }" ;; esac
             export DEBIAN_FRONTEND=noninteractive
             apt-get install -y --no-install-recommends postgresql postgresql-contrib python3-venv socat openssl curl >>"$LOG" 2>&1 || fail "packages"
             pgversion=$(ls /usr/lib/postgresql | sort -n | tail -n 1)
@@ -121,15 +172,44 @@ extension HarnessPlugins {
             uv=$(command -v uv || true)
             if [ -z "$uv" ] && python3 -m venv /tmp/harness-uv >>"$LOG" 2>&1 && /tmp/harness-uv/bin/pip install --no-cache-dir --disable-pip-version-check uv >>"$LOG" 2>&1; then uv=/tmp/harness-uv/bin/uv; fi
             if [ -n "$uv" ]; then
-              UV_CACHE_DIR=/tmp/harness-uv-cache "$uv" pip install --python /opt/harness-hindsight/bin/python --compile-bytecode \(GuestScripts.shellQuote(hindsightPackage)) flashrank \(hindsightPins.map(GuestScripts.shellQuote).joined(separator: " ")) >>"$LOG" 2>&1 || fail "pip install hindsight"
+              installed=0
+              for attempt in 1 2 3; do
+                UV_HTTP_TIMEOUT=30 UV_CACHE_DIR=/tmp/harness-uv-cache "$uv" pip install --python /opt/harness-hindsight/bin/python --compile-bytecode \(GuestScripts.shellQuote(hindsightPackage)) flashrank \(hindsightPins.map(GuestScripts.shellQuote).joined(separator: " ")) >>"$LOG" 2>&1 &
+                job=$!
+                last=-1
+                quiet=0
+                while kill -0 "$job" 2>/dev/null; do
+                  sleep 3
+                  cache=$(du -sb /tmp/harness-uv-cache 2>/dev/null | cut -f1)
+                  venv=$(du -sb /opt/harness-hindsight 2>/dev/null | cut -f1)
+                  size=$((${cache:-0} + ${venv:-0}))
+                  if [ "$size" != "$last" ]; then
+                    last=$size
+                    quiet=0
+                    report "plugin memory: \(PluginInstallProgress.marker) stage=pip bytes=${cache:-0} total=\(hindsightPackageBytes)"
+                  else
+                    quiet=$((quiet + 3))
+                  fi
+                  if [ "$quiet" -ge \(Int(packageStall)) ]; then
+                    report "plugin memory: the package download stalled; trying again"
+                    kill "$job" 2>/dev/null
+                  fi
+                done
+                wait "$job" && { installed=1; break; }
+                sleep $((attempt * 5))
+              done
+              [ "$installed" = 1 ] || fail "pip install hindsight"
             else
               /opt/harness-hindsight/bin/pip install --no-cache-dir --disable-pip-version-check \(GuestScripts.shellQuote(hindsightPackage)) flashrank \(hindsightPins.map(GuestScripts.shellQuote).joined(separator: " ")) >>"$LOG" 2>&1 || fail "pip install hindsight"
             fi
             rm -rf /tmp/harness-uv /tmp/harness-uv-cache
             [ -x /opt/harness-hindsight/bin/hindsight-api ] || fail "hindsight-api is missing"
             chmod -R a+rX /opt/harness-hindsight
+            report "plugin memory: downloading the search models"
+            \(modelScript)
             {
             printf 'HINDSIGHT_API_DATABASE_URL=postgresql://hindsight:%s@127.0.0.1:5432/hindsight\\n' "$password"
+            [ -n "$offline" ] && printf '%s\\n' \(offlineEnvironment.map(GuestScripts.shellQuote).joined(separator: " "))
             cat <<'HARNESS_ENV'
             \(memoryEnvironment.joined(separator: "\n"))
             HARNESS_ENV
@@ -169,10 +249,11 @@ extension HarnessPlugins {
             HARNESS_UNIT
             systemctl daemon-reload
             systemctl enable harness-hindsight.service harness-hindsight-listener.service >>"$LOG" 2>&1 || fail "enable services"
-            report "plugin memory: downloading the search models"
             systemctl restart harness-hindsight.service
             ready=0
-            for attempt in $(seq 1 300); do
+            limit=300
+            [ -n "$offline" ] && limit=\(Int(offlineStartWait / 2))
+            for attempt in $(seq 1 "$limit"); do
               if curl -fsS --max-time 2 http://127.0.0.1:\(memoryPort)/health/ready >/dev/null 2>&1; then ready=1; break; fi
               sleep 2
             done
@@ -184,11 +265,13 @@ extension HarnessPlugins {
             systemctl stop harness-hindsight.service
             report "plugin memory: ready with Hindsight $(/opt/harness-hindsight/bin/pip show hindsight-api-slim 2>/dev/null | sed -n 's/^Version: //p')"
             """,
-            previousSignatures: ["c54147ab6f661da7"],
+            previousSignatures: ["c54147ab6f661da7", "898c4f3308bd5d41", "dca8aca97f68d873"],
             aptFirst: """
             report "plugin memory: installing the database"
             apt-get install -y --no-install-recommends postgresql postgresql-contrib python3-venv socat openssl curl >>"$LOG" 2>&1 && apt-get install -y --no-install-recommends "postgresql-$(ls /usr/lib/postgresql | sort -n | tail -n 1)-pgvector" >>"$LOG" 2>&1
-            """
+            """,
+            failureLog: "/var/log/harness-hindsight/hindsight.log",
+            startsRunning: "systemctl start harness-hindsight.service harness-hindsight-listener.service"
         )
     }
 }

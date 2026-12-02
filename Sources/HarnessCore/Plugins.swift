@@ -15,6 +15,8 @@ public struct HarnessPlugin {
     public var previousSignatures: Set<String> = []
     public var aptFirst: String?
     public var guide: String = ""
+    public var failureLog: String?
+    public var startsRunning: String?
 
     public var json: [String: Any] {
         ["id": id, "name": name, "summary": summary, "capability": capability, "downloadMB": downloadMB]
@@ -510,6 +512,106 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         """
     }
 
+    public static let defaultMarkers = "/var/lib/harness/defaults"
+
+    public static func backgroundScript(_ plugins: [HarnessPlugin]) -> String {
+        let ordered = setupOrder(plugins)
+        let checks = ordered.map { plugin in
+            "if [ \"$(cat \(defaultMarkers)/\(plugin.id) 2>/dev/null)\" = \(signature(plugin)) ]; then report \"plugin \(plugin.id): present\"; else todo=\"$todo \(plugin.id)\"; fi"
+        }.joined(separator: "\n")
+        let first = ordered.compactMap { plugin in
+            plugin.aptFirst.map { snippet in
+                """
+                if wanted \(plugin.id); then
+                ( LOG=/var/log/harness-plugin-\(plugin.id).log
+                \(snippet)
+                ) || true
+                fi
+                """
+            }
+        }.joined(separator: "\n")
+        let jobs = ordered.map { plugin in
+            """
+            if wanted \(plugin.id); then
+            (
+            (
+              LOG=/var/log/harness-plugin-\(plugin.id).log
+              fail() { tail -n 30 "$LOG" | /usr/local/bin/harness-log;\(plugin.failureLog.map { " tail -n 30 \($0) 2>/dev/null | /usr/local/bin/harness-log;" } ?? "") touch /run/harness-background-failed-\(plugin.id); report "plugin \(plugin.id): failed: $1"; exit 1; }
+            \(plugin.installScript)
+            )
+            status=$?
+            if [ "$status" = 0 ]; then
+              mkdir -p \(addonMarkers) \(defaultMarkers) && touch \(addonMarkers)/\(plugin.id) && echo \(signature(plugin)) > \(defaultMarkers)/\(plugin.id)
+            \(plugin.startsRunning.map { "  systemctl daemon-reload; \($0) || true" } ?? "")
+              report "plugin \(plugin.id): installed"
+            elif [ ! -f /run/harness-background-failed-\(plugin.id) ]; then
+              reason="the installer stopped with code $status"
+              report "plugin \(plugin.id): failed: $reason"
+            fi
+            exit "$status"
+            ) &
+            pids+=($!)
+            sleep 1
+            fi
+            """
+        }.joined(separator: "\n")
+        return """
+        #!/bin/bash
+        set -uo pipefail
+        report() { echo "$*"; echo "$*" | /usr/local/bin/harness-log; }
+        export DEBIAN_FRONTEND=noninteractive
+        LOG=/var/log/harness-background.log
+        todo=""
+        wanted() { case " $todo " in *" $1 "*) return 0 ;; esac; return 1; }
+        giveup() { for id in $todo; do report "plugin $id: failed: $1"; done; exit 0; }
+        \(checks)
+        [ -n "$todo" ] || exit 0
+        for attempt in $(seq 1 \(Int(backgroundAgentWait))); do
+          curl -fsS --max-time 2 http://127.0.0.1:\(GuestScripts.agentPort)/health >/dev/null 2>&1 && break
+          sleep 1
+        done
+        online=0
+        for attempt in $(seq 1 120); do
+          if getent hosts deb.debian.org >/dev/null 2>&1; then online=1; break; fi
+          sleep 1
+        done
+        [ "$online" = 1 ] || giveup "the VM had no network"
+        dpkg --configure -a >>"$LOG" 2>&1 || true
+        apt-get update >>"$LOG" 2>&1 || giveup "the package lists didn't download"
+        \(fastDpkg)
+        \(first)
+        apt-get() { flock /run/harness-apt.lock apt-get "$@"; }
+        pids=()
+        \(jobs)
+        for pid in "${pids[@]}"; do
+          wait "$pid"
+        done
+        unset -f apt-get
+        \(restoreDpkg)
+        apt-get clean
+        exit 0
+        """
+    }
+
+    public static func backgroundLauncher(_ plugins: [HarnessPlugin]) -> String {
+        guard !plugins.isEmpty else {
+            return ""
+        }
+        return """
+        rm -f /run/harness-background-failed-*
+        cat > /run/harness-background.sh <<'HARNESS_BACKGROUND'
+        \(backgroundScript(plugins))
+        HARNESS_BACKGROUND
+        systemctl stop harness-background.service >/dev/null 2>&1 || true
+        systemctl reset-failed harness-background.service >/dev/null 2>&1 || true
+        systemd-run --unit=harness-background --collect --quiet -p Nice=10 -p RuntimeMaxSec=\(Int(backgroundLimit)) /bin/bash /run/harness-background.sh || echo "plugins: the background install didn't start" | /usr/local/bin/harness-log
+
+        """
+    }
+
+    static let backgroundLimit: TimeInterval = 3600
+    static let backgroundAgentWait: TimeInterval = 300
+
     public static func maintenanceScript(for plugin: HarnessPlugin) -> String {
         return """
         #!/bin/bash
@@ -553,6 +655,7 @@ public struct PluginStore: Equatable {
         public var version: Int
         public var installedAt: Date
         public var signature: String?
+        public var diskOnly: Bool?
     }
 
     public var installed: [String: Record] = [:]

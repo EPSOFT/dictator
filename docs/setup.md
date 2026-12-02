@@ -5,7 +5,9 @@ Getting started, setting it up with another AI agent, installing, and running it
 ## Getting started
 
 1. Open Dictator. It starts preparing the agent's computer (its private Linux VM) in the background right away. The
-   first time takes about 5–8 minutes on a good connection, and Home shows each step with the time left.
+   first time takes about 5–7 minutes on a good connection, and Home shows each step with the time left. The agent
+   answers as soon as its own parts are in; Toolbox and Deep Memory then finish in the background, and Home shows them
+   as still installing.
 2. Press **Connect** in the Set up your agent card. Telegram comes to the front and asks you to allow Dictator.
 3. Press **Choose** and sign in with your ChatGPT plan (the recommended, key-free option), or add an API key or a model
    that runs on this Mac.
@@ -127,7 +129,7 @@ Telegram. Use a build signed by that team, or a Telegram Debug build with the re
 1. Run Telegram for macOS (Debug) and press **Connect to Telegram** in Agent Harness.
 2. Telegram shows the permission sheet. Press Connect.
 3. Dictator opens its Model page. Sign in with ChatGPT, paste an API key or pick a model on this Mac. Dictator
-   checks the key with the provider, stores it in the Keychain, sets up the VM (about 7 minutes the first time) and
+   checks the key with the provider, stores it in the Keychain, sets up the VM (about 6 minutes the first time) and
    starts the agent. The pinned AI Assistant chat shows the progress in its header.
 4. For voice messages, install Whisper in Agent Harness → Plugins. Plugins install in a maintenance boot with NAT,
    even when internet access is off.

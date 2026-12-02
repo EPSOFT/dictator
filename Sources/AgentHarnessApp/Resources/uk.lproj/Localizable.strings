@@ -497,6 +497,11 @@
 "homePage.sign.in.to.chatgpt.again" = "Знову увійти в ChatGPT";
 "homePage.sign.in.with.chatgpt.or.use.an.api" = "Увійдіть через ChatGPT, використайте ключ API або модель на цьому Mac.";
 "homePage.something.went.wrong.with.the.agent" = "У роботі агента сталася помилка.";
+"homePage.background.installing" = "%1$@: встановлення…";
+"homePage.background.installing.of" = "%1$@: встановлення… %2$@ з %3$@ МБ";
+"homePage.background.failed" = "%1$@ не встановилася";
+"homePage.background.retries" = "Dictator спробує знову під час наступного запуску агента або одразу за кнопкою «Повторити».";
+"homePage.the.agent.already.answers.these.finish.in.the.background" = "Агент уже відповідає. Решта довстановиться у фоні.";
 "homePage.starting.the.agent" = "Запуск агента…";
 "homePage.summarize.my.unread.chats" = "Стисло перекажи непрочитані чати";
 "homePage.switch.telegram" = "Змінити Telegram";

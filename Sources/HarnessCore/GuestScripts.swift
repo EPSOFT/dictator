@@ -8,6 +8,8 @@ public enum GuestScripts {
     public static let provisionSucceeded = "PROVISION_OK"
     public static let provisionFailed = "PROVISION_FAILED"
     public static let imageVersion = 2
+    static let firstPackages = ["socat", "curl", "git", "ca-certificates", "libatomic1", "nftables", "xz-utils", "unzip"]
+    static let laterPackages = ["build-essential"]
 
     public static func shellQuote(_ value: String) -> String {
         return "'" + value.replacingOccurrences(of: "'", with: "'\"'\"'") + "'"
@@ -39,18 +41,8 @@ public enum GuestScripts {
           - [sh, -c, "systemctl mask --now apt-daily.timer apt-daily-upgrade.timer unattended-upgrades.service >/dev/null 2>&1 || true"]
           - [sh, -c, "mkdir -p /etc/dpkg/dpkg.cfg.d; echo force-unsafe-io > /etc/dpkg/dpkg.cfg.d/harness-setup; rm -f /var/lib/man-db/auto-update"]
           - [sh, -c, "sed -i -E 's/^Types: deb deb-src$/Types: deb/' /etc/apt/sources.list.d/*.sources 2>/dev/null; sed -i -E '/^deb-src /d' /etc/apt/sources.list 2>/dev/null; true"]
-          - [sh, -c, "printf 'Acquire::ForceIPv4 \\"true\\";\\nAcquire::Retries \\"5\\";\\nAcquire::http::Timeout \\"30\\";\\nAcquire::https::Timeout \\"30\\";\\n' > /etc/apt/apt.conf.d/99harness"]
+          - [sh, -c, "printf 'Acquire::ForceIPv4 \\"true\\";\\nAcquire::Retries \\"5\\";\\nAcquire::Languages \\"none\\";\\nDPkg::Lock::Timeout \\"900\\";\\nAcquire::http::Timeout \\"30\\";\\nAcquire::https::Timeout \\"30\\";\\n' > /etc/apt/apt.conf.d/99harness"]
           \(GuestScripts.networkCheckCommand)
-        package_update: true
-        packages:
-          - socat
-          - curl
-          - git
-          - ca-certificates
-          - nftables
-          - xz-utils
-          - unzip
-          - build-essential
         write_files:
           - path: /etc/modules-load.d/harness-vsock.conf
             content: |
@@ -170,12 +162,30 @@ public enum GuestScripts {
               fail() { tail -n 40 "$1" | /usr/local/bin/harness-log; report "\(provisionFailed) $2"; sync; poweroff; exit 1; }
               netfail() { case "$1" in 5|6) kind=dns;; 7) kind=connect;; 28) kind=timeout;; 35|51|53|54|58|59|60|77|80|83|90|91) kind=tls;; 22) kind=http;; *) kind=unknown;; esac; report "\(SetupNetwork.guestPrefix)$2 $kind"; }
               reach() { curl -fsS --connect-timeout 10 --max-time 20 -o /dev/null "https://$1/" 2>/dev/null; code=$?; [ "$code" = 0 ] || [ "$code" = 22 ] || netfail "$code" "$1"; }
-              if ! command -v socat >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1; then
+              export DEBIAN_FRONTEND=noninteractive
+              aptget() { apt-get -o Dpkg::Options::=--force-confold "$@" 2>&1 | tee -a /var/log/harness-apt.log; }
+              packages=0
+              for attempt in 1 2 3; do
+                if aptget update && aptget install -y \(firstPackages.joined(separator: " ")); then packages=1; break; fi
+                sleep $((attempt * 5))
+              done
+              if [ "$packages" != 1 ] || ! command -v socat >/dev/null 2>&1 || ! command -v curl >/dev/null 2>&1 || ! command -v git >/dev/null 2>&1; then
                 echo "\(provisionFailed) packages: the Debian packages didn't install" | tee /dev/hvc0
                 sync
                 poweroff
                 exit 1
               fi
+              (
+                for attempt in 1 2 3; do
+                  aptget install -y \(laterPackages.joined(separator: " ")) >/dev/null && exit 0
+                  sleep $((attempt * 5))
+                  aptget update >/dev/null
+                done
+                exit 1
+              ) &
+              later=$!
+              laterstatus=""
+              waitlater() { if [ -z "$laterstatus" ]; then wait "$later"; laterstatus=$?; fi; return "$laterstatus"; }
               modprobe vmw_vsock_virtio_transport || true
               systemctl daemon-reload
               systemctl start harness-bridge.service
@@ -219,6 +229,7 @@ public enum GuestScripts {
                 su - hermes -c 'bash /tmp/hermes-install.sh \(installArgs)' >>/var/log/hermes-install.log 2>&1 && break
                 [ "$attempt" = 3 ] && { pkill -P "$watcher"; reach github.com; reach pypi.org; reach files.pythonhosted.org; fail /var/log/hermes-install.log "hermes install"; }
                 report "provision: agent: the installer failed, trying again ($((attempt + 1)) of 3)"
+                waitlater
                 sleep $((attempt * 15))
               done
               sleep 1
@@ -236,7 +247,12 @@ public enum GuestScripts {
               test -x /home/hermes/.local/bin/hermes || fail /var/log/hermes-install.log "hermes binary missing"
               report "provision: $(su - hermes -c '/home/hermes/.local/bin/hermes --version' 2>&1 | head -n 1)"
               report "provision: agent ready"
+              uv=$(ls -1 /home/hermes/.hermes/tools/uv-*/uv 2>/dev/null | sort -V | tail -n 1)
+              [ -n "$uv" ] && "$uv" --version >/dev/null 2>&1 && install -m 0755 -o root -g root "$uv" /usr/local/bin/uv
               wait "$tools"
+              if ! waitlater; then
+                fail /var/log/harness-apt.log "packages: \(laterPackages.joined(separator: ", ")) didn't install"
+              fi
               report "provision: warming up the API server while the network is up"
               su - hermes -c '/home/hermes/.local/bin/hermes config set API_SERVER_KEY provision-warmup-0123456789 && timeout 90 /home/hermes/.local/bin/hermes gateway run' >/var/log/hermes-warmup.log 2>&1 &
               warmup=$!
@@ -249,6 +265,10 @@ public enum GuestScripts {
               wait $warmup || true
               if [ "$ready" != 1 ] || grep -qE "requirements not met|Installing Python dependencies failed" /var/log/hermes-warmup.log; then fail /var/log/hermes-warmup.log "api server warm-up"; fi
               su - hermes -c '/home/hermes/.local/bin/hermes config unset API_SERVER_KEY' >/dev/null 2>&1 || true
+              report "provision: preparing the agent's settings"
+              su - hermes -c 'curl -fsS --max-time 10 \(guestProxyURL)/harness/bootstrap.sh -o /tmp/harness-prepare.sh && timeout 300 bash /tmp/harness-prepare.sh' >/var/log/harness-prepare.log 2>&1 || report "provision: the agent's settings apply when it first starts"
+              pkill -u hermes -f harness_widgets.py || true
+              su - hermes -c '/home/hermes/.local/bin/hermes config unset API_SERVER_KEY; rm -f /tmp/harness-prepare.sh "$HOME/.harness/secrets.env"' >/dev/null 2>&1 || true
               report "provision: API server ready"
               if [ -n "$defaults" ]; then
                 for attempt in $(seq 1 1200); do

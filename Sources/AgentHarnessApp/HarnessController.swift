@@ -12,6 +12,7 @@ final class HarnessController {
     private(set) var detail = ""
     private(set) var progress: Double?
     private(set) var setup: SetupProgress?
+    private(set) var backgroundInstalls: [BackgroundInstall] = []
     private(set) var accessibility = MacAccess.isTrusted
     private(set) var unavailable: String?
     private(set) var telegramConnected = false
@@ -512,6 +513,7 @@ final class HarnessController {
         update(\.detail, CoreL10n.diagnostic(harness.phaseDetail))
         update(\.progress, harness.phaseProgress)
         update(\.setup, harness.setupProgress)
+        update(\.backgroundInstalls, harness.backgroundInstalls)
         update(\.accessibility, MacAccess.isTrusted)
         update(\.telegramConnected, harness.isTelegramConnected)
         refreshTelegramApp(connected: harness.isTelegramConnected)
@@ -861,6 +863,11 @@ final class HarnessController {
                 self.startProvisioning(thenStart: thenStart)
             }
         }
+    }
+
+    func retryBackgroundInstalls() {
+        harness?.retryBackgroundInstalls()
+        refresh()
     }
 
     func dismissSetup() {

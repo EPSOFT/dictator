@@ -89,6 +89,11 @@ public struct PluginInstallProgress: Equatable {
         case .network: return CoreL10n.tr("pluginInstallProgress.waiting.for.the.network")
         case .installing: return note.map { CoreL10n.diagnostic($0).prefix(1).uppercased() + CoreL10n.diagnostic($0).dropFirst() + "…" } ?? CoreL10n.tr("plugin.installing.named", name)
         case .environment: return CoreL10n.tr("pluginInstallProgress.creating.the.python.environment")
+        case .pip where plugin != "whisper":
+            if let bytes, bytes > 0 {
+                return CoreL10n.tr("pluginInstallProgress.installing.python.packages.mb.so.far", CoreL10n.argument(PluginInstallProgress.localizedMegabytes(bytes)))
+            }
+            return CoreL10n.tr("pluginInstallProgress.installing.python.packages")
         case .pip:
             if let bytes, bytes > 0 {
                 return CoreL10n.tr("pluginInstallProgress.installing.faster.whisper.mb.so.far", CoreL10n.argument(PluginInstallProgress.localizedMegabytes(bytes)))
@@ -116,6 +121,11 @@ public struct PluginInstallProgress: Equatable {
         case .network: return "Waiting for the network…"
         case .installing: return note.map { $0.prefix(1).uppercased() + $0.dropFirst() + "…" } ?? "Installing \(name)…"
         case .environment: return "Creating the Python environment…"
+        case .pip where plugin != "whisper":
+            if let bytes, bytes > 0 {
+                return "Installing Python packages (\(PluginInstallProgress.megabytes(bytes)) MB so far)…"
+            }
+            return "Installing Python packages…"
         case .pip:
             if let bytes, bytes > 0 {
                 return "Installing faster-whisper (\(PluginInstallProgress.megabytes(bytes)) MB so far)…"

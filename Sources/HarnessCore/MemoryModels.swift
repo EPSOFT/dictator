@@ -1,0 +1,364 @@
+import CryptoKit
+import Foundation
+
+public struct MemoryModelFile: Equatable {
+    public let model: String
+    public let name: String
+    public let bytes: Int64
+    public let sha256: String
+    public let upstream: String
+
+    public var path: String { "\(model)/\(name)" }
+}
+
+public enum MemoryModels {
+    public static let assetName = "memory-models"
+    public static let embedding = "multilingual-e5-small"
+    public static let reranker = "ms-marco-MultiBERT-L-12"
+    static let embeddingUpstream = "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/onnx/"
+    static let rerankerUpstream = "https://huggingface.co/prithivida/flashrank/resolve/858a1ac046a05663a35367eac852d7f76feeefdd/"
+    public static let embeddingFile = "model_qint8_avx512_vnni.onnx"
+    public static let rerankerArchive = "ms-marco-MultiBERT-L-12.zip"
+
+    public static let files: [MemoryModelFile] = [
+        MemoryModelFile(model: embedding, name: embeddingFile, bytes: 118_346_824, sha256: "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88", upstream: embeddingUpstream + embeddingFile),
+        MemoryModelFile(model: embedding, name: "tokenizer.json", bytes: 17_082_730, sha256: "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39", upstream: embeddingUpstream + "tokenizer.json"),
+        MemoryModelFile(model: embedding, name: "sentencepiece.bpe.model", bytes: 5_069_051, sha256: "cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865", upstream: embeddingUpstream + "sentencepiece.bpe.model"),
+        MemoryModelFile(model: embedding, name: "tokenizer_config.json", bytes: 443, sha256: "a1d6bc8734a6f635dc158508bef000f8e2e5a759c7d92f984b2c86e5ff53425b", upstream: embeddingUpstream + "tokenizer_config.json"),
+        MemoryModelFile(model: embedding, name: "special_tokens_map.json", bytes: 167, sha256: "d05497f1da52c5e09554c0cd874037a083e1dc1b9cfd48034d1c717f1afc07a7", upstream: embeddingUpstream + "special_tokens_map.json"),
+        MemoryModelFile(model: embedding, name: "config.json", bytes: 653, sha256: "bbb7c1333fc4b3e27fbc9cd5d2070aabcc1d4dfb99917c3633e772f97545a6b6", upstream: embeddingUpstream + "config.json"),
+        MemoryModelFile(model: reranker, name: rerankerArchive, bytes: 103_473_926, sha256: "2c8ae5542f1538e355e9f295d349fc030b5cf7d398c8728c362f0e5129776971", upstream: rerankerUpstream + rerankerArchive)
+    ]
+
+    public static var totalBytes: Int64 {
+        files.reduce(0) { $0 + $1.bytes }
+    }
+
+    static func file(path: String) -> MemoryModelFile? {
+        files.first { $0.path == path }
+    }
+
+    static var sharedOverride: URL? {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["AGENT_HARNESS_SHARED_ASSETS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+        #else
+        return nil
+        #endif
+    }
+
+    static var sourceOverride: [String]? {
+        #if DEBUG
+        return ProcessInfo.processInfo.environment["AGENT_HARNESS_MODEL_SOURCES"].map { $0.split(separator: ",").map(String.init) }
+        #else
+        return nil
+        #endif
+    }
+
+    static func sources(_ file: MemoryModelFile, override: [String]? = sourceOverride) -> [URL] {
+        if let override {
+            return override.compactMap { URL(string: "\($0)/\(file.path)") }
+        }
+        return [URL(string: file.upstream)].compactMap { $0 }
+    }
+
+    public static func manifest() -> [String: Any] {
+        return ["asset": assetName, "files": files.map { ["path": $0.path, "bytes": $0.bytes, "sha256": $0.sha256, "upstream": $0.upstream] }, "totalBytes": totalBytes]
+    }
+}
+
+public final class MemoryModelStore {
+    public enum State: Equatable {
+        case idle
+        case downloading(bytes: Int64, total: Int64)
+        case ready
+        case failed(String)
+
+        public var guestStatus: String {
+            switch self {
+            case .idle: return "waiting"
+            case let .downloading(bytes, total): return "downloading \(bytes) \(total)"
+            case .ready: return "ready"
+            case let .failed(reason): return "failed \(reason)"
+            }
+        }
+    }
+
+    public let directory: URL
+    public let shared: URL?
+    private let journal: Journal
+    private let lock = NSLock()
+    private var stateValue: State = .idle
+    private var running = false
+    var sources: (MemoryModelFile) -> [URL] = { MemoryModels.sources($0) }
+    var files = MemoryModels.files
+    var stallTimeout: TimeInterval = 30
+    var attemptsWithProgress = 4
+    var makeSession: (URLSessionConfiguration, URLSessionDelegate) -> URLSession = { URLSession(configuration: $0, delegate: $1, delegateQueue: nil) }
+    public var onChange: ((State) -> Void)?
+
+    public init(directory: URL, shared: URL? = nil, journal: Journal) {
+        self.directory = directory
+        self.shared = shared
+        self.journal = journal
+    }
+
+    public var state: State {
+        lock.lock()
+        defer { lock.unlock() }
+        return stateValue
+    }
+
+    public func start() {
+        lock.lock()
+        if running || stateValue == .ready {
+            lock.unlock()
+            return
+        }
+        running = true
+        lock.unlock()
+        Thread.detachNewThread { [weak self] in
+            self?.run()
+        }
+    }
+
+    public func url(for path: String) -> URL? {
+        guard state == .ready, let file = files.first(where: { $0.path == path }) else {
+            return nil
+        }
+        return location(file)
+    }
+
+    func adopt(_ file: MemoryModelFile, from source: URL) -> Bool {
+        guard MemoryModelStore.verified(source, file) else {
+            return false
+        }
+        let target = location(file)
+        try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let staged = target.appendingPathExtension("part")
+        try? FileManager.default.removeItem(at: staged)
+        guard (try? FileManager.default.copyItem(at: source, to: staged)) != nil, MemoryModelStore.verified(staged, file) else {
+            try? FileManager.default.removeItem(at: staged)
+            return false
+        }
+        try? FileManager.default.removeItem(at: target)
+        return (try? FileManager.default.moveItem(at: staged, to: target)) != nil
+    }
+
+    func location(_ file: MemoryModelFile) -> URL {
+        directory.appendingPathComponent(file.model, isDirectory: true).appendingPathComponent(file.name)
+    }
+
+    private func set(_ next: State) {
+        lock.lock()
+        stateValue = next
+        if next == .ready || next.isFailure {
+            running = false
+        }
+        lock.unlock()
+        onChange?(next)
+    }
+
+    func run() {
+        let total = files.reduce(0) { $0 + $1.bytes }
+        var done: Int64 = 0
+        var missing: [MemoryModelFile] = []
+        var fromTelegram = 0
+        for file in files {
+            if MemoryModelStore.verified(location(file), file) {
+                done += file.bytes
+            } else if let shared, adopt(file, from: shared.appendingPathComponent(file.path)) {
+                done += file.bytes
+                fromTelegram += 1
+            } else {
+                missing.append(file)
+            }
+        }
+        if fromTelegram > 0 {
+            journal.log("memory", "took \(fromTelegram) search model files that Telegram downloaded")
+        }
+        guard !missing.isEmpty else {
+            journal.log("memory", "the search models are already on this Mac")
+            set(.ready)
+            return
+        }
+        set(.downloading(bytes: done, total: total))
+        journal.log("memory", "downloading the search models (\(missing.count) files, \(ByteCountFormatter.string(fromByteCount: missing.reduce(0) { $0 + $1.bytes }, countStyle: .file)))")
+        let started = Date()
+        for file in missing {
+            let before = done
+            let result = fetch(file) { [weak self] received in
+                self?.set(.downloading(bytes: before + min(received, file.bytes), total: total))
+            }
+            switch result {
+            case .success:
+                done = before + file.bytes
+                set(.downloading(bytes: done, total: total))
+            case let .failure(reason):
+                set(.failed(MemoryModelStore.failure(reason)))
+                return
+            }
+        }
+        journal.log("memory", "the search models are ready after \(Int(Date().timeIntervalSince(started))) s")
+        set(.ready)
+    }
+
+    enum Fetch: Equatable {
+        case success
+        case failure(String)
+    }
+
+    static func failure(_ reason: String) -> String {
+        return "the search models couldn't be downloaded from Telegram or huggingface.co: \(reason.isEmpty ? "no answer" : reason)"
+    }
+
+    func fetch(_ file: MemoryModelFile, progress: @escaping (Int64) -> Void) -> Fetch {
+        let target = location(file)
+        try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        var problem = ""
+        for source in sources(file) {
+            let host = source.host ?? source.absoluteString
+            var resume: Data?
+            var attempt = 0
+            while true {
+                attempt += 1
+                let outcome = download(source, to: target, resume: resume, progress: progress)
+                switch outcome {
+                case .finished:
+                    if MemoryModelStore.verified(target, file) {
+                        journal.log("memory", "\(file.path) from \(host) verified")
+                        return .success
+                    }
+                    try? FileManager.default.removeItem(at: target)
+                    problem = "the file didn't match its checksum"
+                case let .interrupted(error, data, received):
+                    if received > 0, let data, attempt < attemptsWithProgress {
+                        journal.log("memory", "\(file.path) from \(host) stopped after \(received) bytes (\(error)); resuming")
+                        resume = data
+                        continue
+                    }
+                    problem = error
+                }
+                break
+            }
+            journal.log("memory", "\(file.path) from \(host): \(problem)")
+        }
+        return .failure(problem)
+    }
+
+    enum Download {
+        case finished
+        case interrupted(String, Data?, Int64)
+    }
+
+    func download(_ url: URL, to target: URL, resume: Data?, progress: @escaping (Int64) -> Void) -> Download {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = stallTimeout
+        configuration.timeoutIntervalForResource = 3 * 3600
+        configuration.waitsForConnectivity = false
+        let done = DispatchSemaphore(value: 0)
+        var outcome = Download.interrupted("no answer", nil, 0)
+        let delegate = ModelDownloadDelegate(progress: progress) { location, status, error, data, received in
+            if let location, (200 ... 299).contains(status) {
+                try? FileManager.default.removeItem(at: target)
+                do {
+                    try FileManager.default.moveItem(at: location, to: target)
+                    outcome = .finished
+                } catch {
+                    outcome = .interrupted("\(error.localizedDescription)", nil, received)
+                }
+            } else if location != nil {
+                outcome = .interrupted("HTTP \(status)", nil, 0)
+            } else {
+                outcome = .interrupted(MemoryModelStore.describe(error), data, received)
+            }
+            done.signal()
+        }
+        let session = makeSession(configuration, delegate)
+        if let resume {
+            session.downloadTask(withResumeData: resume).resume()
+        } else {
+            session.downloadTask(with: url).resume()
+        }
+        done.wait()
+        session.finishTasksAndInvalidate()
+        return outcome
+    }
+
+    static func describe(_ error: Error?) -> String {
+        guard let error = error as NSError? else {
+            return "no answer"
+        }
+        guard error.domain == NSURLErrorDomain else {
+            return error.localizedDescription
+        }
+        switch error.code {
+        case NSURLErrorTimedOut: return "no data for too long"
+        case NSURLErrorCannotFindHost, NSURLErrorDNSLookupFailed: return "the name didn't resolve"
+        case NSURLErrorCannotConnectToHost: return "the connection was refused"
+        case NSURLErrorNotConnectedToInternet: return "this Mac is offline"
+        case NSURLErrorNetworkConnectionLost: return "the connection dropped"
+        case NSURLErrorSecureConnectionFailed, NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasBadDate, NSURLErrorServerCertificateNotYetValid, NSURLErrorServerCertificateHasUnknownRoot: return "the secure connection failed"
+        default: return error.localizedDescription
+        }
+    }
+
+    static func verified(_ url: URL, _ file: MemoryModelFile) -> Bool {
+        guard let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber, size.int64Value == file.bytes,
+              let handle = try? FileHandle(forReadingFrom: url) else {
+            return false
+        }
+        defer { try? handle.close() }
+        var hasher = SHA256()
+        while let chunk = try? handle.read(upToCount: 4 * 1024 * 1024), !chunk.isEmpty {
+            hasher.update(data: chunk)
+        }
+        return hasher.finalize().map { String(format: "%02x", $0) }.joined() == file.sha256
+    }
+}
+
+extension MemoryModelStore.State {
+    var isFailure: Bool {
+        if case .failed = self {
+            return true
+        }
+        return false
+    }
+}
+
+private final class ModelDownloadDelegate: NSObject, URLSessionDownloadDelegate {
+    private let progress: (Int64) -> Void
+    private let completion: (URL?, Int, Error?, Data?, Int64) -> Void
+    private var received: Int64 = 0
+    private var finished = false
+    private var lastReport = Date.distantPast
+
+    init(progress: @escaping (Int64) -> Void, completion: @escaping (URL?, Int, Error?, Data?, Int64) -> Void) {
+        self.progress = progress
+        self.completion = completion
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64) {
+        received = totalBytesWritten
+        let now = Date()
+        if now.timeIntervalSince(lastReport) >= 0.5 {
+            lastReport = now
+            progress(totalBytesWritten)
+        }
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didResumeAtOffset fileOffset: Int64, expectedTotalBytes: Int64) {
+        received = fileOffset
+        progress(fileOffset)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask, didFinishDownloadingTo location: URL) {
+        finished = true
+        completion(location, (downloadTask.response as? HTTPURLResponse)?.statusCode ?? 200, nil, nil, received)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+        guard !finished else { return }
+        let data = (error as NSError?)?.userInfo[NSURLSessionDownloadTaskResumeData] as? Data
+        completion(nil, (task.response as? HTTPURLResponse)?.statusCode ?? 0, error, data, received)
+    }
+}

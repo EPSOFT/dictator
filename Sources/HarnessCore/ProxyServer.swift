@@ -76,6 +76,7 @@ public final class ProxyServer {
     public var onGuestEvent: ((String) -> Void)?
     public var serverless: ServerlessDeployProxy?
     public var maintenanceScript: String?
+    public var models: MemoryModelStore?
     public var guardianRunner: ActionBroker?
     public var openURL: ((URL) -> Void)?
     public var chatGPT: ChatGPTAccount?
@@ -467,6 +468,27 @@ public final class ProxyServer {
                 }
             }
             writer.respondJSON(status: 200, ["ok": true, "result": upload.json])
+        case ("GET", "/harness/models/status"):
+            guard let models else {
+                writer.respondJSON(status: 404, ["error": "no model service"])
+                return
+            }
+            if models.state == .idle {
+                models.start()
+            }
+            writer.respond(status: 200, contentType: "text/plain; charset=utf-8", body: Data(models.state.guestStatus.utf8))
+        case ("GET", let path) where path.hasPrefix("/harness/models/files/"):
+            guard let url = models?.url(for: String(path.dropFirst("/harness/models/files/".count))),
+                  let handle = try? FileHandle(forReadingFrom: url),
+                  let size = (try? FileManager.default.attributesOfItem(atPath: url.path))?[.size] as? NSNumber else {
+                writer.respondJSON(status: 404, ["error": "unknown model file"])
+                return
+            }
+            defer { try? handle.close() }
+            writer.writeHead(status: 200, headers: [("Content-Type", "application/octet-stream")], contentLength: size.intValue)
+            while let chunk = try? handle.read(upToCount: 1024 * 1024), !chunk.isEmpty, !writer.failed {
+                writer.write(chunk)
+            }
         case ("GET", let path) where path.hasPrefix("/harness/files/"):
             guard let content = GuestFiles.file(named: String(path.dropFirst("/harness/files/".count)), config: config) else {
                 writer.respondJSON(status: 404, ["error": "unknown file"])

@@ -145,7 +145,7 @@ final class SetupNetworkTests: XCTestCase {
         let userData = GuestScripts.userData(config: .default)
         XCTAssertTrue(userData.contains("  - |\n    cat > /run/harness-netcheck.py <<'HARNESS_NETCHECK'\n    import socket, ssl, threading, time\n"), "the check is a block scalar item under bootcmd")
         XCTAssertTrue(userData.contains("    HARNESS_NETCHECK\n    nohup python3 /run/harness-netcheck.py"))
-        XCTAssertLessThan(userData.range(of: "harness-netcheck.py")!.lowerBound, userData.range(of: "package_update: true")!.lowerBound, "the check starts before the packages are fetched")
+        XCTAssertLessThan(userData.range(of: "harness-netcheck.py")!.lowerBound, userData.range(of: "aptget update")!.lowerBound, "the check starts before the packages are fetched")
         XCTAssertFalse(GuestScripts.networkCheckScript.contains("\t"))
         XCTAssertTrue(userData.contains("netfail \"$code\" raw.githubusercontent.com"))
         XCTAssertTrue(userData.contains("reach github.com; reach pypi.org"))

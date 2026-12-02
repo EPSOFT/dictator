@@ -1248,7 +1248,7 @@ final class VMServerTests: XCTestCase {
 final class SetupProgressTests: XCTestCase {
     func testTheProvisionScriptReportsEveryStepTheProgressFollows() {
         let script = GuestScripts.userData(config: .default)
-        for step in ["packages ready", "installing the agent", "agent: ", "agent ready", "installing opencode", "opencode reaches the host proxy", "opencode did not reach the host proxy", "warming up the API server", "API server ready", "waiting for the default plugins"] {
+        for step in ["packages ready", "installing the agent", "agent: ", "agent ready", "installing opencode", "opencode reaches the host proxy", "opencode did not reach the host proxy", "warming up the API server", "preparing the agent's settings", "API server ready", "waiting for the default plugins"] {
             XCTAssertTrue(script.contains("provision: \(step)"), step)
         }
     }
@@ -1308,16 +1308,16 @@ final class SetupProgressTests: XCTestCase {
         XCTAssertEqual(setup[.memory].state, .failed)
         step(1) { $0.apply(guestLine: GuestScripts.provisionSucceeded, at: now) }
         XCTAssertEqual(setup[.start].state, .active)
-        XCTAssertGreaterThan(last, 0.8, "only starting the agent is left")
+        XCTAssertGreaterThan(last, 0.75, "only starting the agent is left")
         setup.complete(at: now)
         XCTAssertEqual(setup.fraction(at: now), 1)
         XCTAssertEqual(setup.remaining(at: now), 0)
     }
 
     func testTheSetupTimePromisedUpFrontMatchesTheCountdown() {
-        let fresh = SetupProgress()
+        let fresh = SetupProgress(plugins: [], background: HarnessPlugins.defaults)
         XCTAssertEqual(Double(SetupProgress.typicalMinutes), fresh.remaining() / 60, accuracy: 0.5, "the first screen and the countdown name the same time")
-        XCTAssertEqual(SetupProgress.typicalMinutes, 7)
+        XCTAssertEqual(SetupProgress.typicalMinutes, 6)
     }
 
     func testPluginsStillRunningWhenTheVMIsSavedInstallBeforeTheAgentStarts() {

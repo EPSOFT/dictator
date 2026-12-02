@@ -497,6 +497,11 @@
 "homePage.sign.in.to.chatgpt.again" = "ورود دوباره به ChatGPT";
 "homePage.sign.in.with.chatgpt.or.use.an.api" = "با ChatGPT وارد شوید، یا از کلید API یا مدلی روی این Mac استفاده کنید.";
 "homePage.something.went.wrong.with.the.agent" = "مشکلی در عامل پیش آمد.";
+"homePage.background.installing" = "%1$@: در حال نصب…";
+"homePage.background.installing.of" = "%1$@: در حال نصب… %2$@ از %3$@ مگابایت";
+"homePage.background.failed" = "%1$@ نصب نشد";
+"homePage.background.retries" = "Dictator در شروع بعدی عامل دوباره تلاش می‌کند، یا همین حالا با «تلاش دوباره».";
+"homePage.the.agent.already.answers.these.finish.in.the.background" = "عامل هم‌اکنون پاسخ می‌دهد؛ این‌ها در پس‌زمینه تمام می‌شوند.";
 "homePage.starting.the.agent" = "در حال راه‌اندازی عامل…";
 "homePage.summarize.my.unread.chats" = "گفتگوهای خوانده‌نشده‌ام را خلاصه کن";
 "homePage.switch.telegram" = "تغییر Telegram";

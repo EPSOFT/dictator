@@ -205,6 +205,9 @@ enum HomeSettingsPage {
                 .primary(L10n.tr("homePage.open.telegram"), enabled: true, { controller.sendCrashReportsFromTelegram() })
             ]))])
         }
+        if done, !controller.backgroundInstalls.isEmpty {
+            backgroundInstalls(&entries, controller)
+        }
         if !controller.incidents.isEmpty {
             incidents(&entries, controller, state, open, invalidate)
         }
@@ -392,6 +395,24 @@ enum HomeSettingsPage {
             return plain(setup.failure ?? L10n.tr("homePage.setup.stopped"))
         }
         return controller.phase == .failed && controller.setup == nil ? L10n.tr("homePage.setup.couldn.t.start") : nil
+    }
+
+    @MainActor
+    private static func backgroundInstalls(_ entries: inout SettingsEntries, _ controller: HarnessController) {
+        entries.gap("backgroundInstallsGap", 8)
+        entries.block(controller.backgroundInstalls.map { install in
+            if let failure = install.failure {
+                let reason = CoreL10n.diagnostic(failure)
+                return SettingsRowSpec("background.\(install.id)", ["failed", reason] as [AnyHashable], icon: ("exclamationmark.triangle.fill", SettingsColors.amber), title: L10n.tr("homePage.background.failed", L10n.argument(install.name)), subtitle: (reason.prefix(1).uppercased() + reason.dropFirst()) + ". " + L10n.tr("homePage.background.retries"), titleLines: 0, accessory: .button(L10n.tr("homePage.try.again"), destructive: false, enabled: true, { controller.retryBackgroundInstalls() }))
+            }
+            let title: String
+            if let bytes = install.bytes, let total = install.total, total > 0 {
+                title = L10n.tr("homePage.background.installing.of", L10n.argument(install.name), L10n.argument(Int(bytes / 1_000_000)), L10n.argument(Int(total / 1_000_000)))
+            } else {
+                title = L10n.tr("homePage.background.installing", L10n.argument(install.name))
+            }
+            return SettingsRowSpec("background.\(install.id)", ["active", title, install.detail] as [AnyHashable], icon: ("arrow.down.circle", SettingsColors.accent), title: title, subtitle: install.detail + "\n" + L10n.tr("homePage.the.agent.already.answers.these.finish.in.the.background"), titleLines: 0, accessory: .spinner)
+        })
     }
 
     private static func plain(_ reason: String) -> String {

@@ -46,9 +46,13 @@ extension Harness {
             completion(.failure(HarnessFailure(CoreL10n.Message(english: english, localized: problem))))
             return
         }
-        let defaults = setupDefaults()
+        let background = Harness.installsDefaultsInBackground(config)
+        let defaults = background ? [] : setupDefaults()
+        if setupDefaults().contains(where: { $0.id == HarnessPlugins.memoryId }) {
+            memoryModels.start()
+        }
         setPhase(.provisioning, CoreL10n.tr("setup.downloadDebian"))
-        startSetup(plugins: defaults.map(\.id))
+        startSetup(plugins: defaults.map(\.id), background: background ? HarnessPlugins.defaults : [])
         if attempt > 1 {
             updateSetup { $0.begin(.download, CoreL10n.tr("setup.retry", CoreL10n.argument(attempt), CoreL10n.argument(Harness.provisionAttempts))) }
         } else {
@@ -113,6 +117,7 @@ extension Harness {
             try? FileManager.default.removeItem(at: paths.machineIdentifier)
 
             let proxy = ProxyServer(config: config, llmKey: nil, agentAPIKey: Harness.randomKey(), journal: journal, usageURL: nil)
+            proxy.models = memoryModels
             if !defaults.isEmpty {
                 proxy.maintenanceScript = HarnessPlugins.setupScript(together: defaults)
             }
@@ -261,7 +266,11 @@ extension Harness {
         recoverInterruptedUpdate()
         settleUpdateRestorePoint(realTurn: false)
         settleDiskCopies()
-        let pending = machine == nil ? pendingDefaultPlugins() : []
+        if fresh {
+            forgetDiskOnlyPlugins()
+        }
+        let config = try? loadConfig()
+        let pending = machine == nil && !(config.map(Harness.installsDefaultsInBackground) ?? false) ? pendingDefaultPlugins() : []
         if pending.count > 1, !defaultBatchFailed {
             journal.log("plugin", "installing \(ListFormatter.localizedString(byJoining: pending.map(\.name))) together before the VM starts")
             install(together: pending) { [weak self] result in
@@ -381,7 +390,16 @@ extension Harness {
                 try resetDisk()
                 try FileManager.default.copyItem(at: paths.baseDisk, to: paths.disk)
                 pendingDiskPlugins.clear()
+                forgetDiskOnlyPlugins()
                 journal.log("run", "started from a clean snapshot")
+            }
+            let background = Harness.installsDefaultsInBackground(config) ? backgroundDefaultPlugins() : []
+            let installed = plugins.installed
+            let missing = background.filter { !HarnessPlugins.isCurrent($0, installed: installed[$0.id]?.signature) }
+            if !missing.isEmpty {
+                let setup = HarnessResources.setup(config, plugins: missing)
+                config.cpus = setup.cpus
+                config.memoryMB = setup.memoryMB
             }
             setPhase(.starting, CoreL10n.tr("setup.bootVM"))
             let agentAPIKey = Harness.randomKey()
@@ -390,10 +408,17 @@ extension Harness {
                 self?.confirmMacScript(confirmation) ?? false
             }
             let proxy = ProxyServer(config: config, llmKey: llmKey, agentAPIKey: agentAPIKey, journal: journal, usageURL: paths.usage, broker: broker, macScripts: macScripts, secrets: vault, tasks: tasks, widgets: WidgetLibrary(directory: paths.widgets), widgetRunner: widgetRunner, uploads: uploads, automations: automations, agents: agents, integrations: integrations, missions: missions, timers: timers, appHooks: appHooks, groups: groups)
-            proxy.maintenanceScript = HarnessPlugins.bootScript(internet: config.internet, whisper: plugins.isInstalled("whisper"), desktop: plugins.isInstalled(HarnessPlugins.desktopId))
+            proxy.models = memoryModels
+            if missing.contains(where: { $0.id == HarnessPlugins.memoryId }) {
+                memoryModels.start()
+            }
+            proxy.maintenanceScript = (HarnessPlugins.bootScript(internet: config.internet, whisper: plugins.isInstalled("whisper"), desktop: plugins.isInstalled(HarnessPlugins.desktopId)) ?? "#!/bin/bash\n") + HarnessPlugins.backgroundLauncher(background)
             proxy.serverless = makeServerlessProxy()
             proxy.onGuestEvent = { [weak self] line in
                 self?.handleGuestHealth(line)
+                if !background.isEmpty {
+                    self?.handleBackgroundInstall(line, plugins: background)
+                }
             }
             proxy.tools.lockdown = { [weak self] in
                 self?.isLockdown ?? false
@@ -654,6 +679,7 @@ extension Harness {
             stateLock.unlock()
             machine.onStop = { [weak self, weak machine] error in
                 guard let self else { return }
+                self.stopBackgroundInstalls()
                 self.widgetRunner.disconnect(because: "the agent's VM stopped while running this")
                 self.stateLock.lock()
                 let stopped = self.currentProxy
@@ -687,6 +713,9 @@ extension Harness {
             }
             integrity.forgetBaseline()
             try machine.start()
+            if !missing.isEmpty {
+                beginBackgroundInstalls(missing)
+            }
             DispatchQueue.global().async { [weak self, journal] in
                 let ready = link.waitUntilReady(timeout: 180)
                 guard let self, self.isCurrent(link) else { return }
@@ -1234,6 +1263,10 @@ extension Harness {
             try? FileManager.default.removeItem(at: paths.maintenanceDisk)
             try FileManager.default.copyItem(at: target, to: paths.maintenanceDisk)
             let proxy = ProxyServer(config: config, llmKey: nil, agentAPIKey: Harness.randomKey(), journal: journal, usageURL: nil)
+            proxy.models = memoryModels
+            if plugins.contains(where: { $0.id == HarnessPlugins.memoryId }) {
+                memoryModels.start()
+            }
             proxy.maintenanceScript = together ? HarnessPlugins.maintenanceScript(together: plugins) : HarnessPlugins.maintenanceScript(for: plugins[0])
             var outcome: String?
             let eventLock = NSLock()

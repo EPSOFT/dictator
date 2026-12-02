@@ -63,7 +63,14 @@ fails or is slow. `/recall <question>` searches from chat.
 
 Deep Memory is a default plugin that runs [Hindsight](https://github.com/vectorize-io/hindsight) (MIT), an
 open-source agent memory engine, inside the VM: PostgreSQL with pgvector, multilingual ONNX embeddings
-(`multilingual-e5-small`) and a FlashRank reranker, all local. Extraction calls go through the proxy on the fast lane
+(`multilingual-e5-small`) and a FlashRank reranker, all local. The VM never downloads the models itself: Dictator takes
+the pinned files (`MemoryModels`, checked against their built-in SHA-256) from the folder Telegram fills from the
+updates channel, or downloads them from huggingface.co with resume and a 30-second stall limit, and the install copies
+them in through the proxy (`/harness/models/`) and runs Hindsight with `HF_HUB_OFFLINE=1`. If neither source works,
+the install stops at once with the reason, Home offers Try Again, and the next start tries again.
+`scripts/pack-memory-models.py --build <n> --out <folder>` packs the same files and a manifest for the channel.
+The packages install with uv (`UV_HTTP_TIMEOUT=30`, three tries, a retry after 90 seconds without progress) and report
+their size as they arrive. Extraction calls go through the proxy on the fast lane
 (`harness-fast`). Conversations are sent in batches (4 turns, or after 10 minutes), saved facts mirror one document
 each, and with "Learn from how I use Telegram" on, a daily digest of which chats and features were opened (names and
 times, never message text) is added too. Hindsight turns them into dated facts, entities and observations. Every
@@ -86,16 +93,28 @@ Telegram and chooses a model. Removing the VM turns that off until the user sets
 
 1. Downloads `debian-13-genericcloud-arm64.tar.xz` and checks it against Debian's `SHA512SUMS`.
 2. Builds a cloud-init `NoCloud` seed ISO with `hdiutil` (`GuestScripts.userData`).
-3. Boots over EFI with NAT networking (up to 6 CPUs and 6 GB, `HarnessResources.setup`), while cloud-init:
-   - installs `socat`, the vsock services, Hermes (`--non-interactive --skip-browser --skip-computer-use`) and,
-     at the same time, opencode and the default plugins (`HarnessPlugins.setupScript`, served as
-     `/harness/maintenance.sh`); each plugin's `aptFirst` step runs before the jobs fork;
+3. Boots over EFI with NAT networking (up to 6 CPUs and 6 GB, `HarnessResources.setup`), while the provision script:
+   - installs the packages the agent's installer needs (`GuestScripts.firstPackages`: `socat`, `git`, `libatomic1`
+     for Node, ...), then starts Hermes (`--non-interactive --skip-browser --skip-computer-use`) and opencode at once,
+     while `build-essential` (`laterPackages`) installs alongside; the snapshot still waits for every package;
+   - copies the uv that Hermes' installer verified to `/usr/local/bin/uv` before the agent ever ran, so root's plugin
+     installs use it instead of bootstrapping uv with pip;
    - runs Hermes and opencode once while the network is up, so their dependencies are cached;
-   - then powers off. Plugins that reported `installed` are recorded, so the first start needs no maintenance boot.
+   - applies the agent's settings once with the boot-time `/harness/bootstrap.sh`, so the first start re-runs only the
+     settings that changed since (the model, the per-boot key) instead of every `hermes config set`;
+   - then powers off.
 
-   apt is forced to IPv4 with timeouts, skips source indexes, and dpkg skips fsync until the end. If the guest
-   reports nothing for 10 minutes, the harness restarts provisioning (3 attempts). `SetupProgress` turns the guest's
-   `provision:` and `plugin <id>:` lines into the steps the Overview shows.
+   When the VM has internet (the default), the default plugins (Toolbox, Deep Memory) are not part of this step: the
+   agent starts first, and `HarnessPlugins.backgroundLauncher` installs them in a `systemd-run` unit on the agent's
+   own disk once the agent answers. Home shows them as still installing. They are recorded with `diskOnly`, every boot
+   compares the disk's `/var/lib/harness/defaults/<id>` with the plugin's signature and installs what is missing,
+   and a reset to the clean snapshot installs them in the background again. Without internet they install during
+   setup and before the first start, as before (`HarnessPlugins.setupScript`, served as `/harness/maintenance.sh`;
+   each plugin's `aptFirst` step runs before the jobs fork).
+
+   apt is forced to IPv4 with timeouts, skips source and translation indexes, waits for the dpkg lock, and dpkg skips
+   fsync until the end. If the guest reports nothing for 10 minutes, the harness restarts provisioning (3 attempts).
+   `SetupProgress` turns the guest's `provision:` and `plugin <id>:` lines into the steps the Overview shows.
 4. The disk is saved as `base.raw`. Later runs attach a NAT device only when `internet` is on; the boot-time
    maintenance hook then turns on DHCP.
 
