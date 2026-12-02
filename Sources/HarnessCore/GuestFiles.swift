@@ -633,15 +633,19 @@ import time
 root = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/.hermes")
 
 
-def healthy(path):
+def database_health(path):
     try:
         connection = sqlite3.connect("file:" + path + "?mode=ro", uri=True, timeout=10)
         try:
-            return connection.execute("PRAGMA quick_check").fetchone()[0] == "ok"
+            result = connection.execute("PRAGMA quick_check").fetchone()
+            return result[0] == "ok" if result else None
         finally:
             connection.close()
-    except sqlite3.Error:
-        return False
+    except sqlite3.Error as error:
+        code = getattr(error, "sqlite_errorcode", None)
+        if code is not None and (code & 0xFF) in (sqlite3.SQLITE_CORRUPT, sqlite3.SQLITE_NOTADB):
+            return False
+        return None
 
 
 def recover(broken, path):
@@ -649,7 +653,7 @@ def recover(broken, path):
         dump = subprocess.run(["sqlite3", broken, ".recover"], capture_output=True, timeout=600)
         if dump.returncode == 0 and dump.stdout:
             subprocess.run(["sqlite3", path], input=dump.stdout, capture_output=True, timeout=600)
-            if healthy(path):
+            if database_health(path) is True:
                 return "recovered with sqlite3 .recover"
             os.remove(path)
     try:
@@ -666,7 +670,7 @@ def recover(broken, path):
         target.commit()
         source.close()
         target.close()
-        if healthy(path):
+        if database_health(path) is True:
             return "recovered what was readable"
     except sqlite3.Error:
         pass
@@ -676,7 +680,7 @@ def recover(broken, path):
 
 
 for path in sorted(glob.glob(os.path.join(root, "*.db"))):
-    if healthy(path):
+    if database_health(path) is not False:
         continue
     broken = path + ".malformed-" + time.strftime("%Y%m%d-%H%M%S")
     os.replace(path, broken)
