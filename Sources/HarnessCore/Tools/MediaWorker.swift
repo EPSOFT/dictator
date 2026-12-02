@@ -36,14 +36,16 @@ public final class MediaWorker: @unchecked Sendable {
 
     func image(_ data: Data, options: MediaAnalyzer.Options) -> [String: Any]?? {
         guard isAvailable else { return nil }
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        let file = directory.appendingPathComponent(UUID().uuidString)
-        guard (try? data.write(to: file)) != nil else { return nil }
-        defer { try? FileManager.default.removeItem(at: file) }
-        guard let reply = call(["op": "image", "path": file.path, "options": options.json], timeout: 90) else {
-            return .some(nil)
+        return calls.sync {
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let file = directory.appendingPathComponent(UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: file) }
+            guard (try? data.write(to: file)) != nil else { return nil }
+            guard let reply = callOnQueue(["op": "image", "path": file.path, "options": options.json], timeout: 90) else {
+                return .some(nil)
+            }
+            return .some(reply["result"] as? [String: Any])
         }
-        return .some(reply["result"] as? [String: Any])
     }
 
     func video(url: URL, frames: Int, options: MediaAnalyzer.Options, timeout: TimeInterval, transcribe: Bool, language: String?) -> Result<[String: Any], HarnessFailure>? {
@@ -52,7 +54,8 @@ public final class MediaWorker: @unchecked Sendable {
         if let language {
             request["language"] = language
         }
-        guard let reply = call(request, timeout: timeout + 30) else {
+        let response = calls.sync { callOnQueue(request, timeout: timeout + 30) }
+        guard let reply = response else {
             return .failure(HarnessFailure(CoreL10n.message("worker.stopped")))
         }
         if let result = reply["result"] as? [String: Any] {
@@ -70,20 +73,18 @@ public final class MediaWorker: @unchecked Sendable {
         case timedOut
     }
 
-    func call(_ request: [String: Any], timeout: TimeInterval) -> [String: Any]? {
-        calls.sync {
-            var outcome = exchange(request, timeout: timeout)
-            if case .died = outcome {
-                stopProcess()
-                outcome = exchange(request, timeout: timeout)
-            }
-            guard case let .reply(reply) = outcome else {
-                stopProcess()
-                return nil
-            }
-            scheduleIdleExit()
-            return reply
+    private func callOnQueue(_ request: [String: Any], timeout: TimeInterval) -> [String: Any]? {
+        var outcome = exchange(request, timeout: timeout)
+        if case .died = outcome {
+            stopProcess()
+            outcome = exchange(request, timeout: timeout)
         }
+        guard case let .reply(reply) = outcome else {
+            stopProcess()
+            return nil
+        }
+        scheduleIdleExit()
+        return reply
     }
 
     private func exchange(_ request: [String: Any], timeout: TimeInterval) -> Exchange {
