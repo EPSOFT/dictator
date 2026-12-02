@@ -31,10 +31,18 @@ public final class MacFileGate {
     public func wasMentioned(_ path: String) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        let normalized = MacFileGate.normalize(path, home: home)
-        return seen.contains { key, date in
-            now().timeIntervalSince(date) < MacFileGate.memory && (normalized == key || normalized.hasPrefix(key.hasSuffix("/") ? key : key + "/"))
+        let date = now()
+        var candidate = MacFileGate.normalize(path, home: home)
+        while !candidate.isEmpty {
+            if let mentioned = seen[candidate], date.timeIntervalSince(mentioned) < MacFileGate.memory {
+                return true
+            }
+            guard let slash = candidate.lastIndex(of: "/") else {
+                break
+            }
+            candidate.removeSubrange(slash...)
         }
+        return false
     }
 
     static func tooBroad(_ path: String, home: String) -> Bool {

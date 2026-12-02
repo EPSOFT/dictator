@@ -17,6 +17,19 @@ final class MacFilesTests: XCTestCase {
         try? FileManager.default.removeItem(at: home)
     }
 
+    func testRecentFolderMentionsCoverNestedPathsButNotSiblingNames() {
+        var now = Date()
+        let gate = MacFileGate(home: home.path) { now }
+        gate.remember("~/project/exports/nested/example.txt")
+        now = now.addingTimeInterval(MacFileGate.memory)
+        gate.remember("~/project/exports/")
+
+        XCTAssertTrue(gate.wasMentioned("~/project/exports/nested/example.txt"))
+        XCTAssertTrue(gate.wasMentioned("~/project/exports/another.txt"))
+        XCTAssertFalse(gate.wasMentioned("~/project/exports-old/another.txt"))
+        XCTAssertFalse(gate.wasMentioned("~/project/export/another.txt"))
+    }
+
     func testPathsMentionedByMacToolsAreRemembered() {
         let gate = MacFileGate(home: home.path)
         gate.remember("{\"code\":\"bpy.context.scene.render.filepath = '\(home.path)/render/cat.png'\\nbpy.ops.render.render(write_still=True)\"}")
