@@ -2810,6 +2810,7 @@ final class SettingsProgressView: View, SettingsAccessoryUpdating {
         track.layer?.addSublayer(fill)
         setAccessibilityRole(.progressIndicator)
         setAccessibilityValue(self.fraction)
+        NotificationCenter.default.addObserver(self, selector: #selector(rendererReady(_:)), name: SettingsGrainRenderer.didWarm, object: nil)
     }
 
     required init(frame frameRect: NSRect) { fatalError() }
@@ -2821,8 +2822,8 @@ final class SettingsProgressView: View, SettingsAccessoryUpdating {
         return fraction >= 1 ? width + 14 : max(SettingsProgressView.thickness, width * fraction)
     }
 
-    private var flows: Bool {
-        return SettingsMotion.enabled && SettingsGrainRenderer.shared != nil && window != nil
+    @objc private func rendererReady(_ notification: Notification) {
+        place(animated: true)
     }
 
     override func viewDidChangeBackingProperties() {
@@ -2833,6 +2834,12 @@ final class SettingsProgressView: View, SettingsAccessoryUpdating {
     private func place(animated: Bool) {
         let width = track.frame.width
         guard width > 0 else { return }
+        let moving = SettingsMotion.enabled && window != nil
+        let renderer = moving ? SettingsGrainRenderer.shared : nil
+        if moving, renderer == nil {
+            SettingsGrainRenderer.warm()
+        }
+        let flows = renderer != nil
         if !animated || level < 0 || !flows {
             level = target
             lead = target
@@ -2846,7 +2853,7 @@ final class SettingsProgressView: View, SettingsAccessoryUpdating {
         fill.bounds = CGRect(x: 0, y: 0, width: min(width, target), height: SettingsProgressView.thickness)
         fill.isHidden = flows
         CATransaction.commit()
-        guard flows, let renderer = SettingsGrainRenderer.shared, let host = track.layer else {
+        guard let renderer, let host = track.layer else {
             stop()
             canvas?.removeFromSuperlayer()
             canvas = nil

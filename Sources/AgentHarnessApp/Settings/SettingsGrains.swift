@@ -386,6 +386,7 @@ struct SettingsGrainUniforms {
 }
 
 final class SettingsGrainRenderer {
+    static let didWarm = Notification.Name("SettingsGrainRenderer.didWarm")
     private static let lock = NSLock()
     private static var built: SettingsGrainRenderer?
     private static var warming = false
@@ -411,6 +412,11 @@ final class SettingsGrainRenderer {
             lock.lock()
             built = renderer
             lock.unlock()
+            if renderer != nil {
+                DispatchQueue.main.async {
+                    NotificationCenter.default.post(name: didWarm, object: nil)
+                }
+            }
         }
     }
 

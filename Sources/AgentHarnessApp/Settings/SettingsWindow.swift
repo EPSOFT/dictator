@@ -1489,7 +1489,6 @@ final class SettingsWindow: NSObject, NSWindowDelegate {
 
     private init(controller: HarnessController) {
         self.controller = controller
-        SettingsGrainRenderer.warm()
         SettingsDustRenderer.warm()
         let rect = NSMakeRect(0, 0, 980, 680)
         window = Window(contentRect: rect, styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: true)
