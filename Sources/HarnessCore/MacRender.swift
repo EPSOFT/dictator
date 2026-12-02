@@ -228,11 +228,14 @@ print("HARNESS_DONE", flush=True)
         condition.unlock()
 
         let directory = folder.appendingPathComponent("job-\(id)-\(UUID().uuidString.prefix(8))")
+        let scene = directory.appendingPathComponent(name)
+        let driver = directory.appendingPathComponent("harness_render.py")
         do {
             try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-            try data.write(to: directory.appendingPathComponent(name))
-            try MacRenderer.driver.write(to: directory.appendingPathComponent("harness_render.py"), atomically: true, encoding: .utf8)
+            try data.write(to: scene)
+            try MacRenderer.driver.write(to: driver, atomically: true, encoding: .utf8)
         } catch {
+            try? FileManager.default.removeItem(at: directory)
             finish(id, output: nil, device: nil, error: "couldn't prepare the render folder: \(error.localizedDescription)")
             return .failure(HarnessFailure("couldn't prepare the render folder"))
         }
@@ -241,19 +244,27 @@ print("HARNESS_DONE", flush=True)
         let settingsJSON = String(decoding: (try? JSONSerialization.data(withJSONObject: settings)) ?? Data("{}".utf8), as: UTF8.self)
         var arguments = ["-b"]
         if ext == "blend" {
-            arguments += [directory.appendingPathComponent(name).path, "--disable-autoexec", "--python-exit-code", "1"]
+            arguments += [scene.path, "--disable-autoexec", "--python-exit-code", "1"]
         } else {
-            arguments += ["--factory-startup", "--python-exit-code", "1", "--python", directory.appendingPathComponent(name).path]
+            arguments += ["--factory-startup", "--python-exit-code", "1", "--python", scene.path]
         }
-        arguments += ["--python", directory.appendingPathComponent("harness_render.py").path, "--", settingsJSON]
+        arguments += ["--python", driver.path, "--", settingsJSON]
         journal.log("render", "job \(id): \(name), \(options.summary)")
         Thread.detachNewThread { [weak self] in
-            self?.run(id, blender: blender, arguments: arguments, directory: directory, format: options.format)
+            self?.run(id, blender: blender, arguments: arguments, directory: directory, inputs: [scene, driver], format: options.format)
         }
         return .success(job)
     }
 
-    private func run(_ id: Int, blender: String, arguments: [String], directory: URL, format: String) {
+    private func run(_ id: Int, blender: String, arguments: [String], directory: URL, inputs: [URL], format: String) {
+        var outcome: (output: URL?, device: String?, error: String?) = (nil, nil, nil)
+        defer {
+            for input in inputs {
+                try? FileManager.default.removeItem(at: input)
+            }
+            finish(id, output: outcome.output, device: outcome.device, error: outcome.error)
+        }
+
         let process = Process()
         process.executableURL = URL(fileURLWithPath: blender)
         process.arguments = arguments
@@ -264,12 +275,13 @@ print("HARNESS_DONE", flush=True)
         jobs[id]?.log = log
         condition.unlock()
         let handle = try? FileHandle(forWritingTo: log)
+        defer { try? handle?.close() }
         process.standardOutput = handle
         process.standardError = handle
         do {
             try process.run()
         } catch {
-            finish(id, output: nil, device: nil, error: "Blender didn't start: \(error.localizedDescription)")
+            outcome.error = "Blender didn't start: \(error.localizedDescription)"
             return
         }
         let deadline = Date().addingTimeInterval(MacRenderer.timeout)
@@ -280,18 +292,17 @@ print("HARNESS_DONE", flush=True)
             }
             Thread.sleep(forTimeInterval: 0.5)
         }
-        try? handle?.close()
         let text = (try? String(contentsOf: log, encoding: .utf8)) ?? ""
-        let device = text.components(separatedBy: "\n").first { $0.hasPrefix("HARNESS_DEVICE: ") }.map { String($0.dropFirst("HARNESS_DEVICE: ".count)) }
+        outcome.device = text.components(separatedBy: "\n").first { $0.hasPrefix("HARNESS_DEVICE: ") }.map { String($0.dropFirst("HARNESS_DEVICE: ".count)) }
         let extensions = format == "jpg" ? ["jpg", "jpeg"] : [format]
         let output = (try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil))?.first { $0.lastPathComponent.hasPrefix("render") && extensions.contains($0.pathExtension.lowercased()) }
         if let output, text.contains("HARNESS_DONE") {
-            finish(id, output: output, device: device, error: nil)
+            outcome.output = output
             return
         }
         let reported = text.components(separatedBy: "\n").first { $0.contains("HARNESS_ERROR: ") }.map { String($0[$0.range(of: "HARNESS_ERROR: ")!.upperBound...]) }
         let tail = text.components(separatedBy: "\n").filter { !$0.isEmpty }.suffix(12).joined(separator: "\n")
-        finish(id, output: nil, device: device, error: reported ?? (Date() > deadline ? "the render took longer than 3 hours and was stopped" : "Blender failed:\n\(tail)"))
+        outcome.error = reported ?? (Date() > deadline ? "the render took longer than 3 hours and was stopped" : "Blender failed:\n\(tail)")
     }
 
     private func finish(_ id: Int, output: URL?, device: String?, error: String?) {
