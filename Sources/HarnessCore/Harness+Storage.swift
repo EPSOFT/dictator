@@ -208,12 +208,19 @@ extension Harness {
     }
 
     static func storageBytes(_ root: URL, allocated: Bool) -> Int64 {
+        let sizeKey: URLResourceKey = allocated ? .totalFileAllocatedSizeKey : .fileSizeKey
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, sizeKey]
         var total: Int64 = 0
         for directory in VMStorage.movedDirectories {
-            let base = root.appendingPathComponent(directory, isDirectory: true)
-            for relative in regularFiles(in: base) {
-                let file = base.appendingPathComponent(relative)
-                total += allocated ? allocatedSize(file) : logicalSize(file)
+            let base = root.appendingPathComponent(directory, isDirectory: true).resolvingSymlinksInPath()
+            guard let files = FileManager.default.enumerator(at: base, includingPropertiesForKeys: Array(keys)) else {
+                continue
+            }
+            for case let file as URL in files {
+                guard let values = try? file.resourceValues(forKeys: keys), values.isRegularFile == true else {
+                    continue
+                }
+                total += Int64((allocated ? values.totalFileAllocatedSize : values.fileSize) ?? 0)
             }
         }
         return total
