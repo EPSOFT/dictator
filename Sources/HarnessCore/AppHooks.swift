@@ -479,7 +479,17 @@ public final class AppHooks {
 
     private func pruneSeenLocked(_ date: Date) {
         inbox.seen = inbox.seen.filter { date.timeIntervalSince($0.value) < AppHooks.seenLifetime }
-        if inbox.seen.count > AppHooks.maximumSeen {
+        if inbox.seen.count == AppHooks.maximumSeen + 1 {
+            var oldest: (key: String, value: Date)?
+            for entry in inbox.seen {
+                if oldest.map({ entry.value <= $0.value }) ?? true {
+                    oldest = entry
+                }
+            }
+            if let oldest {
+                inbox.seen.removeValue(forKey: oldest.key)
+            }
+        } else if inbox.seen.count > AppHooks.maximumSeen {
             let kept = inbox.seen.sorted { $0.value > $1.value }.prefix(AppHooks.maximumSeen)
             inbox.seen = Dictionary(uniqueKeysWithValues: kept.map { ($0.key, $0.value) })
         }
