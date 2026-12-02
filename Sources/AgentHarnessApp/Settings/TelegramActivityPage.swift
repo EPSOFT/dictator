@@ -16,11 +16,15 @@ final class TelegramActivityFeed {
     @ObservationIgnored private var stamp: [AnyHashable]?
     @ObservationIgnored private var timer: Timer?
     @ObservationIgnored private var reading = false
+    @ObservationIgnored private var discardReading = false
     @ObservationIgnored private var pending = false
     @ObservationIgnored var visible: () -> Bool = { true }
 
-    init(urls: [URL]) {
+    @ObservationIgnored private let read: @Sendable ([URL]) -> TelegramActivitySnapshot
+
+    init(urls: [URL], read: @escaping @Sendable ([URL]) -> TelegramActivitySnapshot = { TelegramActivityLog.read($0) }) {
         self.urls = urls
+        self.read = read
     }
 
     convenience init(url: URL) {
@@ -49,6 +53,16 @@ final class TelegramActivityFeed {
         timer = nil
     }
 
+    func clear() {
+        if (try? TelegramActivityLog.clear(urls)) != nil {
+            discardReading = reading
+            if snapshot != .empty {
+                snapshot = .empty
+            }
+        }
+        reload(force: true)
+    }
+
     func reload(force: Bool = false) {
         guard !reading else {
             pending = pending || force
@@ -61,15 +75,17 @@ final class TelegramActivityFeed {
         guard force || stamp != self.stamp else { return }
         reading = true
         let urls = self.urls
+        let read = self.read
         Task.detached(priority: .utility) {
-            let snapshot = TelegramActivityLog.read(urls)
+            let snapshot = read(urls)
             await MainActor.run { [weak self] in
                 guard let self else { return }
                 self.reading = false
                 self.stamp = stamp
-                if self.snapshot != snapshot {
+                if !self.discardReading, self.snapshot != snapshot {
                     self.snapshot = snapshot
                 }
+                self.discardReading = false
                 if self.pending {
                     self.pending = false
                     self.reload(force: true)
@@ -185,8 +201,7 @@ enum TelegramActivityPage {
     @MainActor
     private static func clear(_ feed: TelegramActivityFeed) {
         SettingsAlert.confirm(L10n.tr("telegramActivityPage.clear.the.activity.log"), L10n.tr("telegramActivityPage.the.record.of.everything.agents.changed.in.telegram"), ok: L10n.tr("computerPage.clear"), destructive: true) {
-            try? TelegramActivityLog.clear(feed.urls)
-            feed.reload(force: true)
+            feed.clear()
         }
     }
 }
