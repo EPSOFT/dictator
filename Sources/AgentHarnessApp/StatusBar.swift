@@ -529,7 +529,11 @@ final class StatusBar: NSObject {
     }
 
     static func fallsBack(sessions: Bool, open: Bool, pressedAt: TimeInterval, lastBegan: TimeInterval, closedAt: TimeInterval) -> Bool {
-        return sessions && !open && lastBegan < pressedAt - 0.5 && closedAt < pressedAt - 0.5
+        return sessions && !open && sessionPressIsPending(pressedAt: pressedAt, lastBegan: lastBegan, closedAt: closedAt)
+    }
+
+    private static func sessionPressIsPending(pressedAt: TimeInterval, lastBegan: TimeInterval, closedAt: TimeInterval) -> Bool {
+        return lastBegan < pressedAt - 0.5 && closedAt < pressedAt - 0.5
     }
 
     private func endSession() {
@@ -546,7 +550,8 @@ final class StatusBar: NSObject {
 
     private func awaitSession(right: Bool, pressedAt: TimeInterval, releasedAt: TimeInterval?) {
         DispatchQueue.main.asyncAfter(deadline: .now() + StatusBar.sessionTick) { [weak self] in
-            guard let self, self.sessions else { return }
+            guard let self, self.sessions,
+                  StatusBar.sessionPressIsPending(pressedAt: pressedAt, lastBegan: self.lastBegan, closedAt: self.panel.closedAt) else { return }
             let now = ProcessInfo.processInfo.systemUptime
             switch StatusBar.waits(held: NSEvent.pressedMouseButtons != 0, now: now, pressedAt: pressedAt, releasedAt: releasedAt) {
             case .giveUp:
