@@ -216,8 +216,9 @@ public struct MacMCPImport: Equatable {
         guard let command = entry["command"] as? String, !command.trimmingCharacters(in: .whitespaces).isEmpty else {
             return .failure(HarnessFailure("the server has no command or url"))
         }
-        let args = (entry["args"] as? [Any] ?? []).compactMap { ($0 as? String) ?? ($0 as? NSNumber)?.stringValue }
-        if args.isEmpty, command.contains(" ") {
+        let suppliedArgs = entry["args"] as? [Any]
+        let args = (suppliedArgs ?? []).compactMap { ($0 as? String) ?? ($0 as? NSNumber)?.stringValue }
+        if suppliedArgs == nil, command.contains(" ") {
             let parts = PluginManifest.split(command)
             result.command = parts[0]
             result.args = Array(parts.dropFirst())

@@ -72,6 +72,28 @@ final class MacMCPImportTests: XCTestCase {
         XCTAssertEqual(parsed?.args, ["mcpbridge"])
     }
 
+    func testJSONArgumentArrayKeepsTheExecutablePathAsOneValue() throws {
+        let path = "/Applications/Sample Tools/runner"
+        func config(_ command: String, args: [String]? = nil) throws -> MacMCPImport {
+            var object: [String: Any] = ["command": command]
+            if let args { object["args"] = args }
+            let json = try JSONSerialization.data(withJSONObject: object)
+            return try MacMCPImport.parse(String(decoding: json, as: UTF8.self)).get()
+        }
+
+        let empty = try config(path, args: [])
+        XCTAssertEqual(empty.command, path)
+        XCTAssertTrue(empty.args.isEmpty)
+        let nonempty = try config(path, args: ["--example"])
+        XCTAssertEqual(nonempty.command, path)
+        XCTAssertEqual(nonempty.args, ["--example"])
+        let omitted = try config("/Applications/Example/runner")
+        XCTAssertEqual(omitted.command, "/Applications/Example/runner")
+        XCTAssertTrue(omitted.args.isEmpty)
+        XCTAssertEqual(try config("\"\(path)\"").command, path)
+        XCTAssertEqual(try config("xcrun mcpbridge").args, ["mcpbridge"])
+    }
+
     func testMCPServersJSON() {
         let parsed = parse("""
         {
