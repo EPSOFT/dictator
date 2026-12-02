@@ -198,6 +198,56 @@ final class AppHookInboxTests: XCTestCase {
         XCTAssertTrue(delivered.first?.contains("rent") == true)
     }
 
+    func testNarrowingTheChatListDropsWaitingMessagesFromTheRemovedChatAfterReopen() throws {
+        let hooks = make()
+        hooks.coalesce = 60
+        let hook = try hooks.create(event: "message_received", instructions: "Summarize", title: nil, agent: nil,
+                                    chats: ["11", "12"], reportTo: "1-1").get()
+        hooks.receive(.messageReceived, chat: "11", kind: "private", title: "Removed", message: ["text": "old fixture"])
+        hooks.receive(.messageReceived, chat: "12", kind: "private", title: "Kept", message: ["text": "new fixture"])
+        _ = try hooks.update(id: hook.id, chats: .some(["12"])).get()
+
+        let inboxURL = directory.appendingPathComponent("hook-inbox.json")
+        let inbox = try XCTUnwrap(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true))
+        let reopened = make()
+        var ran: [String] = []
+        reopened.run = { session, _ in
+            ran.append(session)
+            return .success(Automations.silentReply)
+        }
+        XCTAssertEqual(inbox.batches.map(\.chat), ["11", "12"])
+        for batch in inbox.batches {
+            reopened.flush(batch: batch.id)
+        }
+        XCTAssertEqual(ran, ["hook-\(hook.id)-12"])
+        XCTAssertTrue(try XCTUnwrap(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true)).batches.isEmpty)
+    }
+
+    func testNarrowingTheChatListDropsAnUndeliveredReportOnRetry() throws {
+        let hooks = make()
+        hooks.coalesce = 60
+        hooks.retryDelay = 60
+        let hook = try hooks.create(event: "message_received", instructions: "Summarize", title: nil, agent: nil,
+                                    chats: ["11", "12"], reportTo: "1-1").get()
+        hooks.receive(.messageReceived, chat: "11", kind: "private", title: "Removed", message: ["text": "fixture"])
+        let inboxURL = directory.appendingPathComponent("hook-inbox.json")
+        let inbox = try XCTUnwrap(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true))
+        let batch = try XCTUnwrap(inbox.batches.first)
+        hooks.run = { _, _ in .success("Fixture report") }
+        var deliveries = 0
+        hooks.deliver = { _ in
+            deliveries += 1
+            return deliveries > 1
+        }
+        hooks.flush(batch: batch.id)
+        XCTAssertEqual(deliveries, 1)
+        XCTAssertNotNil(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true)?.batches.first?.report)
+        _ = try hooks.update(id: hook.id, chats: .some(["12"])).get()
+        hooks.flush(batch: batch.id)
+        XCTAssertEqual(deliveries, 1)
+        XCTAssertTrue(try XCTUnwrap(StateFile.load(AppHookInbox.self, from: inboxURL, dates: true)).batches.isEmpty)
+    }
+
     func testAFailingRunIsRetriedAndRecordsTheError() {
         let hooks = make()
         _ = hooks.create(event: "message_received", instructions: "Tell me", title: nil, agent: nil, chats: nil, reportTo: "1-2")

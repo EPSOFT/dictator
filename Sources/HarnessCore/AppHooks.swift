@@ -541,11 +541,12 @@ public final class AppHooks {
             return
         }
         let batch = inbox.batches[index]
-        guard let hook = items.first(where: { $0.id == batch.hook }), !hook.paused, let reportTo = hook.reportTo else {
+        guard let hook = items.first(where: { $0.id == batch.hook }), !hook.paused,
+              hook.chats?.contains(batch.chat) != false, let reportTo = hook.reportTo else {
             inbox.batches.remove(at: index)
             saveInboxLocked()
             lock.unlock()
-            journal.log("hooks", "#\(batch.hook) is gone or paused; dropped \(batch.messageList.count) waiting message(s) from \(batch.chat)")
+            journal.log("hooks", "#\(batch.hook) is no longer active for this chat, dropping \(batch.messageList.count) waiting message(s) from \(batch.chat)")
             return
         }
         if inbox.batches[..<index].contains(where: { $0.hook == batch.hook && $0.chat == batch.chat }) {
