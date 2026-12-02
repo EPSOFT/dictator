@@ -175,9 +175,15 @@ public final class AgentLink {
     }
 
     public func waitUntilReady(timeout: TimeInterval, uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) -> Bool {
+        return waitUntilReady(timeout: timeout, shouldContinue: { true }, uptime: uptime)
+    }
+
+    func waitUntilReady(timeout: TimeInterval, shouldContinue: () -> Bool, uptime: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) -> Bool {
         let deadline = uptime() + timeout
-        while uptime() < deadline {
-            if let response = try? send(method: "GET", path: "/health", headers: [], body: nil, timeout: 10), response.status == 200 {
+        while uptime() < deadline, shouldContinue() {
+            let healthy = (try? send(method: "GET", path: "/health", headers: [], body: nil, timeout: 10))?.status == 200
+            guard shouldContinue() else { return false }
+            if healthy {
                 lock.lock()
                 ready = !suspendedForRestart
                 lock.unlock()

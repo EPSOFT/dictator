@@ -748,7 +748,9 @@ extension Harness {
                 beginBackgroundInstalls(missing)
             }
             DispatchQueue.global().async { [weak self, journal] in
-                let ready = link.waitUntilReady(timeout: 180)
+                let ready = link.waitUntilReady(timeout: 180, shouldContinue: { [weak self] in
+                    self?.isCurrent(link) == true
+                })
                 guard let self, self.isCurrent(link) else { return }
                 if ready {
                     self.noteBootReady()
