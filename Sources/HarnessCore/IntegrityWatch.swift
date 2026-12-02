@@ -503,15 +503,16 @@ public final class IntegrityWatch: @unchecked Sendable {
     }
 
     public static func changes(from before: Manifest, to after: Manifest) -> [Change] {
-        let paths = Set(before.keys).union(after.keys).sorted()
-        return paths.compactMap { path in
-            let old = before[path]
+        var changed: [Change] = []
+        for (path, old) in before {
             let new = after[path]
-            if let old, let new, old.same(as: new) {
-                return nil
-            }
-            return Change(path: path, before: old, after: new)
+            if let new, old.same(as: new) { continue }
+            changed.append(Change(path: path, before: old, after: new))
         }
+        for (path, new) in after where before[path] == nil {
+            changed.append(Change(path: path, before: nil, after: new))
+        }
+        return changed.sorted { $0.path < $1.path }
     }
 
     static func safeName(_ name: String) -> String {
