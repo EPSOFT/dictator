@@ -84,6 +84,30 @@ final class LiveTurnsTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0["reply"] != nil })
     }
 
+    func testSeparatelyPostedReplyReleasesItsFinalPayloadAndStillEndsReattach() {
+        let turns = LiveTurns()
+        let turn = turns.begin(chat: "sample", key: "sample", clientTurn: nil, stream: nil)
+        weak var payload: NSMutableString?
+        autoreleasepool {
+            let text = NSMutableString(string: String(repeating: "Sample line ", count: 100))
+            payload = text
+            XCTAssertEqual(turn.finish(["reply": text], state: .done), LiveTurn.Delivery.none)
+        }
+        XCTAssertNotNil(payload)
+
+        turn.markPosted()
+        XCTAssertNil(payload)
+        turn.emit(tool("late"))
+        XCTAssertEqual(turn.finish(["reply": "second reply"], state: .done), .message)
+        XCTAssertTrue(turn.storedEvents.isEmpty)
+        let attached = Line()
+        turn.attach(attached.writer)
+        let lines = attached.lines()
+        XCTAssertEqual(lines.first?["state"] as? String, "done")
+        XCTAssertEqual(lines.last?["delivered"] as? String, "message")
+        XCTAssertFalse(lines.contains { $0["reply"] != nil })
+    }
+
     func testReattachingReplaysWhatHappenedThenFollowsTheTurnLive() {
         let turns = LiveTurns()
         let live = Line()

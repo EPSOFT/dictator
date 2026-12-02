@@ -107,7 +107,7 @@ public final class LiveTurn {
         writeLock.lock()
         defer { writeLock.unlock() }
         lock.lock()
-        guard final == nil else {
+        guard finishedAt == nil else {
             lock.unlock()
             return
         }
@@ -165,7 +165,7 @@ public final class LiveTurn {
             lock.broadcast()
             lock.unlock()
         }
-        if let deliveryValue, final != nil {
+        if let deliveryValue, finishedAt != nil {
             return deliveryValue
         }
         final = line
@@ -222,6 +222,7 @@ public final class LiveTurn {
         lock.lock()
         defer { lock.unlock() }
         deliveryValue = .message
+        final = nil
     }
 
     static func skip(_ text: String, bytes: Int) -> String {
@@ -253,10 +254,10 @@ public final class LiveTurn {
         if stateValue == .queued {
             writer.writeLine(["queued": true, "position": position ?? 1])
         }
-        if let final {
+        if finishedAt != nil {
             if deliveryValue == .message {
                 writer.writeLine(["delivered": Delivery.message.rawValue])
-            } else {
+            } else if let final {
                 writer.writeLine(final)
             }
             lock.unlock()
@@ -268,7 +269,7 @@ public final class LiveTurn {
         }
         listeners.append(writer)
         let deadline = Date().addingTimeInterval(timeout)
-        while final == nil, !writer.failed, listeners.contains(where: { $0 === writer }), Date() < deadline {
+        while finishedAt == nil, !writer.failed, listeners.contains(where: { $0 === writer }), Date() < deadline {
             if !lock.wait(until: min(deadline, Date().addingTimeInterval(hangupCheck))), writer.peerClosed {
                 break
             }

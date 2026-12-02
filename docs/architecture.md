@@ -42,6 +42,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
     account folder (`ai-assistant/history.json`). Voice messages are sent as audio and transcribed by the Whisper
     plugin in the VM. Whisper decodes the uploaded bytes in memory without staging a temporary audio file.
     `/new` or `/reset` starts a fresh conversation.
+    plugin in the VM. `/new` or `/reset` starts a fresh conversation.
+    When Dictator hands a reply off for delivery as a separate chat message, the live turn keeps its delivery marker and releases its copy of the final reply body.
   - `AIAssistantSettingsController` is Settings → AI Assistant: status, model, provider and key, clear history and
     disconnect.
 - Telegram actions follow the policy in the app (Settings → Telegram). Each action is set to Allow, Ask or Never;
