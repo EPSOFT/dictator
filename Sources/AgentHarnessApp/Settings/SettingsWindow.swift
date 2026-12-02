@@ -1266,6 +1266,10 @@ private final class SettingsRootView: View {
     }
 
     func updateTopBar() {
+        guard SettingsMotion.enabled else {
+            snapTopBar()
+            return
+        }
         if liftGliding {
             startLift()
         } else if lift.aim(offset: content.documentOffset.y, covered: hosted != nil && content.isHidden) {
@@ -1278,6 +1282,14 @@ private final class SettingsRootView: View {
         placeTopBar()
     }
 
+    private func snapTopBar() {
+        liftLink?.invalidate()
+        liftLink = nil
+        _ = lift.aim(offset: content.documentOffset.y, covered: hosted != nil && content.isHidden)
+        lift.snap()
+        placeTopBar()
+    }
+
     private func startLift() {
         guard liftLink == nil else { return }
         let link = displayLink(target: self, selector: #selector(liftTick(_:)))
@@ -1287,6 +1299,10 @@ private final class SettingsRootView: View {
     }
 
     @objc private func liftTick(_ link: CADisplayLink) {
+        guard SettingsMotion.enabled else {
+            snapTopBar()
+            return
+        }
         lift.step(liftStamp == 0 ? link.targetTimestamp - link.timestamp : link.targetTimestamp - liftStamp)
         liftStamp = link.targetTimestamp
         if window == nil {
@@ -1336,7 +1352,7 @@ private final class SettingsRootView: View {
         scrolling = listener
         content.addScroll(listener: listener)
         topBar.tapped = { [weak self] in
-            self?.content.scroll(to: .up(true))
+            self?.content.scroll(to: .up(SettingsMotion.enabled))
         }
         updateColors()
     }
