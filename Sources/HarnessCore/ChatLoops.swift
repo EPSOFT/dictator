@@ -377,7 +377,8 @@ public final class ChatLoops {
     func sleepAfterTick() -> TimeInterval {
         let date = now()
         lock.lock()
-        let next = items.map(\.nextRun).min()
+        let busySessions = Set(running.values)
+        let next = items.lazy.filter { !busySessions.contains($0.session) }.map(\.nextRun).min()
         lock.unlock()
         guard let next else {
             return ChatLoops.idleTick
@@ -444,6 +445,7 @@ public final class ChatLoops {
         let final = date >= loop.expires
         let result = run(loop, ChatLoops.prompt(loop, final: final))
         var posts: [String] = []
+        defer { nudge() }
         lock.lock()
         let decision = decisions.removeValue(forKey: loop.id)
         running.removeValue(forKey: loop.id)

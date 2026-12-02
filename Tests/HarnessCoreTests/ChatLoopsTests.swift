@@ -248,6 +248,34 @@ final class ChatLoopsTests: XCTestCase {
         XCTAssertEqual(bench.loops.sleepAfterTick(), 20, accuracy: 1, "it wakes when the next run is due")
     }
 
+    func testTheSchedulerUsesDeadlinesFromSessionsThatCanRun() throws {
+        var clock = Date(timeIntervalSince1970: 1_800_000_000)
+        var pending: [() -> Void] = []
+        let loops = ChatLoops(url: nil, journal: Journal(url: nil), now: { clock }, jitter: { _ in 0 }, dispatch: { pending.append($0) }, run: { _, _ in .success("") }, deliver: { _, _ in })
+
+        let first = try loops.start(chat: "sample", agent: nil, session: "sample", prompt: "check one", interval: 3_600).get()
+        loops.tick()
+        XCTAssertTrue(loops.isRunning(first.id))
+
+        let second = try loops.start(chat: "sample", agent: nil, session: "sample", prompt: "check two", interval: 3_600).get()
+        XCTAssertEqual(loops.sleepAfterTick(), ChatLoops.idleTick)
+
+        let other = try loops.start(chat: "other", agent: nil, session: "other", prompt: "check three", interval: 60).get()
+        loops.tick()
+        XCTAssertTrue(loops.isRunning(other.id))
+        XCTAssertFalse(loops.isRunning(second.id))
+        let finishOther = pending.removeLast()
+        finishOther()
+        clock.addTimeInterval(40)
+        XCTAssertEqual(loops.sleepAfterTick(), 20, accuracy: 1)
+
+        let finishFirst = pending.removeFirst()
+        finishFirst()
+        XCTAssertEqual(loops.sleepAfterTick(), ChatLoops.tickInterval)
+        loops.tick()
+        XCTAssertTrue(loops.isRunning(second.id))
+    }
+
     func testLoopsSurviveARestartAndRespectLimits() throws {
         let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("loops-\(UUID().uuidString).json")
         defer { try? FileManager.default.removeItem(at: url) }
