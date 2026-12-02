@@ -1499,6 +1499,7 @@
 "vault.unreadable" = "impossibile leggere i segreti salvati; non sono stati modificati";
 "plugin.setupFirst" = "Configura prima la VM dell’agente in Computer.";
 "plugin.installFailed" = "Installazione non riuscita: %1$@";
+"plugin.registrationFailed" = "La VM ha installato il plugin, ma Dictator non ha potuto salvare lo stato dell’installazione: %1$@";
 "plugin.installerStopped" = "il programma di installazione si è fermato senza spiegazioni";
 "clipboard.cancelled" = "Incolla annullato";
 "clipboard.changed" = "Gli appunti sono cambiati mentre Dictator li salvava";

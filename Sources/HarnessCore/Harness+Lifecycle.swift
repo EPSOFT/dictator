@@ -282,6 +282,10 @@ extension Harness {
             journal.log("plugin", "installing \(ListFormatter.localizedString(byJoining: pending.map(\.name))) together before the VM starts")
             install(together: pending) { [weak self] result in
                 guard let self else { return }
+                if case let .failure(error as PluginRegistrationFailed) = result {
+                    completion(.failure(error))
+                    return
+                }
                 if Harness.endsStart(after: result) {
                     self.journal.log("vm", "not starting: the VM was stopped while plugins installed")
                     completion(.success(()))
@@ -303,6 +307,10 @@ extension Harness {
             }
             install(plugin: plugin) { [weak self] result in
                 guard let self else { return }
+                if case let .failure(error as PluginRegistrationFailed) = result {
+                    completion(.failure(error))
+                    return
+                }
                 if Harness.endsStart(after: result) {
                     self.journal.log("vm", "not starting: the VM was stopped while \(plugin.name) installed")
                     completion(.success(()))
@@ -1175,11 +1183,9 @@ extension Harness {
         setPhase(.installingPlugin, CoreL10n.tr("setup.installNamed", CoreL10n.argument(plugin.localizedName)))
         maintain(targets: targets, plugins: [plugin]) { [weak self] result in
             guard let self else { return }
+            let result = result.flatMap { self.registerInstalledPlugins([plugin]) }
             switch result {
             case .success:
-                var store = self.plugins
-                store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: HarnessPlugins.signature(plugin))
-                try? store.save(to: self.paths.plugins)
                 self.journal.log("plugin", "\(plugin.name) installed")
                 self.setPhase(self.idlePhase)
             case let .failure(error) where error is PluginInstallCancelled || error is VMStopRequested:
@@ -1227,21 +1233,35 @@ extension Harness {
         clearPluginInstallCancel()
         maintain(targets: targets, plugins: batch) { [weak self] result in
             guard let self else { return }
+            let result = result.flatMap { self.registerInstalledPlugins(batch) }
             switch result {
             case .success:
-                var store = self.plugins
-                for plugin in batch {
-                    store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: HarnessPlugins.signature(plugin))
-                }
-                try? store.save(to: self.paths.plugins)
                 self.journal.log("plugin", "\(names) installed")
                 self.setPhase(self.idlePhase)
                 completion(.success(()))
+            case let .failure(error as PluginRegistrationFailed):
+                self.setPhase(.failed, error.localizedDescription)
+                completion(.failure(error))
             case let .failure(error):
                 self.journal.log("plugin", "installing \(names) together \(error is VMStopRequested ? "stopped" : "failed: \(error)")")
                 self.setPhase(self.idlePhase)
                 completion(.failure(error))
             }
+        }
+    }
+
+    private func registerInstalledPlugins(_ batch: [HarnessPlugin]) -> Result<Void, Error> {
+        var store = plugins
+        for plugin in batch {
+            store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: HarnessPlugins.signature(plugin))
+        }
+        do {
+            try store.save(to: paths.plugins)
+            return .success(())
+        } catch {
+            let failure = PluginRegistrationFailed(underlying: error)
+            journal.log("plugin", failure.localizedDescription)
+            return .failure(failure)
         }
     }
 
@@ -1372,6 +1392,14 @@ extension Harness {
             try? FileManager.default.removeItem(at: paths.maintenanceDisk)
             completion(.failure(error))
         }
+    }
+}
+
+public struct PluginRegistrationFailed: LocalizedError {
+    let underlying: Error
+
+    public var errorDescription: String? {
+        return CoreL10n.tr("plugin.registrationFailed", CoreL10n.argument(underlying.localizedDescription))
     }
 }
 

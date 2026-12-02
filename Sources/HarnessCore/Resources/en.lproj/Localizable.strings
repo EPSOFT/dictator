@@ -1508,6 +1508,7 @@
 "vault.unreadable" = "the saved secrets couldn't be read, so they weren't changed";
 "plugin.setupFirst" = "Set up the agent's VM first, in Computer.";
 "plugin.installFailed" = "Install failed: %1$@";
+"plugin.registrationFailed" = "The VM finished installing the plugin, but Dictator could not save its installation status: %1$@";
 "plugin.installerStopped" = "the installer stopped without saying why";
 "clipboard.cancelled" = "The paste was cancelled";
 "clipboard.changed" = "The clipboard changed while Dictator was saving it";

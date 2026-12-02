@@ -1499,6 +1499,7 @@
 "vault.unreadable" = "no se pudieron leer los secretos guardados y no se modificaron";
 "plugin.setupFirst" = "Configura primero la MV del agente en Ordenador.";
 "plugin.installFailed" = "Error de instalación: %1$@";
+"plugin.registrationFailed" = "La VM instaló el complemento, pero Dictator no pudo guardar su estado de instalación: %1$@";
 "plugin.installerStopped" = "el instalador se detuvo sin indicar el motivo";
 "clipboard.cancelled" = "Se canceló el pegado";
 "clipboard.changed" = "El portapapeles cambió mientras Dictator lo guardaba";
