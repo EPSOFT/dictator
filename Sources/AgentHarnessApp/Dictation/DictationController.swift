@@ -53,6 +53,7 @@ final class DictationLink: @unchecked Sendable {
     private var latestTarget: DictationPressTarget?
     private var releasedAt: UInt64?
     private var stoppedValue = false
+    private var workspaceSessionActiveValue = true
     private var microphoneWarmValue = false
     private var listenerValue: DictationShortcutListener?
     private var tracks: [UInt64: DictationSessionTrack] = [:]
@@ -90,6 +91,11 @@ final class DictationLink: @unchecked Sendable {
     var stopped: Bool {
         get { lock.withLock { stoppedValue } }
         set { lock.withLock { stoppedValue = newValue } }
+    }
+
+    var workspaceSessionActive: Bool {
+        get { lock.withLock { workspaceSessionActiveValue } }
+        set { lock.withLock { workspaceSessionActiveValue = newValue } }
     }
 
     var microphoneWarm: Bool {
@@ -154,10 +160,15 @@ final class DictationLink: @unchecked Sendable {
 
     func gesture(_ action: DictationGestureAction, at: UInt64) {
         guard let driver else { return }
-        if action == .finish {
-            lock.withLock { releasedAt = at }
+        let sent = lock.withLock {
+            guard workspaceSessionActiveValue else { return false }
+            if action == .finish {
+                releasedAt = at
+            }
+            driver.gesture(action, at: at)
+            return true
         }
-        driver.gesture(action, at: at)
+        guard sent else { return }
         driver.queue.async { [weak self] in
             self?.noteSecureInput()
             self?.publishCapturing()
@@ -282,10 +293,11 @@ final class DictationLink: @unchecked Sendable {
     func openMicrophone(_ microphone: DictationMicrophone) {
         let settings = settings
         microphone.queue.async { [weak self] in
+            guard let self, self.workspaceSessionActive else { return }
             do {
                 try microphone.start(preferredUID: settings.microphone, avoidBluetooth: settings.avoidBluetoothMicrophone)
             } catch {
-                self?.driver?.microphoneFailed((error as? HarnessFailure)?.localizedMessage ?? error.localizedDescription)
+                self.driver?.microphoneFailed((error as? HarnessFailure)?.localizedMessage ?? error.localizedDescription)
             }
         }
     }
@@ -504,7 +516,7 @@ final class DictationController: ObservableObject {
     }
 
     var canStart: Bool {
-        started && readiness.tapsAllowed
+        started && link.workspaceSessionActive && readiness.tapsAllowed
     }
 
     var isBusy: Bool {
@@ -780,9 +792,26 @@ final class DictationController: ObservableObject {
             })
         }
         let link = link
-        workspaceObservers.append(NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { _ in
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspaceObservers.append(workspace.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { _ in
             link.listener?.tap.noteAppActivation()
         })
+        for name in [NSWorkspace.sessionDidResignActiveNotification, NSWorkspace.sessionDidBecomeActiveNotification] {
+            workspaceObservers.append(workspace.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                MainActor.assumeIsolated {
+                    self?.workspaceSessionChanged(active: note.name == NSWorkspace.sessionDidBecomeActiveNotification)
+                }
+            })
+        }
+    }
+
+    private func workspaceSessionChanged(active: Bool) {
+        guard active != link.workspaceSessionActive else { return }
+        link.workspaceSessionActive = active
+        if !active {
+            link.send(.gesture(.cancel, at: DictationClock.now()))
+        }
+        refresh()
     }
 
     private func providers() -> DictationPageProviders {
@@ -841,6 +870,12 @@ final class DictationController: ObservableObject {
 
     func refresh() {
         guard started else { return }
+        guard link.workspaceSessionActive else {
+            applyTaps(false)
+            applyMicrophone(warm: false, cold: false)
+            scheduleTimer(Self.refreshInterval(active: false))
+            return
+        }
         let settings = store.settings
         let active = settings.enabled || tryingOut
         secureInput = tapsLive && DictationEventTap.secureEventInputEnabled
@@ -882,7 +917,7 @@ final class DictationController: ObservableObject {
     private func applyMicrophone(warm: Bool, cold: Bool) {
         guard warm != micWarm || cold != micCold else { return }
         if warm && ProcessInfo.processInfo.systemUptime < micRetryAt { return }
-        if !warm && link.isCapturing {
+        if !warm && link.isCapturing && link.workspaceSessionActive {
             microphonePending = true
             return
         }
@@ -894,6 +929,7 @@ final class DictationController: ObservableObject {
         let link = link
         microphone.queue.async {
             if warm {
+                guard link.workspaceSessionActive else { return }
                 do {
                     try microphone.start(preferredUID: settings.microphone, avoidBluetooth: settings.avoidBluetoothMicrophone)
                     DictationController.warmStartWorked()
@@ -902,7 +938,7 @@ final class DictationController: ObservableObject {
                 }
             } else {
                 microphone.stop(reason: cold ? "released while idle" : "dictation is off or not set up")
-                if cold {
+                if cold, link.workspaceSessionActive {
                     microphone.prepare()
                 }
             }
@@ -950,6 +986,7 @@ final class DictationController: ObservableObject {
         let microphone = microphone
         let link = link
         microphone.queue.async {
+            guard link.workspaceSessionActive else { return }
             guard microphone.needsRebuild(preferredUID: settings.microphone, avoidBluetooth: settings.avoidBluetoothMicrophone) || !warm else {
                 link.log("dictation microphone rebuild skipped: it runs on the chosen input")
                 return
