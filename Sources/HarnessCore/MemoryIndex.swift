@@ -153,8 +153,17 @@ public final class MemoryIndex {
         return stored.vectors.count
     }
 
+    private static let hexDigits = Array("0123456789abcdef".utf8)
+
     static func key(_ text: String) -> String {
-        return SHA256.hash(data: Data(text.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+        let digest = SHA256.hash(data: Data(text.utf8)).prefix(12)
+        var bytes = [UInt8]()
+        bytes.reserveCapacity(24)
+        for byte in digest {
+            bytes.append(hexDigits[Int(byte >> 4)])
+            bytes.append(hexDigits[Int(byte & 0x0f)])
+        }
+        return String(decoding: bytes, as: UTF8.self)
     }
 
     static func cosine(_ lhs: [Float], _ rhs: [Float]) -> Double {
