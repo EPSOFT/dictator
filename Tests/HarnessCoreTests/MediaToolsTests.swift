@@ -117,6 +117,52 @@ final class MediaToolsTests: XCTestCase {
         XCTAssertFalse(second.contains("4512"), "one image's text never shows up for another with the same id")
     }
 
+    func testIdenticalConcurrentAttachmentsShareOneBriefAndFailedBriefsCanRetry() {
+        let data = MediaToolsTests.textImage(["BUILD FIXTURE"])
+        let uploads = (1 ... 4).map { Upload(id: "fixture-\($0)", name: "image-\($0).png", mimeType: "image/png", data: data, date: Date()) }
+        let lock = NSLock()
+        let analysisStarted = expectation(description: "analysis started")
+        let finished = expectation(description: "each upload gets a brief")
+        finished.expectedFulfillmentCount = uploads.count
+        let release = DispatchSemaphore(value: 0)
+        var calls = 0
+        var results: [String: String] = [:]
+        let cache = MediaBriefCache { _ in
+            let count = lock.withLock { calls += 1; return calls }
+            if count == 1 {
+                analysisStarted.fulfill()
+                _ = release.wait(timeout: .now() + 5)
+            }
+            return "text: BUILD FIXTURE"
+        }
+        let dispatched = DispatchGroup()
+        for upload in uploads {
+            dispatched.enter()
+            DispatchQueue.global(qos: .userInitiated).async {
+                dispatched.leave()
+                let result = cache.brief(upload)
+                lock.withLock { results[upload.id] = result }
+                finished.fulfill()
+            }
+        }
+        wait(for: [analysisStarted], timeout: 5)
+        XCTAssertEqual(dispatched.wait(timeout: .now() + 5), .success)
+        release.signal()
+        wait(for: [finished], timeout: 5)
+        XCTAssertEqual(lock.withLock { calls }, 1)
+        XCTAssertEqual(lock.withLock { results }, Dictionary(uniqueKeysWithValues: uploads.map { ($0.id, "text: BUILD FIXTURE") }))
+
+        var attempts = 0
+        let flaky = MediaBriefCache { _ in
+            attempts += 1
+            return attempts == 1 ? nil : "available"
+        }
+        XCTAssertNil(flaky.brief(uploads[0]))
+        XCTAssertEqual(flaky.brief(uploads[0]), "available")
+        XCTAssertEqual(flaky.brief(uploads[0]), "available")
+        XCTAssertEqual(attempts, 2)
+    }
+
     func testReviewCardThumbnailsHonourThePixelCap() throws {
         XCTAssertNil(ReviewCard.thumbnail(MediaToolsTests.pngHeader(width: 7_000, height: 7_000), budget: 200_000), "a 7000×7000 header is refused before decoding")
         let small = MediaToolsTests.textImage(["Hello"])

@@ -467,8 +467,23 @@ final class ResultBox<T>: @unchecked Sendable {
 final class MediaBriefCache {
     static let shared = MediaBriefCache()
 
+    private final class PendingBrief {
+        let ready = DispatchGroup()
+        var result: String?
+
+        init() {
+            ready.enter()
+        }
+    }
+
     private let lock = NSLock()
     private var briefs: [String: String] = [:]
+    private var pending: [String: PendingBrief] = [:]
+    private let analyze: (Upload) -> String?
+
+    init(analyze: @escaping (Upload) -> String? = MediaAnalyzer.brief) {
+        self.analyze = analyze
+    }
 
     func brief(_ upload: Upload) -> String? {
         let key = upload.mimeType + "|" + InjectionGuard.fingerprint(upload.data)
@@ -477,17 +492,28 @@ final class MediaBriefCache {
             lock.unlock()
             return cached
         }
-        lock.unlock()
-        guard let brief = MediaAnalyzer.brief(upload), !brief.isEmpty else {
-            return nil
+        if let work = pending[key] {
+            lock.unlock()
+            work.ready.wait()
+            return lock.withLock { work.result }
         }
-        lock.lock()
-        if briefs.count > 200 {
-            briefs.removeAll()
-        }
-        briefs[key] = brief
+        let work = PendingBrief()
+        pending[key] = work
         lock.unlock()
-        return brief
+
+        let result = analyze(upload).flatMap { $0.isEmpty ? nil : $0 }
+        lock.withLock {
+            if let result {
+                if briefs.count > 200 {
+                    briefs.removeAll()
+                }
+                briefs[key] = result
+            }
+            work.result = result
+            pending[key] = nil
+            work.ready.leave()
+        }
+        return result
     }
 }
 
