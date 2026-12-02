@@ -91,6 +91,36 @@ final class MemoryIndexTests: XCTestCase {
         XCTAssertEqual(reloaded.count, 0)
     }
 
+    func testOldEmbeddingCannotFillTheIndexAfterChangingModels() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("memory-model-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let started = DispatchSemaphore(value: 0)
+        let release = DispatchSemaphore(value: 0)
+        let finished = expectation(description: "old lookup finished")
+        let oldLookup = Embedder(model: "fixture-old") { texts in
+            started.signal()
+            _ = release.wait(timeout: .now() + 5)
+            return .success(texts.map { _ in [1, 0] })
+        }
+        let index = MemoryIndex(url: file, journal: Journal(url: nil), embedder: oldLookup)
+        DispatchQueue.global().async {
+            XCTAssertNil(index.similarities("question", to: ["document"]))
+            finished.fulfill()
+        }
+        XCTAssertEqual(started.wait(timeout: .now() + 2), .success)
+        let newLookup = Embedder(model: "fixture-new") { texts in
+            .success(texts.map { $0 == "question" ? [1, 0] : [0, 1] })
+        }
+        index.embedder = newLookup
+        release.signal()
+        wait(for: [finished], timeout: 5)
+        XCTAssertEqual(index.count, 0)
+        XCTAssertEqual(index.similarities("question", to: ["document"]), [0])
+        index.flush()
+        let reopened = MemoryIndex(url: file, journal: Journal(url: nil), embedder: newLookup)
+        XCTAssertEqual(reopened.similarities("question", to: ["document"]), [0])
+    }
+
     func testManyLookupsWriteTheVectorFileOnceInsteadOfEachTime() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("memory-index-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

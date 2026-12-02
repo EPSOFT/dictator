@@ -98,14 +98,37 @@ public final class MemoryIndex {
     private let saveQueue = DispatchQueue(label: "org.telegram.agent-harness.memory-index.save", qos: .utility)
     private(set) var writes = 0
     static let saveDelay: TimeInterval = 2
+    private var activeEmbedder: Embedder?
+    private var modelGeneration = 0
+
     public var embedder: Embedder? {
-        didSet {
-            lock.lock()
-            if let model = embedder?.model, model != stored.model {
-                stored = Stored(model: model, vectors: [:])
+        get { lock.withLock { activeEmbedder } }
+        set {
+            lock.withLock {
+                if activeEmbedder?.model != newValue?.model {
+                    modelGeneration &+= 1
+                }
+                activeEmbedder = newValue
+                if let model = newValue?.model, model != stored.model {
+                    stored = Stored(model: model, vectors: [:])
+                }
+                lastFailure = nil
             }
-            lastFailure = nil
-            lock.unlock()
+        }
+    }
+
+    private struct ModelContext {
+        let embedder: Embedder
+        let generation: Int
+
+        var prefixes: (query: String, document: String) {
+            return Embedder.prefixes(model: embedder.model)
+        }
+    }
+
+    private var modelContext: ModelContext? {
+        return lock.withLock {
+            activeEmbedder.map { ModelContext(embedder: $0, generation: modelGeneration) }
         }
     }
 
@@ -117,7 +140,7 @@ public final class MemoryIndex {
             value = decoded
         }
         stored = value
-        self.embedder = embedder
+        activeEmbedder = embedder
     }
 
     public var isEnabled: Bool {
@@ -149,17 +172,13 @@ public final class MemoryIndex {
         return left > 0 && right > 0 ? Double(dot / (left.squareRoot() * right.squareRoot())) : 0
     }
 
-    private var coolingDown: Bool {
+    private func vectors(_ texts: [String], limit: Int, model: ModelContext) -> [String: [Float]]? {
         lock.lock()
-        defer { lock.unlock() }
-        return lastFailure.map { Date().timeIntervalSince($0) < MemoryIndex.cooldown } ?? false
-    }
-
-    private func vectors(_ texts: [String], limit: Int) -> [String: [Float]]? {
-        guard let embedder, !coolingDown else {
+        guard model.generation == modelGeneration,
+              lastFailure.map({ Date().timeIntervalSince($0) < MemoryIndex.cooldown }) != true else {
+            lock.unlock()
             return nil
         }
-        lock.lock()
         var found: [String: [Float]] = [:]
         var missing: [String] = []
         var seen = Set<String>()
@@ -175,9 +194,14 @@ public final class MemoryIndex {
         let pending = Array(missing.prefix(limit))
         for start in stride(from: 0, to: pending.count, by: MemoryIndex.batchSize) {
             let chunk = Array(pending[start ..< min(start + MemoryIndex.batchSize, pending.count)])
-            switch embedder.embed(chunk) {
+            let result = model.embedder.embed(chunk)
+            lock.lock()
+            guard model.generation == modelGeneration else {
+                lock.unlock()
+                return nil
+            }
+            switch result {
             case let .success(vectors):
-                lock.lock()
                 for (text, vector) in zip(chunk, vectors) {
                     stored.vectors[MemoryIndex.key(text)] = vector
                     found[text] = vector
@@ -186,7 +210,6 @@ public final class MemoryIndex {
                 lock.unlock()
                 added = true
             case let .failure(failure):
-                lock.lock()
                 lastFailure = Date()
                 let log = !failureLogged
                 failureLogged = true
@@ -203,30 +226,28 @@ public final class MemoryIndex {
         if added {
             save()
         }
-        return found
-    }
-
-    private var prefixes: (query: String, document: String) {
-        return Embedder.prefixes(model: embedder?.model ?? "")
+        return lock.withLock { model.generation == modelGeneration ? found : nil }
     }
 
     public func similarities(_ query: String, to texts: [String]) -> [Double]? {
-        let prefixes = self.prefixes
+        guard let model = modelContext else { return nil }
+        let prefixes = model.prefixes
         let target = prefixes.query + query
         let documents = texts.map { prefixes.document + $0 }
-        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let found = vectors([target] + documents, limit: MemoryIndex.maxPerSearch), let vector = found[target] else {
+        guard !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let found = vectors([target] + documents, limit: MemoryIndex.maxPerSearch, model: model), let vector = found[target] else {
             return nil
         }
         return documents.map { text in found[text].map { MemoryIndex.cosine(vector, $0) } ?? 0 }
     }
 
     public func warm(_ texts: [String]) {
-        guard embedder != nil, !texts.isEmpty else {
+        guard let model = modelContext, !texts.isEmpty else {
             return
         }
-        let documents = texts.map { prefixes.document + $0 }
+        let prefix = model.prefixes.document
+        let documents = texts.map { prefix + $0 }
         queue.async { [weak self] in
-            _ = self?.vectors(documents, limit: 2000)
+            _ = self?.vectors(documents, limit: 2000, model: model)
         }
     }
 
@@ -235,9 +256,13 @@ public final class MemoryIndex {
     }
 
     public func prune(keeping texts: [String]) {
-        let prefix = prefixes.document
+        let (prefix, generation) = lock.withLock { (Embedder.prefixes(model: activeEmbedder?.model ?? "").document, modelGeneration) }
         let keys = Set(texts.map { MemoryIndex.key(prefix + $0) })
         lock.lock()
+        guard generation == modelGeneration else {
+            lock.unlock()
+            return
+        }
         let before = stored.vectors.count
         stored.vectors = stored.vectors.filter { keys.contains($0.key) }
         let changed = stored.vectors.count != before
