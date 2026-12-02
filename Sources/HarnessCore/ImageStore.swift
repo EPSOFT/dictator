@@ -74,11 +74,11 @@ public struct ImageStore {
         let directory = paths.cache.appendingPathComponent("seed", isDirectory: true)
         try? FileManager.default.removeItem(at: directory)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
         try userData.write(to: directory.appendingPathComponent("user-data"), atomically: true, encoding: .utf8)
         try metaData.write(to: directory.appendingPathComponent("meta-data"), atomically: true, encoding: .utf8)
         try? FileManager.default.removeItem(at: paths.seed)
         try run("/usr/bin/hdiutil", ["makehybrid", "-quiet", "-iso", "-joliet", "-default-volume-name", "cidata", "-o", paths.seed.path, directory.path])
-        try? FileManager.default.removeItem(at: directory)
     }
 
     private func expectedChecksum() throws -> String {

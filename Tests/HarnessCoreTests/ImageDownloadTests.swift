@@ -132,6 +132,27 @@ final class RebuildBackupTests: XCTestCase {
 }
 
 final class SeedDiskTests: XCTestCase {
+    func testFailedSeedBuildRemovesItsStagingFolder() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("seed-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let paths = HarnessPaths(root: root)
+        try FileManager.default.createDirectory(at: paths.cache, withIntermediateDirectories: true)
+        let cachedImage = Data("cached image".utf8)
+        try cachedImage.write(to: paths.imageArchive)
+        let store = ImageStore(paths: paths, journal: Journal(url: nil))
+
+        XCTAssertThrowsError(try store.makeSeed(userData: "#cloud-config\nhostname: sample\n", metaData: "instance-id: fixture\n")) { error in
+            guard case let HarnessError.provisioning(message) = error else {
+                return XCTFail("Expected an ISO build error, got \(error)")
+            }
+            XCTAssertTrue(message.contains("hdiutil"))
+        }
+        let staging = paths.cache.appendingPathComponent("seed", isDirectory: true)
+        let remaining = (try? FileManager.default.contentsOfDirectory(atPath: staging.path)) ?? []
+        XCTAssertFalse(FileManager.default.fileExists(atPath: staging.path), "The failed build left \(remaining.count) staged items")
+        XCTAssertEqual(try Data(contentsOf: paths.imageArchive), cachedImage)
+    }
+
     func testTheFirstBootSeedIsACloudInitDiskAndLeavesNothingBehind() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("seed-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: root) }
