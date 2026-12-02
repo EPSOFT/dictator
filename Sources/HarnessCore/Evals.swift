@@ -1,5 +1,6 @@
 import CoreGraphics
 import CoreText
+import Darwin
 import Foundation
 import ImageIO
 
@@ -184,13 +185,16 @@ public enum EvalStore {
     public static func append(_ run: EvalRun, to url: URL) throws {
         var line = try encoder.encode(run)
         line.append(10)
-        if let handle = try? FileHandle(forWritingTo: url) {
-            defer { try? handle.close() }
-            try handle.seekToEnd()
-            try handle.write(contentsOf: line)
-        } else {
-            try line.write(to: url, options: .atomic)
+        guard url.isFileURL else {
+            throw CocoaError(.fileWriteUnsupportedScheme)
         }
+        let fd = Darwin.open(url.path, O_WRONLY | O_APPEND | O_CREAT | O_CLOEXEC, 0o666)
+        guard fd >= 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let handle = FileHandle(fileDescriptor: fd, closeOnDealloc: true)
+        defer { try? handle.close() }
+        try handle.write(contentsOf: line)
     }
 
     public static func runs(at url: URL) -> [EvalRun] {

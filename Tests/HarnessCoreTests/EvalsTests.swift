@@ -61,6 +61,22 @@ final class EvalsTests: XCTestCase {
         XCTAssertTrue(usage.noisy)
     }
 
+    func testAppendingToAReadOnlyHistoryLeavesThePreviousRunIntact() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("history.jsonl")
+        let first = EvalRun(date: Date(timeIntervalSince1970: 1_000), suite: "example", model: "fixture", results: [])
+        let second = EvalRun(date: Date(timeIntervalSince1970: 2_000), suite: "example", model: "fixture", results: [])
+        try EvalStore.append(first, to: url)
+        let before = try Data(contentsOf: url)
+        try FileManager.default.setAttributes([.posixPermissions: 0o444], ofItemAtPath: url.path)
+
+        XCTAssertThrowsError(try EvalStore.append(second, to: url))
+        XCTAssertEqual(try Data(contentsOf: url), before)
+        XCTAssertEqual(EvalStore.runs(at: url), [first])
+    }
+
     func testStoreRoundTripTableAndRegressions() throws {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("evals-\(UUID().uuidString).jsonl")
         defer { try? FileManager.default.removeItem(at: url) }
