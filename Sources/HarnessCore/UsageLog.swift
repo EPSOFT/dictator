@@ -157,8 +157,14 @@ public final class UsageLog {
         lock.unlock()
         let today = dayKey(current)
         var byDay: [String: [UsageEvent]] = [:]
+        var activeDay: DateInterval?
+        var activeKey = ""
         for event in events {
-            byDay[dayKey(event.date), default: []].append(event)
+            if activeDay.map({ event.date >= $0.start && event.date < $0.end }) != true {
+                activeKey = dayKey(event.date)
+                activeDay = calendar.dateInterval(of: .day, for: event.date)
+            }
+            byDay[activeKey, default: []].append(event)
         }
         return byDay.keys.sorted().filter { $0 < today && (day == nil || $0 > day!) }.suffix(UsageLog.digestDays).compactMap { key in
             digest(byDay[key] ?? [], day: key).map { (key, $0) }
