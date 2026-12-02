@@ -41,7 +41,11 @@ embed_golden_decoder() {
   cp "$GOLDEN_DECODER/LICENSE" "$bundle/Contents/Resources/zstd-LICENSE"
   codesign --force --sign "$IDENTITY" --options runtime "$bundle/Contents/Helpers/dictator-unzstd"
 }
-CLI="bin/AgentHarnessCLI.app"
+CLI_WORK="$(mktemp -d "$PWD/bin/.cli-build.XXXXXX")"
+trap 'rm -rf "$CLI_WORK"' EXIT
+CLI="$CLI_WORK/AgentHarnessCLI.app"
+DOCS="$CLI_WORK/docs"
+mkdir "$DOCS"
 mkdir -p "$CLI/Contents/MacOS"
 cp "$BIN_DIR/agent-harness" "$CLI/Contents/MacOS/agent-harness"
 plutil -create xml1 "$CLI/Contents/Info.plist"
@@ -57,8 +61,6 @@ CATALOG="../../packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.j
 cp "$CATALOG" bin/telegram-tools.json
 rm -rf bin/plugins
 cp -R plugins bin/plugins
-DOCS="$(mktemp -d)"
-trap 'rm -rf "$DOCS"' EXIT
 AGENT_DESKTOP="third-party/agent-desktop"
 if [ -f "$AGENT_DESKTOP/Cargo.toml" ]; then
   export PATH="$HOME/.cargo/bin:$PATH"
@@ -86,10 +88,10 @@ for bundle in "$BIN_DIR"/*.bundle; do
   cp -R "$bundle" "$CLI/Contents/Resources/"
 done
 cp bin/telegram-tools.json "$CLI/Contents/Resources/"
-rm -rf "$CLI/Contents/Resources/plugins"
 cp -R plugins "$CLI/Contents/Resources/plugins"
 cp bin/agent-desktop bin/agent-desktop-macos-helper "$CLI/Contents/MacOS/"
 codesign --force --sign "$IDENTITY" --identifier org.telegram.agent-harness --options runtime --entitlements AgentHarness.entitlements "$CLI"
+swift scripts/publish-cli-bundle.swift "$CLI" bin/AgentHarnessCLI.app
 ln -sfn AgentHarnessCLI.app/Contents/MacOS/agent-harness bin/agent-harness
 APP="bin/Dictator.app"
 STAGED="bin/.Dictator.app"
