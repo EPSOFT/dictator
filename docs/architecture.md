@@ -66,6 +66,7 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   [docs/building-ui.md](building-ui.md).
 - Removing an app hook also removes its queued message batches from the local hook inbox. Removing an
   agent's hooks clears only the batches owned by those hooks.
+- The Computer overview waits for the current VM stats request before starting another poll and discards results from a previous VM run.
 - Background tasks: ask the agent to do something in the background and keep chatting. It runs in its own session
   and the report appears in the AI Assistant chat when it's done. When a task reaches the restart limit,
   Dictator saves its failed state before notifying Telegram, and the task list stays readable while the

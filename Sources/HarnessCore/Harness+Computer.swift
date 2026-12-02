@@ -148,6 +148,10 @@ extension Harness {
         }
     }
 
+    public var vmStatsSessionID: UUID? {
+        return stateLock.withLock { currentMachine?.statsSessionID }
+    }
+
     public func vmStats() -> Result<VMStats, HarnessFailure> {
         return runInVM("vm_stats", [:], timeout: 15).flatMap { json in
             VMStats.parse(json).map { .success($0) } ?? .failure(HarnessFailure("the VM sent unreadable stats"))

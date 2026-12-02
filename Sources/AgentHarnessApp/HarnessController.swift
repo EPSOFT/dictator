@@ -137,6 +137,8 @@ final class HarnessController {
     private(set) var setupBlocked: String?
     var vmStats: VMStats?
     var vmStatsError: String?
+    @ObservationIgnored var vmStatsRefreshing = false
+    @ObservationIgnored var vmStatsRefreshInvalidated = false
     var console: [ConsoleEntry] = []
     var consoleBusy = false
     var extras = ToolboxExtras()

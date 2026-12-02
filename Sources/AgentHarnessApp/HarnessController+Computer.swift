@@ -13,14 +13,23 @@ struct ConsoleEntry: Identifiable, Equatable {
 extension HarnessController {
     func refreshComputer() {
         extras = harness?.toolboxExtras ?? ToolboxExtras()
-        guard let harness, phase == .ready || phase == .starting else {
+        guard let harness, !harness.isStopping, Self.showsVMStats(in: harness.phase) else {
+            vmStatsRefreshInvalidated = vmStatsRefreshing
             vmStats = nil
             vmStatsError = isRunning ? nil : L10n.tr("harnessController.Computer.the.agent.isn.t.running")
             return
         }
-        Task.detached {
+        guard !vmStatsRefreshing else { return }
+        vmStatsRefreshing = true
+        vmStatsRefreshInvalidated = false
+        let session = harness.vmStatsSessionID
+        Task.detached { [weak self] in
             let result = harness.vmStats()
-            await MainActor.run {
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                self.vmStatsRefreshing = false
+                guard !self.vmStatsRefreshInvalidated, session == harness.vmStatsSessionID,
+                      !harness.isStopping, Self.showsVMStats(in: harness.phase) else { return }
                 switch result {
                 case let .success(stats):
                     self.vmStats = stats
@@ -30,6 +39,10 @@ extension HarnessController {
                 }
             }
         }
+    }
+
+    private static func showsVMStats(in phase: HarnessPhase) -> Bool {
+        return phase == .ready || phase == .starting
     }
 
     func runInVM(_ command: String) {
