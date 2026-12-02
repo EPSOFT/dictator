@@ -10,7 +10,10 @@ public struct ToolIO: Equatable {
     static let outputLimit = 4000
 
     static func clip(_ text: String, _ limit: Int) -> String {
-        return text.count > limit ? String(text.prefix(limit)) + "\n…" : text
+        guard let end = text.index(text.startIndex, offsetBy: limit, limitedBy: text.endIndex), end < text.endIndex else {
+            return text
+        }
+        return String(text[..<end]) + "\n…"
     }
 
     static func pretty(_ arguments: String) -> String {

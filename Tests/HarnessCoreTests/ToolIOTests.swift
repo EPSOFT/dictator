@@ -38,6 +38,14 @@ final class ToolIOTests: XCTestCase {
         XCTAssertTrue(item.output.hasSuffix("…"))
     }
 
+    func testClipPreservesWholeCharactersAtTheLimit() {
+        let composed = "e\u{301}👩‍💻"
+        XCTAssertEqual(Array(ToolIO.clip(composed, 3).utf8), Array(composed.utf8))
+        XCTAssertEqual(Array(ToolIO.clip(composed, 2).utf8), Array(composed.utf8))
+        XCTAssertEqual(Array(ToolIO.clip(composed + "!", 2).utf8), Array((composed + "\n…").utf8))
+        XCTAssertEqual(ToolIO.clip("", 0), "")
+    }
+
     func testRoutesByIdThenByNameAndOnlyOnce() {
         let router = ToolIORouter()
         var received: [[String: Any]] = []
