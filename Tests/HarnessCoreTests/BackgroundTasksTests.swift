@@ -602,6 +602,47 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         XCTAssertFalse(BackgroundTasks.isUnanswered(ActionBrokerError.unconfirmed.description), "Telegram took it")
     }
 
+    func testExhaustedTaskIsReadableAndSavedWhileItsNotificationWaits() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("tasks.json")
+        let hermes = FakeHermes()
+        let link = AgentLink(apiKey: "", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
+        XCTAssertTrue(link.waitUntilReady(timeout: 5))
+        var task = BackgroundTask(id: 1, title: "Fixture", prompt: "Fixture request", chat: "1", startedAt: Date())
+        task.attempts = BackgroundTasks.maxAttempts
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        let stored = ["tasks": [try JSONSerialization.jsonObject(with: JSONEncoder().encode(task))], "outbox": [], "nextId": 2] as [String: Any]
+        try JSONSerialization.data(withJSONObject: stored).write(to: url)
+
+        let enteredReport = DispatchSemaphore(value: 0)
+        let finishReport = DispatchSemaphore(value: 0)
+        let tasks = BackgroundTasks(url: url, journal: Journal(url: nil), link: { link }, isAppConnected: { false }, report: { _ in
+            enteredReport.signal()
+            _ = finishReport.wait(timeout: .now() + 10)
+        }, deliver: { _ in false })
+        let resumed = expectation(description: "restart handling returned")
+        let id = task.id
+        DispatchQueue.global().async {
+            tasks.resumeInterrupted()
+            resumed.fulfill()
+        }
+        XCTAssertEqual(enteredReport.wait(timeout: .now() + 5), .success)
+
+        let read = expectation(description: "failed task is readable")
+        DispatchQueue.global().async {
+            XCTAssertEqual(tasks.task(id: id)?.status, .failed)
+            read.fulfill()
+        }
+        XCTAssertEqual(XCTWaiter.wait(for: [read], timeout: 1), .completed)
+        let reopened = BackgroundTasks(url: url, journal: Journal(url: nil), link: { nil }, isAppConnected: { false }, deliver: { _ in false })
+        XCTAssertEqual(reopened.task(id: id)?.status, .failed)
+        XCTAssertTrue(reopened.hasPendingDeliveries)
+
+        finishReport.signal()
+        wait(for: [resumed], timeout: 5)
+    }
+
     func testTaskInterruptedTooOftenFails() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("tasks-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: root) }

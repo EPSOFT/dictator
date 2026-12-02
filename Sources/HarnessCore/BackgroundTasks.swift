@@ -483,16 +483,16 @@ public final class BackgroundTasks {
             }
         }
         interrupted.removeAll()
-        for task in gaveUp {
-            report(BackgroundTasks.progress(task))
-            onGaveUp?(task)
-        }
         let shouldSpawn = !outbox.isEmpty && !delivering
         if shouldSpawn {
             delivering = true
         }
         saveLocked()
         condition.unlock()
+        for task in gaveUp {
+            report(BackgroundTasks.progress(task))
+            onGaveUp?(task)
+        }
         for task in resumed {
             journal.log("tasks", "#\(task.id) resumed after a restart (attempt \(task.attempts))")
             Thread.detachNewThread { [weak self] in
