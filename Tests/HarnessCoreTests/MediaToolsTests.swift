@@ -29,6 +29,37 @@ final class OnDeviceTimeoutTests: XCTestCase {
 }
 
 final class MediaToolsTests: XCTestCase {
+    func testAnotherAnalysisCannotRemoveAnInUseUpload() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let handler = MediaToolHandler(journal: Journal(url: nil), directory: directory)
+        let upload = "fixture1234"
+        let args = ToolArguments(try JSONSerialization.data(withJSONObject: ["upload": upload, "name": "clip.mov"]))
+
+        func stage(_ data: Data) throws -> URL {
+            let body = try JSONSerialization.data(withJSONObject: ["upload": upload, "offset": 0, "data": data.base64EncodedString()])
+            XCTAssertEqual(handler.call("video_chunk", body: body).body["ok"] as? Bool, true)
+            return try handler.staged(args).get()
+        }
+
+        let first = Data("first clip".utf8)
+        let active = try stage(first)
+        XCTAssertEqual(active.pathExtension, "mov")
+        XCTAssertThrowsError(try handler.staged(args).get())
+        XCTAssertEqual(try Data(contentsOf: active), first)
+
+        let second = Data("second clip".utf8)
+        let replacement = try stage(second)
+        XCTAssertNotEqual(active, replacement)
+        XCTAssertEqual(try Data(contentsOf: active), first)
+        XCTAssertEqual(try Data(contentsOf: replacement), second)
+
+        try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-7_200)], ofItemAtPath: active.path)
+        handler.sweep()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: active.path))
+        XCTAssertEqual(try Data(contentsOf: replacement), second)
+    }
+
     static func textImage(_ lines: [String], size: NSSize = NSSize(width: 900, height: 400)) -> Data {
         let image = NSImage(size: size)
         image.lockFocus()

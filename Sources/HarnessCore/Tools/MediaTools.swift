@@ -626,7 +626,7 @@ final class MediaToolHandler: ToolHandler {
         return .ok(["received": offset + data.count])
     }
 
-    private func staged(_ arguments: ToolArguments) -> Result<URL, HarnessFailure> {
+    func staged(_ arguments: ToolArguments) -> Result<URL, HarnessFailure> {
         let token = arguments.string("upload")
         guard MediaToolHandler.validToken(token) else {
             return .failure(HarnessFailure("path is required: a file path in your VM"))
@@ -634,10 +634,9 @@ final class MediaToolHandler: ToolHandler {
         let name = arguments.optionalString("name") ?? "file"
         let stored = file(token)
         let ext = (name as NSString).pathExtension
-        let url = stored.appendingPathExtension(ext.isEmpty ? "mp4" : ext)
+        let url = directory.appendingPathComponent(UUID().uuidString).appendingPathExtension(ext.isEmpty ? "mp4" : ext)
         lock.lock()
         defer { lock.unlock() }
-        try? FileManager.default.removeItem(at: url)
         guard (try? FileManager.default.moveItem(at: stored, to: url)) != nil else {
             return .failure(HarnessFailure("the file upload didn't arrive"))
         }
