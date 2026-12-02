@@ -37,18 +37,13 @@ public enum TelegramApps {
     public static let bundleIdentifier = "ru.keepcoder.Telegram"
     public static let otherBundleIdentifiers = ["com.tdesktop.Telegram", "org.telegram.desktop"]
     public static let harnessMarker = "Contents/Resources/LocalAgent_LocalAgent.bundle"
-    public static let downloadChannel = "kjhqwekjfh"
 
     public static var allBundleIdentifiers: [String] {
         return [bundleIdentifier] + otherBundleIdentifiers
     }
 
     public static var downloadWebURL: URL {
-        return URL(string: "https://t.me/\(downloadChannel)")!
-    }
-
-    public static var downloadAppURL: URL {
-        return URL(string: "tg://resolve?domain=\(downloadChannel)")!
+        return URL(string: "https://macos.telegram.org/")!
     }
 
     public static func app(at url: URL, fileManager: FileManager = .default) -> TelegramApp? {

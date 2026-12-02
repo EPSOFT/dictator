@@ -126,7 +126,7 @@ public enum DictatorGuide {
 
         | Step | Ask the user to |
         |---|---|
-        | Telegram build | install or open the Telegram build for Dictator |
+        | Telegram | install or open the latest Telegram from macos.telegram.org (13.4 or later; not the App Store version) |
         | API key | create a key at the provider's page and paste it to you |
         | ChatGPT | sign in in the browser window Dictator opened |
         | Pairing | click Allow in Telegram |

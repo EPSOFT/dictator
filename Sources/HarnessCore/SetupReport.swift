@@ -217,22 +217,22 @@ public struct SetupReport: Equatable {
         switch snapshot.telegramProblem {
         case .notInstalled:
             return Step("telegram_app", title, .needsHuman, "The Telegram build that works with Dictator isn't installed.", required: true)
-                .human("Install the Telegram build for Dictator: Dictator's Telegram page has the download link.")
+                .human("Install the latest Telegram from macos.telegram.org.")
                 .next(.setupCommand, command("open telegram"))
         case let .wrongBuildRunning(name):
             return Step("telegram_app", title, .needsHuman, "\(name) is running, but it isn't the Telegram build that works with Dictator.", required: true)
-                .human("Quit \(name) and open the Telegram build for Dictator.")
+                .human("Quit \(name) and open the latest Telegram from macos.telegram.org.")
                 .next(.setupCommand, command("open telegram"))
         case let .refused(name):
             return Step("telegram_app", title, .needsHuman, "\(name) tried to connect but Dictator refused it: it is too old or not signed by Telegram.", required: true)
-                .human("Update \(name) to the latest Telegram build for Dictator.")
+                .human("Update \(name) to the latest Telegram from macos.telegram.org.")
                 .next(.setupCommand, command("open telegram"))
         case nil:
             if snapshot.telegramConnected {
                 return Step("telegram_app", title, .done, "Telegram is running and talks to Dictator.", required: true)
             }
             return Step("telegram_app", title, .needsHuman, "Telegram isn't running or hasn't reached Dictator yet.", required: true)
-                .human("Open the Telegram build for Dictator and keep it running.")
+                .human("Open Telegram 13.4 or later and keep it running.")
                 .next(.wait, "10")
         }
     }
@@ -310,7 +310,7 @@ public struct SetupReport: Equatable {
             return Step("pairing", title, .blocked, "Waiting for the Keychain: Dictator checks the connection to Telegram once the Mac is unlocked. Nothing to do.", required: true).next(.wait, "30")
         }
         if snapshot.telegramProblem != nil {
-            return Step("pairing", title, .blocked, "Waits for the Telegram build for Dictator.", required: true)
+            return Step("pairing", title, .blocked, "Waits for Telegram 13.4 or later.", required: true)
         }
         if snapshot.pairingRequested {
             let detail = snapshot.pairingRenewal ? "After this update Telegram has to be connected again once: Telegram is asking whether to connect Dictator." : "Telegram is asking whether to connect Dictator."

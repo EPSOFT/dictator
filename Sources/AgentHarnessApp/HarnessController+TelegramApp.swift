@@ -36,8 +36,7 @@ extension HarnessController {
             rehearsal.fixTelegram()
             return
         }
-        let app = TelegramApps.downloadAppURL
-        NSWorkspace.shared.open(NSWorkspace.shared.urlForApplication(toOpen: app) != nil ? app : TelegramApps.downloadWebURL)
+        NSWorkspace.shared.open(TelegramApps.downloadWebURL)
     }
 
     func switchToHarnessTelegram(from wrong: TelegramApp, to harness: TelegramApp) {

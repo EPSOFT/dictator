@@ -226,7 +226,7 @@ extension HarnessController {
             return SetupCooldown.reply(wait, "the user declined connecting in Telegram; ask them before trying again")
         }
         if telegramAppProblem != nil {
-            return (409, ["error": "the Telegram build for Dictator isn't ready; see the telegram_app step"])
+            return (409, ["error": "Telegram 13.4 or later isn't ready; see the telegram_app step"])
         }
         connect()
         return (200, [
