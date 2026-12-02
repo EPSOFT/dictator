@@ -48,7 +48,7 @@ public enum SetupNetwork {
 
     public static let hosts: [Host] = [
         Host(name: "cloud.debian.org", url: "https://cloud.debian.org/images/cloud/", purpose: "the Debian image", isGitHub: false),
-        Host(name: "deb.debian.org", url: "http://deb.debian.org/debian/dists/trixie/Release", purpose: "Debian packages", isGitHub: false),
+        Host(name: "deb.debian.org", url: "https://deb.debian.org/debian/dists/trixie/Release", purpose: "Debian packages", isGitHub: false),
         Host(name: "raw.githubusercontent.com", url: "https://raw.githubusercontent.com/NousResearch/hermes-agent/main/README.md", purpose: "the agent installer", isGitHub: true),
         Host(name: "github.com", url: "https://github.com/NousResearch/hermes-agent", purpose: "the agent's code", isGitHub: true),
         Host(name: "objects.githubusercontent.com", url: "https://objects.githubusercontent.com/", purpose: "release downloads", isGitHub: true),

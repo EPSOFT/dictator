@@ -104,6 +104,14 @@ final class SetupNetworkTests: XCTestCase {
         XCTAssertTrue(SetupNetwork.VPN.splitTunnel("Office").isActive)
     }
 
+    func testEveryHostIsProbedOverHTTPSSoTheAppTransportPolicyCannotFailTheCheck() {
+        for host in SetupNetwork.hosts {
+            let url = URL(string: host.url)
+            XCTAssertEqual(url?.scheme, "https", host.name)
+            XCTAssertEqual(url?.host, host.name)
+        }
+    }
+
     func testPreflightSaysOfflineOrNamesTheBlockedHosts() {
         let hosts = SetupNetwork.hosts
         XCTAssertNil(SetupNetwork.issue(probes: hosts.map { ($0, nil) }, vpn: .fullTunnel("utun4")))
