@@ -86,12 +86,14 @@ public final class MacRenderer {
     public static let waitSeconds: TimeInterval = 270
     static let progressTools: Set<String> = ["render_on_mac", "mac_render_status"]
 
+    private static let progressPatterns = [#"Sample (\d+)/(\d+)"#, #"Rendering (\d+) / (\d+) samples"#, #"Rendered (\d+)/(\d+) Tiles"#].map { try! NSRegularExpression(pattern: $0) }
+
     static func progress(fromLog text: String) -> ToolProgressUpdate? {
         let lines = text.components(separatedBy: CharacterSet(charactersIn: "\n\r")).reversed()
-        let patterns = [#"Sample (\d+)/(\d+)"#, #"Rendering (\d+) / (\d+) samples"#, #"Rendered (\d+)/(\d+) Tiles"#]
         for line in lines.prefix(40) {
-            for pattern in patterns {
-                guard let regex = try? NSRegularExpression(pattern: pattern), let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)), let doneRange = Range(match.range(at: 1), in: line), let totalRange = Range(match.range(at: 2), in: line), let done = Int(line[doneRange]), let total = Int(line[totalRange]), total > 0 else {
+            let range = NSRange(line.startIndex..., in: line)
+            for regex in progressPatterns {
+                guard let match = regex.firstMatch(in: line, range: range), let doneRange = Range(match.range(at: 1), in: line), let totalRange = Range(match.range(at: 2), in: line), let done = Int(line[doneRange]), let total = Int(line[totalRange]), total > 0 else {
                     continue
                 }
                 let frame = line.range(of: #"Fra:(-?\d+)"#, options: .regularExpression).map { String(line[$0].dropFirst(4)) }
