@@ -156,6 +156,7 @@ final class HarnessController {
     private var quitting = false
     private var bootRetries = BootRetry()
     private var bootRetry: Task<Void, Never>?
+    @ObservationIgnored private var automaticVMRecoveryEnabled = false
     private let instanceLock = InstanceLock.forHarness()
     private(set) var anotherCopyRunning = false
 
@@ -295,7 +296,10 @@ final class HarnessController {
             Task { @MainActor in self?.refreshIncidents() }
         }
         harness?.onUnresponsive = { [weak self] in
-            Task { @MainActor in self?.ensureRunning(restart: true) }
+            Task { @MainActor in
+                guard let self, self.automaticVMRecoveryEnabled else { return }
+                self.ensureRunning(restart: true)
+            }
         }
         harness?.onShowWindow = { section in
             Task { @MainActor in
@@ -734,6 +738,7 @@ final class HarnessController {
             return
         }
         guard let harness, canStart, !quitting else { return }
+        automaticVMRecoveryEnabled = true
         bootRetry?.cancel()
         bootRetry = nil
         harness.run(fresh: false) { [weak self] result in
@@ -764,6 +769,7 @@ final class HarnessController {
         restartAfterStop = false
         firstSetup = false
         startsAfterSetup = false
+        automaticVMRecoveryEnabled = false
         bootRetry?.cancel()
         bootRetry = nil
         harness?.stop()
@@ -771,7 +777,8 @@ final class HarnessController {
     }
 
     private func scheduleBootRetry() {
-        guard bootRetry == nil, let harness, BootRetry.shouldRetry(quitting: quitting, running: harness.isRunning, phase: phase) else { return }
+        guard automaticVMRecoveryEnabled, bootRetry == nil, let harness,
+              BootRetry.shouldRetry(quitting: quitting, running: harness.isRunning, phase: phase) else { return }
         let delay = bootRetries.failed()
         harness.journal.log("app", "agent failed to start, retrying in \(Int(delay))s (attempt \(bootRetries.failures))")
         bootRetry = Task { @MainActor [weak self] in

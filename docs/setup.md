@@ -144,6 +144,7 @@ and leaves other destination files intact.
    Calendar).
 
 The app starts the agent automatically at launch once it is paired and set up.
+Choosing Stop cancels automatic recovery for the current run. Starting the agent again enables recovery for the new run.
 
 The sandboxed Release build of Telegram can only reach a socket inside its app group container. The app tries to
 serve one there (`agent-harness.sock`), but macOS allows it only when Agent Harness is signed with a provisioning
