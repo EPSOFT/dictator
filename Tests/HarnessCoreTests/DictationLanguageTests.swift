@@ -31,6 +31,23 @@ final class DictationLanguageTests: XCTestCase {
         XCTAssertEqual(DictationLanguageText.remainder("Hi", after: "Hello there"), "")
     }
 
+    func testLocaleSurveyUsesOnlyTheManualChoiceOrTheOrderedAutomaticInputs() {
+        let last = "ru"
+        let preferred = ["en-GB", "ja-JP", "fr-FR"]
+        let keyboards = ["en", "ru", "de", "fr"]
+        let automatic = [last] + preferred + keyboards
+        XCTAssertEqual(
+            DictationLanguageCandidates.requestedLocales(explicit: "de-AT", last: last, preferred: preferred, keyboards: keyboards),
+            ["de-AT"]
+        )
+        for choice in [nil, ""] as [String?] {
+            XCTAssertEqual(
+                DictationLanguageCandidates.requestedLocales(explicit: choice, last: last, preferred: preferred, keyboards: keyboards),
+                automatic
+            )
+        }
+    }
+
     func testCandidatesComeFromTheLastLanguageThenPreferredThenKeyboards() {
         let supported = ["en-US", "en-GB", "ru-RU", "de-DE", "fr-FR"]
         XCTAssertEqual(DictationLanguageCandidates.build(explicit: nil, last: nil, preferred: ["en-GB", "ru-GB"], keyboards: ["en", "ru"], supported: supported), ["en-GB", "ru-RU"])

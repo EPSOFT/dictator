@@ -169,13 +169,15 @@ public enum DictationLanguageCandidates {
     public static let parallel = 2
     public static let surveyed = 3
 
-    public static func build(explicit: String?, last: String?, preferred: [String], keyboards: [String], supported: [String], equivalents: [String: String] = [:], limit: Int = surveyed) -> [String] {
-        let wanted: [String]
+    public static func requestedLocales(explicit: String?, last: String?, preferred: [String], keyboards: [String]) -> [String] {
         if let explicit, !explicit.isEmpty {
-            wanted = [explicit]
-        } else {
-            wanted = (last.map { [$0] } ?? []) + preferred + keyboards
+            return [explicit]
         }
+        return (last.map { [$0] } ?? []) + preferred + keyboards
+    }
+
+    public static func build(explicit: String?, last: String?, preferred: [String], keyboards: [String], supported: [String], equivalents: [String: String] = [:], limit: Int = surveyed) -> [String] {
+        let wanted = requestedLocales(explicit: explicit, last: last, preferred: preferred, keyboards: keyboards)
         var result: [String] = []
         var languages = Set<String>()
         for identifier in wanted where result.count < limit {

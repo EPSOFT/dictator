@@ -1158,7 +1158,7 @@ final class DictationController: ObservableObject {
         var note = ""
         var probes: [DictationEngineProbe] = []
         var supported: [Locale] = []
-        let wanted = Array(Set([preferred, last].compactMap { $0 } + system + keyboards))
+        let wanted = Set(DictationLanguageCandidates.requestedLocales(explicit: preferred, last: last, preferred: system, keyboards: keyboards))
         if #available(macOS 26.0, *) {
             let dictation = AppleAnalyzerRecognizer.isAvailable(.dictationTranscriber) ? await AppleAnalyzerRecognizer.supportedLocales(.dictationTranscriber) : []
             var equivalents: [String: String] = [:]
