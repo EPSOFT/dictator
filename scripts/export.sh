@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 DEST="${1:?usage: scripts/export.sh <destination>}"
 mkdir -p "$DEST"
-git ls-files -co --exclude-standard . | grep -v '^Resources/' | rsync -a --files-from=- . "$DEST/"
+git ls-files --cached -- . | grep -v '^Resources/' | rsync -a --files-from=- . "$DEST/"
 mkdir -p "$DEST/Resources"
 cp ../../packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json "$DEST/Resources/telegram-tools.json"
 [ -f bin/agent-desktop ] || { echo "run ./build.sh first" >&2; exit 1; }

@@ -122,6 +122,15 @@ Telegram only talks to a harness signed as `org.telegram.agent-harness` by team 
 (`LocalAgentClient.serverRequirement`), so a build signed with another identity, or ad hoc, runs but can't pair with
 Telegram. Use a build signed by that team, or a Telegram Debug build with the requirement changed to your own team.
 
+## Export source
+
+Run `scripts/export.sh <destination>` from the Dictator checkout after building its helper binaries. The exporter
+reads current contents of files listed in the Git index. Stage a new file with `git add -- path/to/file` to
+include it. The script also copies the required catalog and built helper binaries.
+
+Use an empty destination for a clean snapshot. Reusing an existing destination updates exported files in place
+and leaves other destination files intact.
+
 ## Run it
 
 1. Run Telegram for macOS (Debug) and press **Connect to Telegram** in Agent Harness.
