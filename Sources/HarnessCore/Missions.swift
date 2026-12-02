@@ -32,8 +32,11 @@ public struct Mission: Codable, Equatable {
         public var followUps: Int?
 
         public var json: [String: Any] {
+            json(using: ISO8601DateFormatter())
+        }
+
+        fileprivate func json(using formatter: ISO8601DateFormatter) -> [String: Any] {
             var json: [String: Any] = ["id": id, "name": name, "status": status]
-            let formatter = ISO8601DateFormatter()
             json["channel"] = channel
             json["address"] = address
             json["note"] = note
@@ -79,27 +82,31 @@ public struct Mission: Codable, Equatable {
     }
 
     public var summary: [String: Any] {
+        summary(using: ISO8601DateFormatter())
+    }
+
+    private func summary(using formatter: ISO8601DateFormatter) -> [String: Any] {
         var json: [String: Any] = ["id": id, "title": title, "kind": kind, "status": status.rawValue, "contacts": contacts.count]
         let counts = Dictionary(grouping: contacts, by: \.status).mapValues(\.count)
         if !counts.isEmpty {
             json["by_status"] = counts
         }
         if let next = contacts.compactMap(\.followUpAt).min() {
-            json["next_follow_up"] = ISO8601DateFormatter().string(from: next)
+            json["next_follow_up"] = formatter.string(from: next)
         }
-        json["deadline"] = deadline.map(ISO8601DateFormatter().string)
+        json["deadline"] = deadline.map(formatter.string)
         return json
     }
 
     public var json: [String: Any] {
-        var json = summary
         let formatter = ISO8601DateFormatter()
+        var json = summary(using: formatter)
         json["goal"] = goal
         json["autonomy"] = autonomy.rawValue
         json["rules"] = rules
         json["budget"] = budget
         json["agent"] = agent
-        json["contacts"] = contacts.map(\.json)
+        json["contacts"] = contacts.map { $0.json(using: formatter) }
         json["log"] = events.suffix(Missions.shownEvents).map { "\(formatter.string(from: $0.at)) \($0.text)" }
         json["created"] = formatter.string(from: created)
         json["safety"] = Missions.safety(autonomy)
