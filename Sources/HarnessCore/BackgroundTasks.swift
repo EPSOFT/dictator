@@ -881,9 +881,10 @@ public final class BackgroundTasks {
         guard let index = tasks.firstIndex(where: { $0.id == id }), tasks[index].status == .running else {
             return
         }
-        var transcript = tasks[index].transcript ?? []
-        update(&transcript)
-        tasks[index].transcript = transcript
+        if tasks[index].transcript == nil {
+            tasks[index].transcript = []
+        }
+        update(&tasks[index].transcript!)
         if save {
             scheduleSaveLocked()
         }
