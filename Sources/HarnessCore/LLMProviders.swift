@@ -41,14 +41,14 @@ public struct LLMProvider: Equatable {
             return preferred
         }
         for prefix in preferredModels {
-            if let match = available.sorted(by: >).first(where: { $0.hasPrefix(prefix) }) {
+            if let match = available.lazy.filter({ $0.hasPrefix(prefix) }).max() {
                 return match
             }
         }
         if signIn, let first = available.first {
             return first
         }
-        if isLocal, let first = available.sorted().first(where: { !$0.contains("embed") }) ?? available.first {
+        if isLocal, let first = available.lazy.filter({ !$0.contains("embed") }).min() ?? available.first {
             return first
         }
         return defaultModel
