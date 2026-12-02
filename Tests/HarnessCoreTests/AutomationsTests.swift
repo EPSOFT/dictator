@@ -174,6 +174,52 @@ final class AutomationsTests: XCTestCase {
         XCTAssertEqual(automations.all.first { $0.id == job.id }?.nextRun, later, "the agent's own reschedule isn't overwritten or deleted")
     }
 
+    func testRescheduledJobDoesNotRunBeforeTheNewTime() throws {
+        let automations = makeAsync()
+        var queued: [() -> Void] = []
+        automations.dispatch = { queued.append($0) }
+        let job = try automations.schedule(title: "Digest", prompt: "First draft", at: clock, inMinutes: nil, everyMinutes: nil, reportTo: "42").get()
+        automations.tick()
+        XCTAssertEqual(queued.count, 1)
+
+        let later = clock + 60
+        _ = try automations.update(id: job.id, instructions: "Updated draft", at: later).get()
+        queued.removeFirst()()
+        XCTAssertTrue(prompts.isEmpty)
+        XCTAssertEqual(automations.all.first?.runs, 0)
+        XCTAssertEqual(automations.all.first?.nextRun, later)
+
+        clock = later
+        automations.tick()
+        XCTAssertEqual(queued.count, 1)
+        queued.removeFirst()()
+        XCTAssertEqual(prompts.count, 1)
+        XCTAssertTrue(prompts.last?.contains("Updated draft") == true)
+        XCTAssertTrue(automations.all.isEmpty)
+    }
+
+    func testPausedAndRemovedWatchesAreSkippedBeforeReading() throws {
+        let automations = makeAsync()
+        var queued: [() -> Void] = []
+        automations.dispatch = { queued.append($0) }
+        let paused = try automations.watch(chat: "Team A", instructions: "Summarize updates", everyMinutes: nil, reportTo: "42").get()
+        let removed = try automations.watch(chat: "Team B", instructions: "Summarize updates", everyMinutes: nil, reportTo: "42").get()
+        automations.tick()
+        XCTAssertEqual(queued.count, 2)
+        XCTAssertTrue(automations.setPaused(id: paused.id, true))
+        XCTAssertTrue(automations.remove(id: removed.id))
+        queued.forEach { $0() }
+        queued.removeAll()
+        XCTAssertTrue(readAccounts.isEmpty)
+        XCTAssertEqual(automations.all.first?.runs, 0)
+
+        XCTAssertTrue(automations.setPaused(id: paused.id, false))
+        automations.tick()
+        XCTAssertEqual(queued.count, 1)
+        queued.forEach { $0() }
+        XCTAssertEqual(readAccounts, ["42"])
+    }
+
     func testALongJobDoesNotHoldUpAWatchThatIsDue() throws {
         let gate = DispatchSemaphore(value: 0)
         let ran = expectation(description: "the watch ran")

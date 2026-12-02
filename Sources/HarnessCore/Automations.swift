@@ -311,18 +311,26 @@ public final class Automations {
         flushOutbox()
         let date = now()
         lock.lock()
-        let due = items.filter { !$0.paused && $0.nextRun <= date && !busy.contains($0.id) }
-        due.forEach { busy.insert($0.id) }
+        let due = items.filter { !$0.paused && $0.nextRun <= date && !busy.contains($0.id) }.map(\.id)
+        busy.formUnion(due)
         lock.unlock()
-        for automation in due {
+        for id in due {
             dispatch { [weak self] in
                 guard let self else { return }
-                self.perform(automation, at: date)
+                if let automation = self.automationToRun(id: id, at: date) {
+                    self.perform(automation, at: date)
+                }
                 self.lock.lock()
-                self.busy.remove(automation.id)
+                self.busy.remove(id)
                 self.lock.unlock()
             }
         }
+    }
+
+    private func automationToRun(id: Int, at date: Date) -> Automation? {
+        lock.lock()
+        defer { lock.unlock() }
+        return items.first { $0.id == id && !$0.paused && $0.nextRun <= date }
     }
 
     private func noteWaiting() {
