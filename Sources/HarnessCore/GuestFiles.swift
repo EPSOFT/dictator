@@ -81,26 +81,34 @@ def tools():
 
 def widget_bundle(folder, name, source):
     import base64, io, tarfile
-    data = io.BytesIO()
     entry = name + "/widget.loom"
 
+    class BundleTooLarge(Exception):
+        pass
+
+    class BundleBuffer(io.BytesIO):
+        def write(self, chunk):
+            if self.tell() + len(chunk) > \#(WidgetLibrary.maxBundleBytes):
+                raise BundleTooLarge
+            return super().write(chunk)
+
     def keep(item):
-        if data.tell() > \#(WidgetLibrary.maxBundleBytes):
-            return None
         if item.name == name and not item.isdir():
             raise ValueError("the widget folder changed during send")
         if item.name == entry or item.size > 1024 * 1024 or "/node_modules" in item.name or "/.git" in item.name:
             return None
         return item
 
-    with tarfile.open(fileobj=data, mode="w:gz") as archive:
-        archive.add(folder, arcname=name, filter=keep)
-        item = tarfile.TarInfo(entry)
-        item.size = len(source)
-        archive.addfile(item, io.BytesIO(source))
-    if data.tell() > \#(WidgetLibrary.maxBundleBytes):
-        return None
-    return base64.b64encode(data.getvalue()).decode()
+    with BundleBuffer() as data:
+        try:
+            with tarfile.open(fileobj=data, mode="w:gz") as archive:
+                archive.add(folder, arcname=name, filter=keep)
+                item = tarfile.TarInfo(entry)
+                item.size = len(source)
+                archive.addfile(item, io.BytesIO(source))
+        except BundleTooLarge:
+            return None
+        return base64.b64encode(data.getvalue()).decode()
 
 
 def attach_widget(arguments, send):
