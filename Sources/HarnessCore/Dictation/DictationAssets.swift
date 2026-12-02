@@ -44,18 +44,23 @@ public actor DictationAssets {
         }
         try await makeRoom(for: locale)
         try await acquire(locale)
-        guard let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) else {
-            return
-        }
-        let reporter = Task {
-            while !Task.isCancelled {
-                progress(request.progress.fractionCompleted)
-                try? await Task.sleep(nanoseconds: Self.progressInterval)
+        do {
+            guard let request = try await AssetInventory.assetInstallationRequest(supporting: [module]) else {
+                return
             }
+            let reporter = Task {
+                while !Task.isCancelled {
+                    progress(request.progress.fractionCompleted)
+                    try? await Task.sleep(nanoseconds: Self.progressInterval)
+                }
+            }
+            defer { reporter.cancel() }
+            try await request.downloadAndInstall()
+            progress(1)
+        } catch {
+            await release(locale)
+            throw error
         }
-        defer { reporter.cancel() }
-        try await request.downloadAndInstall()
-        progress(1)
     }
 
     func makeRoom(for locale: Locale) async throws {
