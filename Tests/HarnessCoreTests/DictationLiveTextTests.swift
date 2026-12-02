@@ -104,6 +104,45 @@ final class DictationLiveTextTests: XCTestCase {
         XCTAssertTrue(words.words.isEmpty)
     }
 
+    func testLiveWordsKeepCommittedIDsWhileTailChangesAndHandlePrefixCorrections() {
+        var words = DictationLiveWords()
+        words.update(committed: "Sample plan", volatile: "draft")
+        let committed = Array(words.words.prefix(2))
+        let draftID = words.words[2].id
+
+        let fresh = words.update(committed: "Sample plan", volatile: "draft ready")
+        XCTAssertEqual(Array(words.words.prefix(2)), committed)
+        XCTAssertEqual(words.words[2].id, draftID)
+        XCTAssertEqual(fresh, [words.words[3].id])
+
+        XCTAssertTrue(words.update(committed: "Sample plan draft", volatile: "").isEmpty)
+        XCTAssertEqual(words.words.count, 3)
+        XCTAssertEqual(words.words[2].id, draftID)
+        XCTAssertTrue(words.words[2].committed)
+
+        words.update(committed: "Revised plan", volatile: "draft")
+        XCTAssertEqual(words.words.map(\.text), ["Revised", "plan", "draft"])
+        XCTAssertNotEqual(words.words[0].id, committed[0].id)
+        XCTAssertEqual(words.words[1].id, committed[1].id)
+        XCTAssertEqual(words.words[2].id, draftID)
+        XCTAssertFalse(words.words[2].committed)
+
+        words.reset()
+        let afterReset = words.update(committed: "Revised plan", volatile: "draft")
+        XCTAssertEqual(afterReset.count, 3)
+        XCTAssertFalse(afterReset.contains(draftID))
+    }
+
+    func testLiveWordsKeepTheCurrentUnicodeSpelling() {
+        var words = DictationLiveWords()
+        words.update(committed: "Cafe\u{301}", volatile: "")
+        let id = words.words[0].id
+
+        XCTAssertTrue(words.update(committed: "Café", volatile: "").isEmpty)
+        XCTAssertEqual(words.words[0].id, id)
+        XCTAssertEqual(Array(words.words[0].text.utf8), Array("Café".utf8))
+    }
+
     func testTheAccumulatorJoinsFinalsAndReplacesTheVolatileTail() {
         var transcript = DictationTranscriptAccumulator()
         transcript.add("Hello", final: false, confidence: 0.4)

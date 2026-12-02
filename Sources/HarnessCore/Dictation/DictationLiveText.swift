@@ -17,8 +17,14 @@ public struct DictationLiveWords: Equatable, Sendable {
 
     public private(set) var words: [DictationLiveWord] = []
     private var nextID = 1
+    private var committedText = ""
+    private var committedCount = 0
 
     public init() {
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        return lhs.words == rhs.words && lhs.nextID == rhs.nextID
     }
 
     public static func split(_ text: String) -> [String] {
@@ -27,10 +33,14 @@ public struct DictationLiveWords: Equatable, Sendable {
 
     @discardableResult
     public mutating func update(committed: String, volatile: String) -> Set<Int> {
-        let incoming = Self.split(committed).map { ($0, true) } + Self.split(volatile).map { ($0, false) }
+        let sameCommitted = committed.utf8.elementsEqual(committedText.utf8)
+        let retained = sameCommitted ? committedCount : 0
+        let prefix = sameCommitted ? [] : Self.split(committed)
+        let incoming = prefix.map { ($0, true) } + Self.split(volatile).map { ($0, false) }
         var next: [DictationLiveWord] = []
         var fresh = Set<Int>()
-        for (index, word) in incoming.enumerated() {
+        for (offset, word) in incoming.enumerated() {
+            let index = retained + offset
             if index < words.count, words[index].text == word.0 {
                 next.append(DictationLiveWord(id: words[index].id, text: word.0, committed: word.1))
             } else {
@@ -39,12 +49,18 @@ public struct DictationLiveWords: Equatable, Sendable {
                 nextID += 1
             }
         }
-        words = next
+        words.replaceSubrange(retained..., with: next)
+        if !sameCommitted {
+            committedText = committed
+            committedCount = prefix.count
+        }
         return fresh
     }
 
     public mutating func reset() {
         words = []
+        committedText = ""
+        committedCount = 0
     }
 
     public var visible: [DictationLiveWord] {
