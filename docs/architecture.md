@@ -133,6 +133,7 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
   increment phrase usage, or contribute language observations.
 - Phone Calls checks the connection again after approval. Disconnecting invalidates an outstanding request even
   if the service is reconnected before the user answers the prompt.
+- The Settings evaluation summary reads the newest run and its preceding run from the same suite from the end of the local log.
 - Tool learning: the harness watches every turn's tool calls through the proxy.
   - **Shortcuts.** Calls that worked are kept as shortcuts (`recipes.json`), and a similar request gets them up front, so it skips searching for and describing tools.
   - **Lessons.** A failed call becomes a lesson (`tool-learning.json`): a fix lesson when a later, similar call to the same tool got past the error, and a pitfall lesson once the same error repeats. Lessons are keyed by tool and error, and a new sighting updates the entry instead of rewriting it. Hermes's `<untrusted_tool_result>` wrapper is removed before a result is judged.

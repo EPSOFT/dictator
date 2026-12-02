@@ -202,6 +202,58 @@ public enum EvalStore {
         return text.split(separator: "\n").compactMap { try? decoder.decode(EvalRun.self, from: Data($0.utf8)) }
     }
 
+    public static func latestComparison(at url: URL) -> (latest: EvalRun?, previous: EvalRun?) {
+        guard let handle = try? FileHandle(forReadingFrom: url) else { return (nil, nil) }
+        defer { try? handle.close() }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        var latest: EvalRun?
+        var previous: EvalRun?
+        var fragments: [Data] = []
+
+        func consume(_ prefix: Data) {
+            var line = prefix
+            if !fragments.isEmpty {
+                for fragment in fragments.reversed() {
+                    line.append(fragment)
+                }
+                fragments.removeAll(keepingCapacity: true)
+            }
+            guard !line.isEmpty, let run = try? decoder.decode(EvalRun.self, from: line) else { return }
+            if let latest {
+                if run.suite == latest.suite {
+                    previous = run
+                }
+            } else {
+                latest = run
+            }
+        }
+
+        do {
+            var end = try handle.seekToEnd()
+            while end > 0 {
+                let length = min(end, 64 * 1024)
+                end -= length
+                try handle.seek(toOffset: end)
+                guard var bytes = try handle.read(upToCount: Int(length)), bytes.count == length else {
+                    return (nil, nil)
+                }
+                while let newline = bytes.lastIndex(of: 10) {
+                    consume(bytes.suffix(from: newline + 1))
+                    if previous != nil { return (latest, previous) }
+                    bytes = bytes.prefix(upTo: newline)
+                }
+                if !bytes.isEmpty {
+                    fragments.append(bytes)
+                }
+            }
+            consume(Data())
+        } catch {
+            return (nil, nil)
+        }
+        return (latest, previous)
+    }
+
     public static func table(_ run: EvalRun, previous: EvalRun?) -> String {
         func delta(_ now: Double, _ before: Double?, unit: String = "s") -> String {
             guard let before else {

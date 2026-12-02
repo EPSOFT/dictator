@@ -563,15 +563,9 @@ final class HarnessController {
         let stamp: [AnyHashable] = [attributes?[.modificationDate] as? Date ?? .distantPast, attributes?[.size] as? Int ?? -1]
         guard stamp != evalsStamp else { return }
         evalsStamp = stamp
-        let runs = EvalStore.runs(at: harness.paths.evals)
-        guard let last = runs.last else {
-            lastEval = nil
-            return
-        }
-        if last != lastEval {
-            lastEval = last
-            evalRegressions = last.regressions(since: runs.dropLast().last { $0.suite == last.suite })
-        }
+        let comparison = EvalStore.latestComparison(at: harness.paths.evals)
+        update(\.lastEval, comparison.latest)
+        update(\.evalRegressions, comparison.latest?.regressions(since: comparison.previous) ?? [])
     }
 
     func runEvals(suite: String = "default") {

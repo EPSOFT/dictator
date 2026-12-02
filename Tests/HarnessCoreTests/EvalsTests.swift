@@ -79,6 +79,32 @@ final class EvalsTests: XCTestCase {
         XCTAssertTrue(table.contains("default: 2/3 passed, median 3.5s, 0 tool errors (before: 3/3, median 3.0s)"))
     }
 
+    func testLatestComparisonSkipsOtherSuitesAndAnIncompleteTail() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("evals-\(UUID().uuidString).jsonl")
+        defer { try? FileManager.default.removeItem(at: url) }
+        XCTAssertNil(EvalStore.latestComparison(at: url).latest)
+        let first = EvalRun(date: Date(timeIntervalSince1970: 1), suite: "default", model: "fixture", results: [])
+        var large = result("large", seconds: 1)
+        large.reply = String(repeating: "ø", count: 100_000)
+        let otherSuite = EvalRun(date: Date(timeIntervalSince1970: 2), suite: "quick", model: "fixture", results: [large])
+        let last = EvalRun(date: Date(timeIntervalSince1970: 3), suite: "default", model: "fixture", results: [large])
+
+        try EvalStore.append(first, to: url)
+        var comparison = EvalStore.latestComparison(at: url)
+        XCTAssertEqual(comparison.latest, first)
+        XCTAssertNil(comparison.previous)
+        try EvalStore.append(otherSuite, to: url)
+        try EvalStore.append(last, to: url)
+        let handle = try FileHandle(forWritingTo: url)
+        defer { try? handle.close() }
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data("{\"suite\":".utf8))
+
+        comparison = EvalStore.latestComparison(at: url)
+        XCTAssertEqual(comparison.latest, last)
+        XCTAssertEqual(comparison.previous, first)
+    }
+
     func testSuitesAreReadOnlyAndImageRenders() {
         let cases = EvalSuites.cases("default") ?? []
         XCTAssertEqual(cases.count, 7)
