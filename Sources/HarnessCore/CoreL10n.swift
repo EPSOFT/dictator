@@ -22,6 +22,8 @@ public enum CoreL10n {
 
     public static let bundle: Bundle = resourceBundle(in: .main) ?? (Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module)
 
+    private static let tables = LocalizationBundles(bundle: bundle, languages: languages)
+
     public static func formatLocale(language: String? = nil) -> Locale {
         let language = language ?? bundle.preferredLocalizations.first ?? "en"
         let region = Locale.current.region?.identifier
@@ -38,11 +40,8 @@ public enum CoreL10n {
 
     public static func string(_ key: String, language: String? = nil, arguments: [CVarArg] = [], resourceBundle: Bundle = bundle) -> String {
         let preferred = language ?? resourceBundle.preferredLocalizations.first ?? "en"
-        let selected = Bundle.preferredLocalizations(from: languages, forPreferences: [preferred]).first ?? "en"
-        let english = resourceBundle.url(forResource: "en", withExtension: "lproj").flatMap(Bundle.init(url:))
-        let localized = resourceBundle.url(forResource: selected, withExtension: "lproj").flatMap(Bundle.init(url:))
-        let fallback = english?.localizedString(forKey: key, value: key, table: nil) ?? key
-        let format = localized?.localizedString(forKey: key, value: fallback, table: nil) ?? fallback
+        let selected = tables.selectedLanguage(for: preferred)
+        let format = tables.string(key, language: selected, in: resourceBundle)
         guard !arguments.isEmpty else { return format }
         return String(format: format, locale: formatLocale(language: selected), arguments: arguments)
     }
