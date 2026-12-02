@@ -103,7 +103,7 @@ enum MemorySettingsPage {
             return
         }
         entries.caption("askCaption", L10n.tr("memoryPage.ask.your.memory"))
-        let canAsk = !controller.askingMemory && controller.deepStatus?.running == true
+        let canAsk = !controller.askingMemory && !controller.clearingMemory && controller.deepStatus?.running == true
         entries.row("ask", canAsk, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("memoryPage.e.g.what.do.i.usually.do.on"), text: state.question, change: { state.question = $0 })], [SettingsInputButton(title: controller.askingMemory ? L10n.tr("memoryPage.thinking") : L10n.tr("memoryPage.ask")) { values in
             guard canAsk, let question = values.first, !question.isEmpty else { return false }
             controller.askMemory(question)

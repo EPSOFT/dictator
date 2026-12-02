@@ -14,15 +14,18 @@ extension HarnessController {
         learnUsage = harness.appUsage.isEnabled
         usageEvents = harness.appUsage.count
         deepPaused = harness.deepMemory.isPaused
+        guard !clearingMemory else { return }
         guard harness.deepMemory.isInstalled, harness.isRunning else {
             deepStatus = nil
             return
         }
         let deep = harness.deepMemory!
+        let generation = memoryClearGeneration
         DispatchQueue.global(qos: .userInitiated).async {
             let status = deep.status(memory: memory)
             let learned = status.running ? deep.learned(limit: 200) : .success([])
             Task { @MainActor in
+                guard self.memoryClearGeneration == generation else { return }
                 self.deepStatus = status
                 switch learned {
                 case let .success(facts):
@@ -67,15 +70,17 @@ extension HarnessController {
     }
 
     func askMemory(_ question: String) {
-        guard let harness, !askingMemory else { return }
+        guard let harness, !askingMemory, !clearingMemory else { return }
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         askingMemory = true
         memoryAnswer = nil
         let deep = harness.deepMemory!
+        let generation = memoryClearGeneration
         DispatchQueue.global(qos: .userInitiated).async {
             let result = deep.reflect(trimmed)
             Task { @MainActor in
+                guard self.memoryClearGeneration == generation else { return }
                 self.askingMemory = false
                 switch result {
                 case let .success(answer):
@@ -109,13 +114,17 @@ extension HarnessController {
     }
 
     func clearMemory() {
-        guard let harness else { return }
+        guard let harness, !clearingMemory else { return }
+        memoryClearGeneration &+= 1
+        clearingMemory = harness.deepMemory.isInstalled && harness.isRunning
         harness.memory.clear()
         harness.appUsage.clearEvents()
         learnedFacts = []
+        learnedError = nil
         memoryAnswer = nil
+        askingMemory = false
         refreshMemory()
-        guard harness.deepMemory.isInstalled, harness.isRunning else {
+        guard clearingMemory else {
             message = L10n.tr("harnessController.Memory.the.agent.s.memory.is.empty")
             return
         }
@@ -123,6 +132,7 @@ extension HarnessController {
         DispatchQueue.global(qos: .userInitiated).async {
             let failure = deep.clear()
             Task { @MainActor in
+                self.clearingMemory = false
                 self.refreshMemory()
                 self.message = failure.map { L10n.tr("harnessController.Memory.saved.memories.are.gone.but.deep.memory.couldn", L10n.argument($0.message)) } ?? L10n.tr("harnessController.Memory.the.agent.s.memory.is.empty")
             }

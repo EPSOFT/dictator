@@ -102,6 +102,8 @@ message gets up to 6 matching ones within 1.5 seconds, `recall` returns them as 
 reasons across all of them. The Mac stays the source of truth (`deep-memory.json` tracks what was sent): if the VM disk
 is reset, the bank is rebuilt from `memory.json`. The Memory page turns it off and on, shows what it learned and
 answers questions about it.
+Forget Everything clears the displayed facts and answers immediately. The page waits for Deep Memory to finish
+clearing before fetching facts or answering another question.
 
 The local app-usage log keeps 30 days of chat and feature openings. Reopening the log, reading its count or building
 a digest also removes expired openings, even when Telegram has sent no new activity.

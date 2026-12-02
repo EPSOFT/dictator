@@ -109,6 +109,8 @@ final class HarnessController {
     var learnedError: String?
     var memoryAnswer: String?
     var askingMemory = false
+    var clearingMemory = false
+    @ObservationIgnored var memoryClearGeneration: UInt64 = 0
     var computerTab: ComputerTab = .overview
     var desktopDetached = false
     var focusTarget: String?
