@@ -41,7 +41,10 @@ public enum GoalCommand: Equatable {
         var turns: Int?
         var seconds: Int?
         if let (value, range) = option("turns", in: condition) {
-            turns = Int(value)
+            guard let count = Int(value) else {
+                return .invalid(CoreL10n.tr("diagnostic.parameter.integer", "--turns", "1", String(maxTurns)))
+            }
+            turns = count
             condition.removeSubrange(range)
         }
         if let (value, range) = option("time", in: condition) {
@@ -65,7 +68,7 @@ public enum GoalCommand: Equatable {
     }
 
     static func option(_ name: String, in text: String) -> (String, Range<String.Index>)? {
-        guard let regex = try? NSRegularExpression(pattern: "(?:^|\\s)--\(name)(?:=|\\s+)(\\S+)", options: [.caseInsensitive]),
+        guard let regex = try? NSRegularExpression(pattern: "(?:^|\\s)--\(name)(?=$|=|\\s)(?:=|\\s+)?(\\S*)", options: [.caseInsensitive]),
               let match = regex.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
               let whole = Range(match.range, in: text), let value = Range(match.range(at: 1), in: text) else {
             return nil

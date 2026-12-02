@@ -83,6 +83,16 @@ final class ChatGoalsTests: XCTestCase {
         return condition()
     }
 
+    func testExplicitBudgetsRequireAValueBeforeStartingAGoal() {
+        for option in ["--turns two", "--turns=1.5", "--turns", "--turns=", "--turns --time 2h", "--time", "--time="] {
+            guard case .invalid = GoalCommand.parse("/goal review the draft " + option) else {
+                XCTFail("Accepted invalid budget " + option)
+                continue
+            }
+        }
+        XCTAssertEqual(GoalCommand.parse("/goal review --turnstyle"), .set(condition: "review --turnstyle", turns: GoalCommand.defaultTurns, seconds: GoalCommand.defaultSeconds))
+    }
+
     func testTheCommandParsesBudgetsAliasesAndLimits() {
         XCTAssertEqual(GoalCommand.parse("/goal"), .status)
         XCTAssertEqual(GoalCommand.parse("/goal status"), .status)
