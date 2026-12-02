@@ -1835,6 +1835,7 @@ final class ConfirmationPrompt: NSObject {
         let allow = alert.addButton(withTitle: access ? L10n.tr("harnessController.open.settings") : L10n.tr("dictationOnboardingView.allow"))
         allow.target = self
         allow.action = #selector(allowPressed)
+        allow.keyEquivalent = ""
         if offerAlways {
             alert.showsSuppressionButton = true
             alert.suppressionButton?.title = L10n.tr("harnessController.always")
@@ -1845,6 +1846,7 @@ final class ConfirmationPrompt: NSObject {
         deny.action = #selector(denyPressed)
         deny.keyEquivalent = "\u{1b}"
         alert.layout()
+        alert.window.defaultButtonCell = nil
     }
 
     private func present() {

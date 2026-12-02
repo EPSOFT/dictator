@@ -138,6 +138,7 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
     bot or the Mac. In Lockdown Mode a remembered allow is set aside and Dictator asks. Settings → Mac lists the
     remembered answers with Forget. An answer disappears after Dictator saves the change. If saving fails, the
     answer stays listed and Settings shows the error so the user can retry.
+    remembered answers with Forget. Allow has no default Return shortcut on the Mac confirmation. Escape still declines it.
 - Mac scripts (Settings → Mac Scripts) are fixed AppleScripts in `MacScripts.swift`. The agent only supplies values,
   which are validated (lengths, ranges, https links only) and passed as `osascript` arguments, never as code. Each
   script is Allow, Ask me or Never. Ask me shows an alert from Agent Harness with the exact values.
