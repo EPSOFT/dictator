@@ -321,12 +321,14 @@ final class DesktopMachineView: VZVirtualMachineView {
     var passive = false
     private var gate = DesktopPointerGate()
 
-    override var acceptsFirstResponder: Bool { passive ? false : super.acceptsFirstResponder }
+    private var allowsKeyboardInput: Bool { !passive && gate.passesEvents }
 
-    override var canBecomeKeyView: Bool { passive ? false : super.canBecomeKeyView }
+    override var acceptsFirstResponder: Bool { allowsKeyboardInput && super.acceptsFirstResponder }
+
+    override var canBecomeKeyView: Bool { allowsKeyboardInput && super.canBecomeKeyView }
 
     override func keyDown(with event: NSEvent) {
-        if passive {
+        if !allowsKeyboardInput {
             nextResponder?.keyDown(with: event)
         } else {
             super.keyDown(with: event)
@@ -334,7 +336,7 @@ final class DesktopMachineView: VZVirtualMachineView {
     }
 
     override func keyUp(with event: NSEvent) {
-        if passive {
+        if !allowsKeyboardInput {
             nextResponder?.keyUp(with: event)
         } else {
             super.keyUp(with: event)
@@ -428,11 +430,11 @@ final class DesktopMachineView: VZVirtualMachineView {
     }
 
     override func flagsChanged(with event: NSEvent) {
-        if passive {
+        if !allowsKeyboardInput {
             nextResponder?.flagsChanged(with: event)
             return
         }
-        if gate.passesEvents, DesktopReleaseKeys.releases(event.modifierFlags.rawValue) {
+        if DesktopReleaseKeys.releases(event.modifierFlags.rawValue) {
             onRelease?()
             return
         }
