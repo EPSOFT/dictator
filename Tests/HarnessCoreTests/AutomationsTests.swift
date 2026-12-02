@@ -39,6 +39,17 @@ final class AutomationsTests: XCTestCase {
         })
     }
 
+    func testOverdueMinuteWatchRunsOnceAndKeepsItsOriginalCadence() throws {
+        let automations = make()
+        let watch = try automations.watch(chat: "fixture", instructions: "Summarize", everyMinutes: 1, reportTo: "1-1").get()
+        clock = watch.nextRun.addingTimeInterval(90 * 24 * 3600 + 17)
+        automations.tick()
+        XCTAssertEqual(readAccounts.count, 1)
+        XCTAssertEqual(automations.all.first?.nextRun, clock.addingTimeInterval(43))
+        automations.tick()
+        XCTAssertEqual(readAccounts.count, 1)
+    }
+
     func testDailyJobsKeepTheirLocalTimeAcrossClockChanges() throws {
         var berlin = Calendar(identifier: .gregorian)
         berlin.timeZone = try XCTUnwrap(TimeZone(identifier: "Europe/Berlin"))

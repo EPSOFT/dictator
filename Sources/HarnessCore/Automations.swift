@@ -162,6 +162,21 @@ public final class Automations {
         return date.addingTimeInterval(TimeInterval(minutes * 60))
     }
 
+    static func nextRun(after date: Date, scheduled: Date, everyMinutes: Int) -> Date {
+        let minutes = max(1, everyMinutes)
+        if minutes % (24 * 60) != 0 {
+            let interval = TimeInterval(minutes) * 60
+            let elapsed = max(0, date.timeIntervalSince(scheduled))
+            let periods = floor(elapsed / interval) + 1
+            return scheduled.addingTimeInterval(periods * interval)
+        }
+        var next = following(scheduled, everyMinutes: minutes)
+        while next <= date {
+            next = following(next, everyMinutes: minutes)
+        }
+        return next
+    }
+
     @discardableResult
     public func remove(id: Int) -> Bool {
         lock.lock()
@@ -401,11 +416,7 @@ public final class Automations {
             } else if stored.kind == .schedule && stored.everyMinutes == 0 {
                 items.remove(at: index)
             } else {
-                var next = Automations.following(stored.nextRun, everyMinutes: stored.everyMinutes)
-                while next <= date {
-                    next = Automations.following(next, everyMinutes: stored.everyMinutes)
-                }
-                items[index].nextRun = next
+                items[index].nextRun = Automations.nextRun(after: date, scheduled: stored.nextRun, everyMinutes: stored.everyMinutes)
             }
             saveLocked()
         }
