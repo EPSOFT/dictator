@@ -18,6 +18,16 @@ final class TelegramRouterTests: XCTestCase {
         XCTAssertEqual(TelegramChatNames.mentions(of: ["Müller"], in: "letzte Nachrichten von Müller"), ["Müller"], "accents stay part of a Latin word")
     }
 
+    func testCachedTitleStillHonorsTheKindOfChat() {
+        let title = "Fixture Person"
+        let prompt = "show messages from Fixture"
+        let group = TelegramChatNames.Name(title: title, person: false)
+        let contact = TelegramChatNames.Name(title: title, person: true)
+        XCTAssertEqual(TelegramChatNames.mentions(of: [group], in: prompt), [])
+        XCTAssertEqual(TelegramChatNames.mentions(of: [contact], in: prompt), [title])
+        XCTAssertEqual(TelegramChatNames.mentions(of: [group], in: prompt), [])
+    }
+
     func testOrdinaryWordsAndSharedFirstNamesDoNotCount() {
         XCTAssertEqual(TelegramChatNames.mentions(of: chats, in: "start the engine"), [], "Art is not inside start")
         XCTAssertEqual(TelegramChatNames.mentions(of: chats, in: "a word about it"), [], "word is not Work")

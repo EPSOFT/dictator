@@ -144,13 +144,12 @@ public final class TelegramChatNames {
         }
         var full: [Span] = []
         var partial: [Int: [String]] = [:]
-        for name in names where indexable(name.title) {
-            let title = titleTokens(name.title)
-            guard !title.isEmpty else {
+        for name in names {
+            guard let indexed = indexedTitle(name.title), !indexed.words.isEmpty else {
                 continue
             }
-            if isIdeographic(name.title) {
-                let wanted = TextLanguage.exact(name.title)
+            let title = indexed.words
+            if let wanted = indexed.ideographicMatch {
                 if let index = words.firstIndex(where: { $0.script == .ideographic && $0.exact.contains(wanted) }), let range = words[index].exact.range(of: wanted) {
                     let token = words[index].exact
                     full.append(Span(title: name.title, start: index, length: 1, before: String(token[..<range.lowerBound]), after: String(token[range.upperBound...])))
@@ -267,25 +266,31 @@ public final class TelegramChatNames {
         return words
     }
 
+    private struct IndexedTitle {
+        let words: [Word]
+        let ideographicMatch: String?
+    }
+
     private static let titleLock = NSLock()
-    private static var titleCache: [String: [Word]] = [:]
+    private static var titleCache: [String: IndexedTitle] = [:]
     static let titleCacheLimit = 4096
 
-    static func titleTokens(_ title: String) -> [Word] {
-        titleLock.lock()
-        if let known = titleCache[title] {
-            titleLock.unlock()
+    private static func indexedTitle(_ title: String) -> IndexedTitle? {
+        if let known = titleLock.withLock({ titleCache[title] }) {
             return known
         }
-        titleLock.unlock()
-        let words = tokens(title)
-        titleLock.lock()
-        if titleCache.count >= titleCacheLimit {
-            titleCache.removeAll()
+        let ideographic = isIdeographic(title)
+        guard indexable(title, ideographic: ideographic) else {
+            return nil
         }
-        titleCache[title] = words
-        titleLock.unlock()
-        return words
+        let indexed = IndexedTitle(words: tokens(title), ideographicMatch: ideographic ? TextLanguage.exact(title) : nil)
+        titleLock.withLock {
+            if titleCache.count >= titleCacheLimit {
+                titleCache.removeAll()
+            }
+            titleCache[title] = indexed
+        }
+        return indexed
     }
 
     static func fold(_ text: String) -> String {
@@ -319,8 +324,8 @@ public final class TelegramChatNames {
         return common == title.count - 1 && title.count >= changedStem && ending <= maximumEnding - 1 && !textWord.first
     }
 
-    static func indexable(_ name: String) -> Bool {
-        return fold(name).count >= (isIdeographic(name) ? 2 : minimumSkeleton)
+    static func indexable(_ name: String, ideographic: Bool? = nil) -> Bool {
+        return fold(name).count >= ((ideographic ?? isIdeographic(name)) ? 2 : minimumSkeleton)
     }
 
     static func isIdeographic(_ name: String) -> Bool {
