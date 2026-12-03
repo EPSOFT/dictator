@@ -162,8 +162,9 @@ public final class MacCalendarTools: CalendarToolBackend {
         }
         if !delete {
             if create || arguments["title"] != nil {
-                edited.title = arguments.trimmed("title")
-                guard !edited.title.isEmpty else { throw HarnessFailure("The event needs a title.") }
+                let title = arguments.trimmed("title")
+                guard !title.isEmpty else { throw HarnessFailure("The event needs a title.") }
+                edited.title = title
             }
             if !create && (arguments["start"] != nil || arguments["end"] != nil) {
                 edited.time = try CalendarEventTime.parse(arguments, existing: original?.time)

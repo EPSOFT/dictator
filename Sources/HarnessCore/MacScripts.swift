@@ -433,7 +433,7 @@ public final class MacScriptBroker {
         if let source = script.source {
             return executor.run(source: source, arguments: arguments, timeout: MacScriptBroker.timeout)
         }
-        guard name == "today_events", let calendar else { return .failure(.failed("Connect Calendar in Dictator → Plugins.")) }
+        guard name == "today_events", let calendar else { return .failure(.failed("Open Dictator → Plugins → Calendar → Connect.")) }
         return calendar.todayEvents()
     }
 }

@@ -369,7 +369,7 @@ final class PluginToolHandler: ToolHandler {
             let connected = integrations.installedAt(id) != nil
             return .ok(["id": id, "kind": "mac", "name": "Calendar", "connected": connected, "next": connected ? "Use mcp__macmcp__list_mac_tools and call_mac_tool." : "Ask the user to choose Dictator → Plugins → Calendar → Connect and allow full calendar access."])
         }
-        guard integrations.find(id) != nil else { return .fail("Connect Calendar in Dictator → Plugins.") }
+        guard integrations.find(id) != nil else { return .fail("Open Dictator → Plugins → Calendar → Connect.") }
         return calendar()?.connect() ?? .fail("Google Calendar is unavailable. Open Dictator → Plugins → Google Calendar.")
     }
 
@@ -409,7 +409,7 @@ final class PluginToolHandler: ToolHandler {
             journal.log("integrations", "installing \(plugin.id) in the VM")
             return .ok(result)
         case "plugin_installed":
-            guard id != "maccalendar" else { return .fail("Connect Calendar in Dictator → Plugins.") }
+            guard id != "maccalendar" else { return .fail("Open Dictator → Plugins → Calendar → Connect.") }
             guard id != "googlecalendar" else { return .fail("Only Google sign-in can connect Google Calendar.") }
             guard integrations.find(id) != nil else {
                 return .fail("no plugin \(id)")
@@ -509,7 +509,7 @@ final class MacMCPToolHandler: ToolHandler {
             }
             let input = arguments["arguments"] as? [String: Any] ?? [:]
             if server == GoogleCalendarTools.serverID {
-                return calendar()?.call(name, ToolArguments(input)) ?? .fail("Connect Calendar in Dictator → Plugins.")
+                return calendar()?.call(name, ToolArguments(input)) ?? .fail("Open Dictator → Plugins → Calendar → Connect.")
             }
             switch servers.call(server: server, tool: name, arguments: input) {
             case let .success(text):

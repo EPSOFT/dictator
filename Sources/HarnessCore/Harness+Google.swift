@@ -7,7 +7,7 @@ extension Harness {
     }
 
     public func connectGoogleCalendar() -> Result<Void, HarnessFailure> {
-        guard googleCalendar.isConfigured else { return .failure(HarnessFailure("Connect Calendar in Dictator → Plugins.")) }
+        guard googleCalendar.isConfigured else { return .failure(HarnessFailure("Open Dictator → Plugins → Calendar → Connect.")) }
         if googleCalendar.isSignedIn { return .success(()) }
         let result = calendarSignIn.run(loginHint: gmail.credentials?.email) { self.notify(self.onGoogleChanged) }
         return result.map { _ in () }
