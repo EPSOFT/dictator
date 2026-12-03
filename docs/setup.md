@@ -91,14 +91,17 @@ Needs an Apple silicon Mac on macOS 14 or later. Building requires Xcode 26 or l
 `swift scripts/beta-ribbon.swift` run from this folder.
 
 ```sh
-git clone git@gitlab.com:overtake/telegrammacos.git
-cd telegrammacos
+git clone https://github.com/TelegramMessenger/telegram-macos.git
+cd telegram-macos
 git submodule update --init -- packages/Loom submodules/telegram-ios
 git submodule update --init --recursive -- tools/agent-harness    # with third-party/agent-desktop
 tools/agent-harness/build.sh    # builds bin/Dictator.app and bin/agent-harness
 cp -R tools/agent-harness/bin/Dictator.app /Applications/
 open /Applications/Dictator.app
 ```
+
+The public checkout still lists `submodules/telegram-ios` with a GitLab SSH URL. You need access to that repository
+to initialize the submodule.
 
 Dictator lives in its own repository (`git@github.com:TelegramMessenger/Dictator.git`) but builds only inside a Telegram for
 macOS checkout, where it is the submodule `tools/agent-harness`: `Package.swift` takes TGUIKit, Loom and the other
