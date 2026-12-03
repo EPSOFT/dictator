@@ -317,6 +317,38 @@ final class LaneCooldownTests: XCTestCase {
     }
 }
 
+final class GuestResolverTests: XCTestCase {
+    func testNameLookupsWaitForTheGatewayAndRetryWhenTheLeaseLandsLate() throws {
+        let script = GuestGuardian.resolverScript
+        XCTAssertTrue(script.contains("for attempt in $(seq 1 60)"), "the route is read again instead of being checked once")
+        XCTAssertTrue(script.contains("Restart=on-failure"), "a gateway that arrives later is still picked up")
+        XCTAssertTrue(script.contains("StartLimitIntervalSec=0"), "the retries can't be given up on by systemd's start limit")
+        XCTAssertFalse(script.contains("if [ -n \"$upstream\" ]; then"), "an empty route no longer skips resolv.conf for the whole boot")
+        XCTAssertTrue(script.contains("mv -f /usr/local/bin/harness-resolver.new /usr/local/bin/harness-resolver"), "a running resolver never reads a script rewritten under it")
+        let boot = try XCTUnwrap(HarnessPlugins.bootScript(internet: true, whisper: false))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("boot-\(UUID().uuidString).sh")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try boot.write(to: file, atomically: true, encoding: .utf8)
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/bin/bash")
+        process.arguments = ["-n", file.path]
+        let output = Pipe()
+        process.standardError = output
+        try process.run()
+        process.waitUntilExit()
+        XCTAssertEqual(process.terminationStatus, 0, String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self))
+    }
+
+    func testTheResolverOnlyStartsWhenTheVMHasANetwork() throws {
+        let on = try XCTUnwrap(HarnessPlugins.bootScript(internet: true, whisper: false))
+        XCTAssertTrue(on.contains("systemctl start --no-block harness-resolver.service"))
+        XCTAssertTrue(on.contains("systemctl enable harness-resolver.service"))
+        let off = try XCTUnwrap(HarnessPlugins.bootScript(internet: false, whisper: false))
+        XCTAssertTrue(off.contains("systemctl disable --now harness-resolver.service"), "a resolver enabled while the VM was online stops waiting for a gateway that won't come")
+        XCTAssertFalse(off.contains("start --no-block harness-resolver.service"), "with internet off there is no gateway to point lookups at")
+    }
+}
+
 final class GuestBootstrapTests: XCTestCase {
     func testWidgetRestartOnlyTargetsTheAgentUserAndPythonExists() {
         let script = GuestScripts.bootstrap(config: .default, agentAPIKey: "k")

@@ -684,21 +684,51 @@ if __name__ == "__main__":
 
     public static let resolverScript = """
     if systemctl list-unit-files systemd-resolved.service >/dev/null 2>&1 && systemctl cat systemd-resolved.service >/dev/null 2>&1; then
-    upstream=$(awk '/^nameserver/ && $2 !~ /^127\\./ && $2 !~ /:/ {print $2; exit}' /run/systemd/resolve/resolv.conf 2>/dev/null)
-    [ -n "$upstream" ] || upstream=$(ip route 2>/dev/null | awk '/^default/ {print $3; exit}')
     systemctl disable --now systemd-resolved.service >/dev/null 2>&1 || true
     systemctl mask systemd-resolved.service >/dev/null 2>&1 || true
-    if [ -n "$upstream" ]; then
+    sed -i -E 's/^(hosts:.*)\\bresolve( \\[[^]]*\\])?/\\1/' /etc/nsswitch.conf
+    cat > /usr/local/bin/harness-resolver.new <<'HARNESS_RESOLVER'
+    #!/bin/bash
+    upstream=""
+    for attempt in $(seq 1 60); do
+    upstream=$(awk '/^nameserver/ && $2 !~ /^127\\./ && $2 !~ /:/ {print $2; exit}' /run/systemd/resolve/resolv.conf 2>/dev/null)
+    [ -n "$upstream" ] || upstream=$(ip route 2>/dev/null | awk '/^default/ {print $3; exit}')
+    [ -n "$upstream" ] && break
+    sleep 1
+    done
+    [ -n "$upstream" ] || exit 1
     rm -f /etc/resolv.conf
     printf 'nameserver %s\\n' "$upstream" > /etc/resolv.conf
-    fi
-    sed -i -E 's/^(hosts:.*)\\bresolve( \\[[^]]*\\])?/\\1/' /etc/nsswitch.conf
     echo "guardian: systemd-resolved is masked; name lookups use $upstream through the egress relay" | /usr/local/bin/harness-log
+    HARNESS_RESOLVER
+    chmod 755 /usr/local/bin/harness-resolver.new
+    mv -f /usr/local/bin/harness-resolver.new /usr/local/bin/harness-resolver
+    cat > /etc/systemd/system/harness-resolver.service <<'HARNESS_RESOLVER_UNIT'
+    [Unit]
+    Description=Dictator resolver: name lookups use the gateway as soon as DHCP hands one out
+    After=systemd-networkd.service
+    StartLimitIntervalSec=0
+
+    [Service]
+    Type=simple
+    ExecStart=/usr/local/bin/harness-resolver
+    Restart=on-failure
+    RestartSec=2
+
+    [Install]
+    WantedBy=multi-user.target
+    HARNESS_RESOLVER_UNIT
     fi
 
     """
 
-    public static var bootScript: String {
+    public static func bootScript(internet: Bool) -> String {
+        let resolverStart = internet
+            ? """
+            systemctl enable harness-resolver.service >/dev/null 2>&1 || true
+            systemctl start --no-block harness-resolver.service >/dev/null 2>&1 || true
+            """
+            : "systemctl disable --now harness-resolver.service >/dev/null 2>&1 || true"
         return """
         mkdir -p /opt/harness-guardian /var/lib/harness-guardian /etc/systemd/system/hermes-gateway.service.d
         chmod 700 /opt/harness-guardian /var/lib/harness-guardian
@@ -722,6 +752,7 @@ if __name__ == "__main__":
         \(resolverScript)
         rm -f /run/harness-guardian.ready
         systemctl daemon-reload
+        \(resolverStart)
         systemctl enable harness-guardian.service >/dev/null 2>&1 || true
         systemctl restart harness-guardian.service
         for attempt in $(seq 1 50); do [ -f /run/harness-guardian.ready ] && break; sleep 0.2; done

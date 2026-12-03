@@ -319,7 +319,7 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
     )
 
     public static func bootScript(internet: Bool, whisper: Bool, desktop: Bool = false) -> String? {
-        var script = (internet ? internetScript + EgressGuest.bootScript : "#!/bin/bash\n") + GuestGuardian.bootScript + diskScript + GuestMemory.zramScript + GuestHealth.bootScript + gatewayTimeoutScript + memoryTuningScript
+        var script = (internet ? internetScript + EgressGuest.bootScript : "#!/bin/bash\n") + GuestGuardian.bootScript(internet: internet) + diskScript + GuestMemory.zramScript + GuestHealth.bootScript + gatewayTimeoutScript + memoryTuningScript
         if desktop {
             script += desktopBootScript
         }
@@ -347,7 +347,13 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
     public static let gatewayTimeoutScript = """
     mkdir -p /etc/systemd/system/hermes-gateway.service.d
     printf '[Service]\\nTimeoutStartSec=300\\n' > /etc/systemd/system/hermes-gateway.service.d/timeout.conf
-    systemctl daemon-reload
+    listener=/etc/systemd/system/harness-agent-listener.service
+    if grep -Fq ' TCP:127.0.0.1:\(GuestScripts.agentPort)' "$listener"; then
+      sed -i '/^ExecStart=/s/ TCP:127[.]0[.]0[.]1:/ TCP4:127.0.0.1:/' "$listener" &&
+        systemctl daemon-reload && systemctl restart --no-block harness-agent-listener.service
+    else
+      systemctl daemon-reload
+    fi
 
     """
 

@@ -571,7 +571,7 @@ final class InjectionGuardTestsReview: XCTestCase {
         watch.markBroken("dm", because: "the guardian didn't acknowledge window w1")
         XCTAssertTrue(watch.isBroken)
         XCTAssertEqual(notices.first?.unchecked, true)
-        let boot = GuestGuardian.bootScript
+        let boot = GuestGuardian.bootScript(internet: true)
         XCTAssertTrue(boot.contains("systemctl mask systemd-resolved.service"), "resolved is masked, not ACL'd")
         XCTAssertFalse(boot.contains("setfacl"))
         XCTAssertTrue(GuestGuardian.gatewayDropIn.contains("/var/lib/harness-guardian/gateway-blocked"), "the install block survives a reboot")
