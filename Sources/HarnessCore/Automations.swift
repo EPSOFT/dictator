@@ -480,6 +480,9 @@ public final class Automations {
     }
 
     static func account(_ chatKey: String) -> String {
+        if TelegramBotRunner.isBotChat(chatKey) {
+            return TelegramBotRunner.chat
+        }
         return String(chatKey.split(separator: "-").first ?? Substring(chatKey))
     }
 

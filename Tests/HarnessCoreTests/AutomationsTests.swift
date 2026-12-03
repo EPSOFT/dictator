@@ -328,6 +328,9 @@ final class AutomationsTests: XCTestCase {
         XCTAssertFalse(Automations.isSilent("Nothing urgent, but Anna asked about lunch"))
         XCTAssertEqual(Automations.account("42-3"), "42")
         XCTAssertEqual(Automations.account("42"), "42")
+        XCTAssertEqual(Automations.account(TelegramBotRunner.chat), TelegramBotRunner.chat)
+        XCTAssertEqual(Automations.account(TelegramBotRunner.inlineChat), TelegramBotRunner.chat)
+        XCTAssertEqual(Automations.account(TelegramBotRunner.singleUseChat()), TelegramBotRunner.chat)
     }
 
     func testToolsAreListed() {
