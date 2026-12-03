@@ -332,7 +332,7 @@ public struct DeepMemoryStatus {
 public final class DeepMemory {
     public static let bank = "telegram-user"
     public static let contextTimeout: TimeInterval = 1.5
-    public static let recallTimeout: TimeInterval = 8
+    public static let recallTimeout: TimeInterval = 15
     public static let toolRecallTimeout: TimeInterval = 15
     public static let recentRecallCount = 5
     public static let recallsBeforeSkipping = 1
