@@ -117,6 +117,20 @@ final class SettingsPagesTests: XCTestCase {
 
     private static let pickerCopy = SettingsPickerController.Copy(searchPlaceholder: "Search models", emptyTitle: "No models found", emptySubtitle: "Try a different model or provider name.")
 
+    func testLaunchInstallsTheMenuPresenterSoSettingsMenusOpen() throws {
+        AppMenu.presenter = nil
+        AppDelegate.installPresentation()
+        let presenter = try XCTUnwrap(AppMenu.presenter, "without it Shortcut mode, Engine and the Home ⋯ button do nothing")
+        XCTAssertNil(presenter.activeMenu())
+        var chosen: String?
+        let menu = ContextMenu()
+        menu.addItem(ContextMenuItem("Hold", handler: { chosen = "hold" }))
+        menu.addItem(ContextMenuItem("Double-tap", handler: { chosen = "doubleTap" }))
+        menu.performActionForItem(at: 1)
+        XCTAssertEqual(chosen, "doubleTap", "a native menu runs the item's handler")
+        presenter.closeAll()
+    }
+
     func testSettingsPickerFiltersByFullIDAndChoosesTheOnlyMatch() throws {
         var chosen: [String] = []
         let picker = SettingsPickerController(title: "Model", options: ["saved/model", "openai/gpt-5-mini", "anthropic/claude-sonnet-5.5", "openai/gpt-5-mini"].map { .init(id: $0, title: $0) }, selectedID: "saved/model", copy: Self.pickerCopy) {

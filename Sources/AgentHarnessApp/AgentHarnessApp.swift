@@ -17,9 +17,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationDidFinishLaunching(_ notification: Notification) {
+    @MainActor
+    static func installPresentation() {
         installLegacyPresentationAdapters()
+        SettingsMenuPresenter.install()
+    }
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
+            AppDelegate.installPresentation()
             AppPresence.noteLaunch()
             SettingsTheme.updateScale(NSScreen.main?.backingScaleFactor)
         }

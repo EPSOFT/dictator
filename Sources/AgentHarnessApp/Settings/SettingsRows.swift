@@ -1783,6 +1783,44 @@ enum SettingsMenu {
     }
 }
 
+@MainActor
+enum SettingsMenuPresenter {
+    private static weak var shown: ContextMenu?
+
+    static func install() {
+        AppMenu.presenter = (
+            activeMenu: { nil },
+            present: { menu, event, view, _ in
+                MainActor.assumeIsolated {
+                    present(menu, event: event, in: view)
+                }
+            },
+            closeAll: {
+                MainActor.assumeIsolated {
+                    shown?.cancelTracking()
+                }
+            },
+            keepOpen: {}
+        )
+    }
+
+    static func present(_ menu: ContextMenu, event: NSEvent, in view: NSView) {
+        guard !menu.isShown else { return }
+        menu.isShown = true
+        shown = menu
+        defer {
+            menu.isShown = false
+            shown = nil
+        }
+        if event.type == .rightMouseDown || event.type == .rightMouseUp || view.window == nil {
+            NSMenu.popUpContextMenu(menu, with: event, for: view)
+            return
+        }
+        let below = NSPoint(x: 0, y: view.isFlipped ? view.bounds.height + 4 : -4)
+        menu.popUp(positioning: nil, at: below, in: view)
+    }
+}
+
 final class SettingsChoiceView: View, SettingsAccessoryUpdating {
     private static func widths(_ options: [String]) -> [CGFloat] {
         return options.map { option in
