@@ -510,7 +510,7 @@
 "homePage.telegram.will.ask.you.to.allow.dictator" = "Telegram از شما اجازهٔ دسترسی Dictator را می‌خواهد.";
 "homePage.the.agent.is.paused.until.it.can.reach" = "عامل تا زمان دسترسی دوباره به هوش مصنوعی متوقف است. گفتگوها، حافظه و رایانهٔ عامل دست‌نخورده‌اند.";
 "homePage.the.agent.is.ready" = "عامل آماده است";
-"homePage.the.agent.runs.in.its.own.linux.vm" = "عامل در ماشین مجازی Linux اختصاصی خودش اجرا می‌شود%1$@. کلیدها در دسته‌کلید این Mac می‌مانند و اقدامات Telegram و Mac از مجوزهای شما پیروی می‌کنند.";
+"homePage.the.agent.runs.in.its.own.linux.vm" = "عامل در ماشین مجازی لینوکس خودش اجرا می‌شود%1$@. دیکتاتور کلیدهای ارائه‌دهندگان مدل را در دسته‌کلید این مک ذخیره می‌کند. اقدامات تلگرام و مک تابع مجوزهای شما هستند.";
 "homePage.the.agent.s.disk.and.chat.sessions.are" = "دیسک عامل و نشست‌های گفتگو حذف می‌شوند و اجرای بعدی از ماشین مجازی پاک شروع می‌شود. این کار برگشت‌پذیر نیست.";
 "homePage.the.agent.starts.on.its.own.when.its" = "عامل پس از آماده شدن رایانه خودکار شروع می‌شود. می‌توانید پنجره را ببندید.";
 "homePage.the.agent.stops.answering.in.telegram.until.you" = "عامل تا زمان اتصال دوباره در Telegram پاسخ نمی‌دهد.";
@@ -650,7 +650,7 @@
 "permissionPages.the.agent.is.asking.for" = "عامل درخواست می‌کند";
 "permissionPages.turn.on" = "روشن کردن…";
 "permissionPages.value" = "مقدار";
-"permissionPages.values.stay.in.your.keychain.and.reach.the" = "مقادیر در دسته‌کلید می‌مانند و به‌صورت متغیر محیطی در ~/.harness/secrets.env به ماشین مجازی می‌رسند. Dictator آن‌ها را در همهٔ داده‌های ارسالی به مدل با [secret NAME] جایگزین می‌کند تا به درخواست‌های هوش مصنوعی نشت نکنند.";
+"permissionPages.values.stay.in.your.keychain.and.reach.the" = "دیکتاتور اسرار را در دسته‌کلید مک ذخیره می‌کند. اسراری که با ماشین مجازی به اشتراک می‌گذارید در ~/.harness/secrets.env در دسترس‌اند. دیکتاتور در درخواست‌ها و پاسخ‌های مدل، تطابق‌های دقیق شش نویسه یا بیشتر را می‌پوشاند. مقادیر کوتاه، کدگذاری‌شده یا چندپاره همچنان ممکن است به مدل برسند یا در پاسخ دیده شوند.";
 "pluginsPage.accessibility.off" = "دسترس‌پذیری خاموش";
 "pluginsPage.add.folder" = "افزودن پوشه…";
 "pluginsPage.add.key" = "افزودن کلید…";
@@ -930,7 +930,7 @@
 "settingsTips.keep.a.reading.list.of.the.links.i" = "«فهرستی از پیوندهایی که باز می‌کنم نگه دار» هم کار می‌کند؛ واکنشی هر پیوند وب بازشده در Telegram را یادداشت می‌کند.";
 "settingsTips.keep.in.the.menu.bar.only.takes.dictator" = "«فقط در نوار منو» Dictator را از Dock خارج می‌کند. وقتی عامل به شما نیاز دارد پنجره خودکار باز می‌شود.";
 "settingsTips.keys.by.name" = "کلیدها با نام";
-"settingsTips.keys.you.give.the.agent.stay.in.this" = "کلیدهای عامل در دسته‌کلید این Mac می‌مانند و در همهٔ داده‌های ارسالی به مدل با جای‌نگهدار عوض می‌شوند.";
+"settingsTips.keys.you.give.the.agent.stay.in.this" = "ابزارهای ماشین مجازی به اسراری که با آن به اشتراک گذاشته‌اید دسترسی دارند. دیکتاتور مقادیر دقیق شش نویسه یا بیشتر را در درخواست‌ها و پاسخ‌های مدل می‌پوشاند. نسخه‌های کدگذاری‌شده ممکن است به مدل برسند.";
 "settingsTips.learn.from.how.i.use.telegram.in.memory" = "یادگیری از نحوهٔ استفاده از Telegram در حافظه، زمان باز کردن گفتگوها و قابلیت‌ها را بدون متن پیام‌ها ثبت می‌کند تا عامل عادت‌هایتان را یاد بگیرد.";
 "settingsTips.learns.from.mistakes" = "یادگیری از اشتباه‌ها";
 "settingsTips.learns.your.routines" = "یادگیری عادت‌های شما";

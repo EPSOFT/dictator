@@ -1986,7 +1986,7 @@
 "lockdown.disabled.automations" = "خودکارسازی‌ها، قلاب‌ها، پایش‌ها، زمان‌بندی‌ها، /loop و /goal اجرا نمی‌شوند";
 "lockdown.disabled.internet" = "ماشین مجازی اینترنت ندارد؛ فقط اتصال به مدل برقرار است";
 "lockdown.disabled.commands" = "فرمان‌های ماشین مجازی پیش از اجرا تأیید می‌خواهند";
-"lockdown.disabled.secrets" = "داده‌های محرمانه به ماشین مجازی فرستاده نمی‌شوند";
+"lockdown.disabled.secrets" = "در حالت قفل، دیکتاتور ارسال اسرار به ماشین مجازی را متوقف می‌کند";
 "lockdown.disabled.services" = "Gmail، تماس تلفنی، کنترل Mac، سرورهای MCP و اسکریپت‌های Mac، رندر و Claude Code خاموش‌اند";
 "lockdown.disabled.web" = "جستجو و دریافت صفحه‌های وب خاموش‌اند";
 "lockdown.disabled.telegram" = "عامل در Telegram فقط می‌تواند بخواند؛ ارسال، ویرایش و حذف ممکن نیست";
@@ -2304,3 +2304,4 @@
 "diagnostic.macCalendar.googleSpan" = "تقویم گوگل فقط همین نوبت انتخاب‌شده را تغییر می‌دهد. برای تغییر نوبت‌های بعدی، تقویم مک را انتخاب کنید.";
 "calendar.mac.removeLocation" = "حذف مکان";
 "calendar.mac.removeDescription" = "حذف توضیحات";
+"modelResponse.eventTooLarge" = "مدل بخشی از پاسخ را با حجمی بیش از حد مجاز فرستاد.";

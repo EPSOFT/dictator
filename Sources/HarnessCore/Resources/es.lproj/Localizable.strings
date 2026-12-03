@@ -1986,7 +1986,7 @@
 "lockdown.disabled.automations" = "No se ejecutan automatizaciones, acciones automáticas, seguimientos, horarios, /loop ni /goal";
 "lockdown.disabled.internet" = "La MV no tiene internet; solo se permite la conexión del modelo";
 "lockdown.disabled.commands" = "Los comandos de la MV piden permiso antes de ejecutarse";
-"lockdown.disabled.secrets" = "Los secretos no se transfieren a la MV";
+"lockdown.disabled.secrets" = "El modo de aislamiento impide que Dictator exporte secretos a la máquina virtual";
 "lockdown.disabled.services" = "Gmail, llamadas, control del Mac, servidores MCP y scripts del Mac, renderizado y Claude Code están desactivados";
 "lockdown.disabled.web" = "La búsqueda y la descarga web están desactivadas";
 "lockdown.disabled.telegram" = "El agente solo puede leer en Telegram; no puede enviar, editar ni eliminar";
@@ -2304,3 +2304,4 @@
 "diagnostic.macCalendar.googleSpan" = "Google Calendar solo puede modificar la aparición seleccionada. Elige el calendario del Mac para cambiar los eventos futuros.";
 "calendar.mac.removeLocation" = "Eliminar la ubicación";
 "calendar.mac.removeDescription" = "Eliminar la descripción";
+"modelResponse.eventTooLarge" = "El modelo envió un evento de respuesta demasiado grande.";

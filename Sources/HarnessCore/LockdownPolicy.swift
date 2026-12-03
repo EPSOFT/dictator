@@ -11,7 +11,7 @@ public enum LockdownPolicy {
         "Automations, hooks, watches, schedules, /loop and /goal don't run",
         "The VM has no internet; only the model connection gets out",
         "Commands in the VM ask before they run",
-        "Secrets aren't passed into the VM",
+        "Lockdown Mode stops Dictator from exporting secrets to the VM",
         "Gmail, phone calls, Mac control, Mac MCP servers, Mac scripts, rendering and Claude Code are off",
         "Web search and fetch are off",
         "The agent can only read in Telegram; no sending, editing or deleting",

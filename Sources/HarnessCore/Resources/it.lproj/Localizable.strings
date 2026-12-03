@@ -1986,7 +1986,7 @@
 "lockdown.disabled.automations" = "Automazioni, azioni automatiche, monitoraggi, pianificazioni, /loop e /goal non vengono eseguiti";
 "lockdown.disabled.internet" = "La VM non ha internet; è consentita solo la connessione al modello";
 "lockdown.disabled.commands" = "I comandi nella VM chiedono conferma prima dell’esecuzione";
-"lockdown.disabled.secrets" = "I segreti non vengono trasferiti alla VM";
+"lockdown.disabled.secrets" = "In modalità di isolamento Dictator sospende l’esportazione dei segreti nella macchina virtuale";
 "lockdown.disabled.services" = "Gmail, chiamate, controllo del Mac, server MCP e script del Mac, rendering e Claude Code sono disattivati";
 "lockdown.disabled.web" = "Ricerca e recupero di pagine web sono disattivati";
 "lockdown.disabled.telegram" = "L’agente può solo leggere in Telegram; non può inviare, modificare o eliminare";
@@ -2304,3 +2304,4 @@
 "diagnostic.macCalendar.googleSpan" = "Google Calendar può modificare solo l’occorrenza selezionata. Scegli il calendario del Mac per modificare gli eventi futuri.";
 "calendar.mac.removeLocation" = "Rimuovi il luogo";
 "calendar.mac.removeDescription" = "Rimuovi la descrizione";
+"modelResponse.eventTooLarge" = "Il modello ha inviato un frammento di risposta troppo grande.";

@@ -1986,7 +1986,7 @@
 "lockdown.disabled.automations" = "Автоматизації, обробники, спостереження, розклади, /loop і /goal не запускаються";
 "lockdown.disabled.internet" = "ВМ не має доступу до інтернету; доступне лише з’єднання з моделлю";
 "lockdown.disabled.commands" = "Команди у ВМ потребують підтвердження перед запуском";
-"lockdown.disabled.secrets" = "Секрети не передаються у ВМ";
+"lockdown.disabled.secrets" = "У режимі ізоляції Dictator припиняє передачу секретів у ВМ";
 "lockdown.disabled.services" = "Gmail, дзвінки, керування Mac, MCP-сервери й скрипти Mac, рендеринг і Claude Code вимкнено";
 "lockdown.disabled.web" = "Пошук і завантаження вебсторінок вимкнено";
 "lockdown.disabled.telegram" = "Агент може лише читати в Telegram; надсилання, редагування й видалення недоступні";
@@ -2304,3 +2304,4 @@
 "diagnostic.macCalendar.googleSpan" = "Google Календар може змінити лише вибране повторення. Для зміни наступних подій виберіть календар Mac.";
 "calendar.mac.removeLocation" = "Видалити місце";
 "calendar.mac.removeDescription" = "Видалити опис";
+"modelResponse.eventTooLarge" = "Модель надіслала завеликий фрагмент відповіді.";

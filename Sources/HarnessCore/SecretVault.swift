@@ -175,6 +175,17 @@ public final class SecretVault {
         return lines.joined(separator: "\n") + (lines.isEmpty ? "" : "\n")
     }
 
+    func modelResponseRedactor() -> ModelResponseRedactor? {
+        condition.lock()
+        let patterns = cachedLocked().patterns
+        condition.unlock()
+        guard !patterns.isEmpty else { return nil }
+        let entries = patterns.flatMap { name, needles in
+            needles.map { (needle: $0, replacement: Data("[secret \(name)]".utf8)) }
+        }
+        return ModelResponseRedactor(patterns: SecretRedactionPatterns(entries: entries))
+    }
+
     public func redact(_ data: Data) -> Data {
         condition.lock()
         let patterns = cachedLocked().patterns

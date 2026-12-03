@@ -510,7 +510,7 @@
 "homePage.telegram.will.ask.you.to.allow.dictator" = "Telegram will ask you to allow Dictator.";
 "homePage.the.agent.is.paused.until.it.can.reach" = "The agent is paused until it can reach its AI again. Your chats, memory and the agent's computer are untouched.";
 "homePage.the.agent.is.ready" = "The agent is ready";
-"homePage.the.agent.runs.in.its.own.linux.vm" = "The agent runs in its own Linux VM%1$@. Keys stay in this Mac's Keychain; Telegram and Mac actions follow your permissions.";
+"homePage.the.agent.runs.in.its.own.linux.vm" = "The agent runs in its own Linux VM%1$@. Dictator stores model provider keys in this Mac’s Keychain. Telegram and Mac actions follow your permissions.";
 "homePage.the.agent.s.disk.and.chat.sessions.are" = "The agent's disk and chat sessions are removed, and the next run starts from a clean VM. This can't be undone.";
 "homePage.the.agent.starts.on.its.own.when.its" = "The agent starts on its own when its computer is ready. You can close this window.";
 "homePage.the.agent.stops.answering.in.telegram.until.you" = "The agent stops answering in Telegram until you connect again.";
@@ -650,7 +650,7 @@
 "permissionPages.the.agent.is.asking.for" = "The agent is asking for";
 "permissionPages.turn.on" = "Turn On…";
 "permissionPages.value" = "Value";
-"permissionPages.values.stay.in.your.keychain.and.reach.the" = "Values stay in your Keychain and reach the VM as environment variables in ~/.harness/secrets.env. Dictator replaces them with [secret NAME] in everything sent to the model, so they can't leak into AI requests.";
+"permissionPages.values.stay.in.your.keychain.and.reach.the" = "Dictator stores secrets in your Mac’s Keychain. Secrets shared with the VM are available in ~/.harness/secrets.env. In model requests and replies, Dictator masks literal matches of six or more characters. Short, encoded or split values can still reach the model or appear in a reply.";
 "pluginsPage.accessibility.off" = "Accessibility off";
 "pluginsPage.add.folder" = "Add Folder…";
 "pluginsPage.add.key" = "Add Key…";
@@ -930,7 +930,7 @@
 "settingsTips.keep.a.reading.list.of.the.links.i" = "“Keep a reading list of the links I open” works too: a hook notes every web link you open in Telegram.";
 "settingsTips.keep.in.the.menu.bar.only.takes.dictator" = "Keep in the menu bar only takes Dictator out of the Dock. The window opens by itself when the agent needs you.";
 "settingsTips.keys.by.name" = "Keys by name";
-"settingsTips.keys.you.give.the.agent.stay.in.this" = "Keys you give the agent stay in this Mac's Keychain. They are replaced with a placeholder in everything sent to the AI model.";
+"settingsTips.keys.you.give.the.agent.stay.in.this" = "Secrets shared with the VM are available to its tools. Dictator masks literal values of six or more characters in model requests and replies. Encoded copies can still reach the model.";
 "settingsTips.learn.from.how.i.use.telegram.in.memory" = "Learn from how I use Telegram, in Memory, notes which chats and features you open and when, never message text, so the agent learns your routines.";
 "settingsTips.learns.from.mistakes" = "Learns from mistakes";
 "settingsTips.learns.your.routines" = "Learns your routines";

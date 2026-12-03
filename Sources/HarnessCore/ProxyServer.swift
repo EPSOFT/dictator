@@ -14,6 +14,11 @@ public final class ProxyServer {
         journal.log("llm", line)
     }
 
+    private func redactedText(_ text: String) -> String {
+        guard let secrets else { return text }
+        return String(decoding: secrets.redact(Data(text.utf8)), as: UTF8.self)
+    }
+
     public func keepChatGPTWarm(while active: @escaping () -> Bool) {
         guard config.provider == "chatgpt" else {
             return
@@ -418,6 +423,8 @@ public final class ProxyServer {
                 writer.respondJSON(status: 403, ["error": ["message": "the harness has no model key in this mode", "type": "harness_policy"]])
                 return
             }
+            writer.modelResponseRedactor = secrets?.modelResponseRedactor()
+            defer { writer.finishModelResponse() }
             handleLLM(request, key: llmKey, writer: writer)
         } else {
             journal.log("proxy", "blocked unknown route \(request.method) \(path)")
@@ -822,11 +829,11 @@ public final class ProxyServer {
                 monitor.note(LocalModelHealth.noModel(provider: provider))
             }
             if isCompletion || result.status >= 400 {
-                journal.log("llm", "← \(result.status) \(result.bytes) bytes in \(String(format: "%.1f", Date().timeIntervalSince(started)))s\(result.error.map { " error: \(HarnessMessage.diagnostic($0))" } ?? "")\(result.errorText.map { ": " + String(decoding: secrets?.redact(Data($0.utf8)) ?? Data($0.utf8), as: UTF8.self).replacingOccurrences(of: "\n", with: " ") } ?? "")")
+                journal.log("llm", "← \(result.status) \(result.bytes) bytes in \(String(format: "%.1f", Date().timeIntervalSince(started)))s\(result.error.map { " error: \(HarnessMessage.diagnostic($0))" } ?? "")\(result.errorText.map { ": " + redactedText($0).replacingOccurrences(of: "\n", with: " ") } ?? "")")
             }
             if result.status == 400, isCompletion, let object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] {
                 let fields = object.filter { $0.key != "messages" && $0.key != "tools" }.map { "\($0.key)=\($0.value)" }.sorted().joined(separator: " ").replacingOccurrences(of: "\n", with: " ")
-                journal.log("llm", "rejected request settings: \(fields.prefix(600))")
+                journal.log("llm", "rejected request settings: \(redactedText(fields).prefix(600))")
             }
             if result.status == 401 {
                 journal.log("llm", "the provider rejected the model key; store the right one with: agent-harness secret set llm")
@@ -858,7 +865,7 @@ public final class ProxyServer {
         let translator = ResponsesStreamTranslator(streaming: chat["stream"] as? Bool ?? false, model: chat["model"] as? String ?? "", outputLimit: ResponsesStreamTranslator.outputLimit(maxTokens: ((chat["max_tokens"] ?? chat["max_completion_tokens"]) as? NSNumber)?.intValue), loopGuard: true)
         let started = Date()
         let result = UpstreamFetcher.fetch(upstream, writer: writer, mode: .translate(translator), idleTimeout: ProxyServer.apiIdleTimeout)
-        journal.log("llm", "← \(result.status) \(result.bytes) bytes in \(String(format: "%.1f", Date().timeIntervalSince(started)))s through /responses\(result.errorText.map { ": " + String(decoding: secrets?.redact(Data($0.utf8)) ?? Data($0.utf8), as: UTF8.self).replacingOccurrences(of: "\n", with: " ") } ?? "")")
+        journal.log("llm", "← \(result.status) \(result.bytes) bytes in \(String(format: "%.1f", Date().timeIntervalSince(started)))s through /responses\(result.errorText.map { ": " + redactedText($0).replacingOccurrences(of: "\n", with: " ") } ?? "")")
         if result.status == 401 {
             journal.log("llm", "the provider rejected the model key; store the right one with: agent-harness secret set llm")
         }
@@ -1012,7 +1019,7 @@ public final class ProxyServer {
             loopCuts.record(loopFingerprint)
         }
         if isCompletion || result.status >= 400 {
-            journal.log("llm", "← ChatGPT \(result.status) \(result.bytes) bytes in \(String(format: "%.1f", Date().timeIntervalSince(started)))s\(translating.map { $0.streaming ? ", streamed" : ", not streamed" } ?? "")\(upstream.value(forHTTPHeaderField: ProxyServer.turnStateHeader) != nil ? ", same route" : "")\(ProxyServer.timing(result, translating))\(result.errorText.map { ": " + $0.replacingOccurrences(of: "\n", with: " ") } ?? "")")
+            journal.log("llm", "← ChatGPT \(result.status) \(result.bytes) bytes in \(String(format: "%.1f", Date().timeIntervalSince(started)))s\(translating.map { $0.streaming ? ", streamed" : ", not streamed" } ?? "")\(upstream.value(forHTTPHeaderField: ProxyServer.turnStateHeader) != nil ? ", same route" : "")\(ProxyServer.timing(result, translating))\(result.errorText.map { ": " + redactedText($0).replacingOccurrences(of: "\n", with: " ") } ?? "")")
         }
     }
 }

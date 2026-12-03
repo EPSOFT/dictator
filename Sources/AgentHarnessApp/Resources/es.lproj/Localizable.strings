@@ -510,7 +510,7 @@
 "homePage.telegram.will.ask.you.to.allow.dictator" = "Telegram pedirá que permitas Dictator.";
 "homePage.the.agent.is.paused.until.it.can.reach" = "El agente está en pausa hasta recuperar su IA. Tus chats, memoria y equipo del agente se conservan.";
 "homePage.the.agent.is.ready" = "El agente está listo";
-"homePage.the.agent.runs.in.its.own.linux.vm" = "El agente usa su propia MV Linux%1$@. Las claves quedan en el Llavero del Mac; las acciones de Telegram y Mac siguen tus permisos.";
+"homePage.the.agent.runs.in.its.own.linux.vm" = "El agente se ejecuta en su propia máquina virtual Linux%1$@. Dictator guarda las claves de los proveedores de modelos en el Llavero de este Mac. Las acciones de Telegram y del Mac respetan tus permisos.";
 "homePage.the.agent.s.disk.and.chat.sessions.are" = "Se eliminan el disco y las sesiones del agente. La próxima ejecución comienza con una MV limpia. No se puede deshacer.";
 "homePage.the.agent.starts.on.its.own.when.its" = "El agente se inicia solo cuando su equipo está listo. Puedes cerrar esta ventana.";
 "homePage.the.agent.stops.answering.in.telegram.until.you" = "El agente deja de responder en Telegram hasta que vuelvas a conectar.";
@@ -650,7 +650,7 @@
 "permissionPages.the.agent.is.asking.for" = "El agente solicita";
 "permissionPages.turn.on" = "Activar…";
 "permissionPages.value" = "Valor";
-"permissionPages.values.stay.in.your.keychain.and.reach.the" = "Los valores quedan en el Llavero y llegan a la MV como variables en ~/.harness/secrets.env. Dictator los sustituye por [secret NAME] en todo lo enviado al modelo para que no se filtren a solicitudes de IA.";
+"permissionPages.values.stay.in.your.keychain.and.reach.the" = "Dictator guarda los secretos en el Llavero del Mac. Los que se comparten con la máquina virtual están en ~/.harness/secrets.env. En las solicitudes y respuestas del modelo, Dictator oculta las coincidencias literales de seis caracteres o más. Los valores cortos, codificados o divididos aún pueden llegar al modelo o aparecer en una respuesta.";
 "pluginsPage.accessibility.off" = "Accesibilidad desactivada";
 "pluginsPage.add.folder" = "Añadir carpeta…";
 "pluginsPage.add.key" = "Añadir clave…";
@@ -930,7 +930,7 @@
 "settingsTips.keep.a.reading.list.of.the.links.i" = "«Guarda una lista de enlaces que abro» crea un disparador para cada enlace web abierto en Telegram.";
 "settingsTips.keep.in.the.menu.bar.only.takes.dictator" = "Solo en la barra de menús quita Dictator del Dock. La ventana se abre sola cuando el agente te necesita.";
 "settingsTips.keys.by.name" = "Claves por nombre";
-"settingsTips.keys.you.give.the.agent.stay.in.this" = "Las claves quedan en el Llavero del Mac. Se sustituyen por un marcador en todo lo enviado al modelo.";
+"settingsTips.keys.you.give.the.agent.stay.in.this" = "Las herramientas de la máquina virtual pueden acceder a los secretos compartidos con ella. Dictator oculta los valores literales de seis caracteres o más en las solicitudes y respuestas del modelo. Las copias codificadas pueden llegar al modelo.";
 "settingsTips.learn.from.how.i.use.telegram.in.memory" = "Aprender de cómo uso Telegram registra qué chats y funciones abres y cuándo, nunca el texto, para aprender tus rutinas.";
 "settingsTips.learns.from.mistakes" = "Aprende de los errores";
 "settingsTips.learns.your.routines" = "Aprende tus rutinas";

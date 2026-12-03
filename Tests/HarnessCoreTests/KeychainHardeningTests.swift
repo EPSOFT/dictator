@@ -57,6 +57,52 @@ final class KeychainPinningTests: XCTestCase {
         return path
     }
 
+    func testModelResponseMasksVaultValuesBeforeTheGuestReceivesThem() throws {
+        let vault = SecretVault(store: SecretStore(service: service, keychainPath: try makeKeychain("model-replies")))
+        let secret = "canary/quoted\"value"
+        let masked = "[secret API_TOKEN]"
+        try vault.set("API_TOKEN", value: secret)
+        let proxy = ProxyServer(config: .default, llmKey: "test-key", agentAPIKey: "guest-key", journal: Journal(url: nil), usageURL: nil, secrets: vault)
+        UpstreamFetcher.protocolClasses = [StubProtocol.self]
+        defer { UpstreamFetcher.protocolClasses = nil }
+        let post = "POST /llm/v1/chat/completions HTTP/1.1\r\nContent-Length: 2\r\n\r\n{}"
+        for status in [200, 400] {
+            let body = try JSONSerialization.data(withJSONObject: ["text": "echo " + secret])
+            StubProtocol.respond = { _ in (status, ["Content-Type": "application/json", "Content-Length": String(body.count)], body) }
+            let reply = exchange(post, serve: proxy.serve)
+            XCTAssertTrue(reply.head.hasPrefix("HTTP/1.1 \(status)"))
+            XCTAssertEqual(try JSONSerialization.jsonObject(with: Data(reply.body.utf8)) as? [String: String], ["text": "echo " + masked])
+        }
+
+        func event(_ delta: [String: Any], finish: String? = nil) -> Data {
+            ResponsesStreamTranslator.sse(["choices": [["index": 0, "delta": delta, "finish_reason": finish as Any]]])
+        }
+        let stream = event(["content": "safe can", "reasoning_content": "canary/"])
+            + event(["content": "ary/quoted\"value", "reasoning_content": "quoted\"value"])
+            + event(["content": " partial can"], finish: "stop") + Data("data: [DONE]\n\n".utf8)
+        StubProtocol.respond = { _ in (200, ["Content-Type": "text/event-stream"], stream) }
+        let reply = exchange(post, serve: proxy.serve)
+        var content = ""
+        var reasoning = ""
+        for line in reply.body.components(separatedBy: "\n") where line.hasPrefix("data: ") && line != "data: [DONE]" {
+            let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(line.dropFirst(6).utf8)) as? [String: Any])
+            let choice = try XCTUnwrap((object["choices"] as? [[String: Any]])?.first)
+            let delta = try XCTUnwrap(choice["delta"] as? [String: Any])
+            content += delta["content"] as? String ?? ""
+            reasoning += delta["reasoning_content"] as? String ?? ""
+        }
+        XCTAssertEqual(content, "safe " + masked + " partial can")
+        XCTAssertEqual(reasoning, masked)
+        XCTAssertTrue(reply.body.hasSuffix("data: [DONE]\n\n"))
+
+        let redactor = try XCTUnwrap(vault.modelResponseRedactor())
+        var scrubbed = Data()
+        let plain = Data(("π " + secret + " can").utf8)
+        for byte in plain { scrubbed.append(redactor.feed(Data([byte]))) }
+        scrubbed.append(redactor.finish())
+        XCTAssertEqual(String(decoding: scrubbed, as: UTF8.self), "π " + masked + " can")
+    }
+
     private func security(_ arguments: [String]) -> Int32 {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/security")

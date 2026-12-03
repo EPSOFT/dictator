@@ -299,6 +299,7 @@ public final class HTTPRequestReader {
 public final class SocketWriter {
     private let fd: Int32
     private let lock = NSLock()
+    var modelResponseRedactor: ModelResponseRedactor?
     public private(set) var failed = false
 
     public init(fd: Int32) {
@@ -317,7 +318,18 @@ public final class SocketWriter {
         return probe.revents & Int16(POLLHUP | POLLERR | POLLNVAL) != 0
     }
 
+    func finishModelResponse() {
+        if let redactor = modelResponseRedactor {
+            writeRaw(redactor.finish())
+            modelResponseRedactor = nil
+        }
+    }
+
     public func write(_ data: Data) {
+        writeRaw(modelResponseRedactor?.feed(data) ?? data)
+    }
+
+    private func writeRaw(_ data: Data) {
         lock.lock()
         defer { lock.unlock() }
         guard !failed, !data.isEmpty else { return }
@@ -341,11 +353,12 @@ public final class SocketWriter {
         for (name, value) in headers where !skipped.contains(name.lowercased()) {
             head += "\(name): \(value)\r\n"
         }
-        if let contentLength {
+        modelResponseRedactor?.eventStream = headers.contains { $0.0.lowercased() == "content-type" && $0.1.lowercased().hasPrefix("text/event-stream") }
+        if let contentLength, modelResponseRedactor == nil {
             head += "Content-Length: \(contentLength)\r\n"
         }
         head += "Connection: close\r\n\r\n"
-        write(Data(head.utf8))
+        writeRaw(Data(head.utf8))
     }
 
     public func respond(status: Int, contentType: String, body: Data) {

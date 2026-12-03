@@ -510,7 +510,7 @@
 "homePage.telegram.will.ask.you.to.allow.dictator" = "Telegram запитає дозвіл для Dictator.";
 "homePage.the.agent.is.paused.until.it.can.reach" = "Агента призупинено, поки він не отримає доступ до ШІ. Чати, пам’ять і комп’ютер агента збережено.";
 "homePage.the.agent.is.ready" = "Агент готовий";
-"homePage.the.agent.runs.in.its.own.linux.vm" = "Агент працює у власній ВМ з Linux%1$@. Ключі залишаються у В’язці ключів Mac, а дії в Telegram і на Mac підкоряються вашим дозволам.";
+"homePage.the.agent.runs.in.its.own.linux.vm" = "Агент працює у власній ВМ Linux%1$@. Dictator зберігає ключі постачальників моделей у В’язці ключів цього Mac. Дії в Telegram і на Mac обмежено вашими дозволами.";
 "homePage.the.agent.s.disk.and.chat.sessions.are" = "Диск агента й сеанси чатів буде видалено. Наступний запуск почнеться з чистої ВМ. Це не можна скасувати.";
 "homePage.the.agent.starts.on.its.own.when.its" = "Агент запуститься сам, коли комп’ютер буде готовий. Можна закрити вікно.";
 "homePage.the.agent.stops.answering.in.telegram.until.you" = "Агент припинить відповідати в Telegram до повторного підключення.";
@@ -650,7 +650,7 @@
 "permissionPages.the.agent.is.asking.for" = "Агент запитує";
 "permissionPages.turn.on" = "Увімкнути…";
 "permissionPages.value" = "Значення";
-"permissionPages.values.stay.in.your.keychain.and.reach.the" = "Значення залишаються у В’язці ключів і передаються до ВМ як змінні середовища в ~/.harness/secrets.env. Dictator замінює їх на [secret NAME] в усьому, що надсилається моделі, щоб вони не потрапили до запитів до ШІ.";
+"permissionPages.values.stay.in.your.keychain.and.reach.the" = "Dictator зберігає секрети у В’язці ключів Mac. Секрети, передані у ВМ, доступні у ~/.harness/secrets.env. У запитах до моделі та її відповідях Dictator приховує точні збіги довжиною від шести символів. Коротке, закодоване або розділене на частини значення може потрапити до моделі чи з’явитися у відповіді.";
 "pluginsPage.accessibility.off" = "Доступність вимкнено";
 "pluginsPage.add.folder" = "Додати папку…";
 "pluginsPage.add.key" = "Додати ключ…";
@@ -930,7 +930,7 @@
 "settingsTips.keep.a.reading.list.of.the.links.i" = "«Веди список посилань, які я відкриваю» створить обробник для кожного вебпосилання, відкритого в Telegram.";
 "settingsTips.keep.in.the.menu.bar.only.takes.dictator" = "Режим «Лише в смузі меню» прибирає Dictator з Dock. Вікно відкривається саме, коли агенту потрібна ваша участь.";
 "settingsTips.keys.by.name" = "Ключі за назвою";
-"settingsTips.keys.you.give.the.agent.stay.in.this" = "Ключі агента залишаються у В’язці ключів Mac. В усьому, що надсилається ШІ, вони замінюються заповнювачем.";
+"settingsTips.keys.you.give.the.agent.stay.in.this" = "Інструменти ВМ мають доступ до переданих у неї секретів. Dictator приховує точні значення довжиною від шести символів у запитах до моделі та її відповідях. Закодовані копії можуть потрапити до моделі.";
 "settingsTips.learn.from.how.i.use.telegram.in.memory" = "Налаштування навчання в «Пам’ять» записує, які чати й функції ви відкриваєте й коли, без тексту повідомлень, щоб агент вивчав звички.";
 "settingsTips.learns.from.mistakes" = "Навчається на помилках";
 "settingsTips.learns.your.routines" = "Вивчає ваші звички";
