@@ -16,6 +16,12 @@ embed_compiler() {
   local service="$1/Contents/XPCServices/LoomCompileService.xpc"
   mkdir -p "$service/Contents/MacOS"
   cp "$BIN_DIR/LoomCompileService" "$service/Contents/MacOS/"
+  mkdir -p "$service/Contents/Resources"
+  for resources in LoomTelegram_LoomTelegram Loom_LoomCompiler Loom_LoomUI; do
+    [ -d "$BIN_DIR/$resources.bundle" ] || { echo "Missing $resources.bundle for LoomCompileService" >&2; exit 1; }
+    rm -rf "$service/Contents/Resources/$resources.bundle"
+    cp -R "$BIN_DIR/$resources.bundle" "$service/Contents/Resources/"
+  done
   sed -e 's/$(EXECUTABLE_NAME)/LoomCompileService/g' -e 's/$(PRODUCT_BUNDLE_IDENTIFIER)/org.telegram.Dictator.LoomCompile/g' \
       -e 's/$(PRODUCT_NAME)/LoomCompileService/g' -e 's/$(MACOSX_DEPLOYMENT_TARGET)/14.0/g' \
       "$COMPILER_DIR/Info.plist" > "$service/Contents/Info.plist"
