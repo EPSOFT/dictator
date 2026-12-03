@@ -744,7 +744,7 @@
 "pluginsPage.search.apps.services.and.add.ons" = "جستجوی برنامه‌ها، سرویس‌ها و افزونه‌ها";
 "pluginsPage.services" = "سرویس‌ها · %1$@";
 "pluginsPage.services.707" = "سرویس‌ها";
-"pluginsPage.services.run.inside.the.vm.with.an.api" = "سرویس‌های Google را در مرورگر متصل کنید. کلیدهای API مورد نیاز سایر سرویس‌ها را در Dictator وارد کنید.";
+"pluginsPage.services.run.inside.the.vm.with.an.api" = "سرویس‌ها در ماشین مجازی اجرا می‌شوند و کلیدهای API خود را از متغیرهای محیطی می‌خوانند. نسخه‌های کدگذاری‌شده ممکن است به مدل برسند. برنامه‌هایی که از طریق مرورگر وارد حساب می‌شوند در زبانهٔ برنامه‌ها هستند.";
 "pluginsPage.set.all" = "تنظیم همه";
 "pluginsPage.set.up.the.vm.first" = "ابتدا ماشین مجازی را تنظیم کنید";
 "pluginsPage.sets.add.only.servers.you.trust" = " %1$@ را تنظیم می‌کند. فقط سرورهای مورداعتماد را اضافه کنید.";

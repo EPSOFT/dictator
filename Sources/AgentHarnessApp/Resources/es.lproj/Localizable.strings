@@ -744,7 +744,7 @@
 "pluginsPage.search.apps.services.and.add.ons" = "Buscar apps, servicios y complementos";
 "pluginsPage.services" = "Servicios · %1$@";
 "pluginsPage.services.707" = "Servicios";
-"pluginsPage.services.run.inside.the.vm.with.an.api" = "Conecta los servicios de Google en el navegador. Si un servicio requiere claves de API, añádelas en Dictator.";
+"pluginsPage.services.run.inside.the.vm.with.an.api" = "Los servicios se ejecutan en la máquina virtual y leen sus claves de API del entorno. Las copias codificadas pueden llegar al modelo. Las apps que usan el navegador para iniciar sesión están en la pestaña Apps.";
 "pluginsPage.set.all" = "Aplicar a todas";
 "pluginsPage.set.up.the.vm.first" = "Configura primero la MV";
 "pluginsPage.sets.add.only.servers.you.trust" = " Define %1$@. Añade solo servidores de confianza.";
