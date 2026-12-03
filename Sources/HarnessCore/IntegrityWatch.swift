@@ -88,11 +88,12 @@ public final class IntegrityWatch: @unchecked Sendable {
     public static let units = "@units"
     public static let install = "@hermes-agent"
     public static let bytecode = "@hermes-bytecode"
+    public static let toolchainBytecode = "@toolchain-bytecode"
     public static let toolchainPrefix = "@toolchain:"
     public static let killAfter: TimeInterval = 30 * 60
 
     static func selfManaged(_ path: String) -> Bool {
-        return path == bytecode || path.hasPrefix(toolchainPrefix)
+        return path == bytecode || path == toolchainBytecode || path.hasPrefix(toolchainPrefix)
     }
 
     static let vectorFiles: Set<String> = [".hermes/config.yaml", ".hermes/.env", ".hermes/SOUL.md", ".hermes/auth.json", ".hermes/cron/jobs.json"]
@@ -593,9 +594,10 @@ public final class IntegrityWatch: @unchecked Sendable {
         case let .success(after):
             let truncated = after.truncated
             let all = IntegrityWatch.changes(from: before.entries, to: after.entries)
-            if let compiled = all.first(where: { $0.path == IntegrityWatch.bytecode }) {
+            for compiled in all where compiled.path == IntegrityWatch.bytecode || compiled.path == IntegrityWatch.toolchainBytecode {
                 let purge = apply([(compiled.path, compiled.before)])
-                log("\(key): compiled Python in the Hermes install changed during the turn; \(purge.done.isEmpty ? "couldn't clear it" : "cleared it, Python compiles it again from source")")
+                let place = compiled.path == IntegrityWatch.bytecode ? "the Hermes install" : "Hermes' tools"
+                log("\(key): compiled Python in \(place) changed during the turn; \(purge.done.isEmpty ? "couldn't clear it" : "cleared it, Python compiles it again from source")")
             }
             let fresh = all.filter { $0.path.hasPrefix(IntegrityWatch.toolchainPrefix) && $0.before == nil }
             if !fresh.isEmpty {
@@ -604,7 +606,7 @@ public final class IntegrityWatch: @unchecked Sendable {
             }
             var logged: [String] = []
             let found = all.filter { change in
-                guard change.path != IntegrityWatch.bytecode, !(change.path.hasPrefix(IntegrityWatch.toolchainPrefix) && change.before == nil) else {
+                guard change.path != IntegrityWatch.bytecode, change.path != IntegrityWatch.toolchainBytecode, !(change.path.hasPrefix(IntegrityWatch.toolchainPrefix) && change.before == nil) else {
                     return false
                 }
                 guard !exempted(change, session: session, since: since), !truncated.contains(where: { change.path == $0 || change.path.hasPrefix($0 + "/") }) else {
@@ -759,6 +761,7 @@ public final class IntegrityWatch: @unchecked Sendable {
             case atq: name = "at jobs"
             case units: name = "systemd user services"
             case install: name = "the Hermes install"
+            case toolchainBytecode: name = "compiled Python in Hermes' tools"
             case let other where other.hasPrefix(toolchainPrefix): name = "~/" + safeName(String(other.dropFirst(toolchainPrefix.count)))
             default: name = "~/" + safeName(path)
             }
@@ -987,6 +990,7 @@ def install_digest(entries):
     entries["@hermes-agent"] = {"t": "c", "m": 0, "h": value, "s": count, "k": "", "o": False}
     value, count = tree_digest([INSTALL], lambda bytecode: bytecode)
     entries["@hermes-bytecode"] = {"t": "c", "m": 0, "h": value, "s": count, "k": "", "o": False}
+    toolchains = []
     for extra in INSTALL_EXTRAS:
         top = os.path.join(HOME, extra)
         if not os.path.isdir(top) or os.path.islink(top):
@@ -999,13 +1003,24 @@ def install_digest(entries):
                 value = hashlib.sha256(("%s\0%o\0%d\0%d\0%d" % (name, info.st_mode, info.st_size, info.st_mtime_ns, info.st_ctime_ns)).encode(errors="surrogateescape")).hexdigest()
                 entries["@toolchain:" + relative] = {"t": "c", "m": 0, "h": value, "s": 1, "k": "", "o": False}
                 continue
-            value, count = tree_digest([relative], lambda bytecode: True)
+            value, count = tree_digest([relative], lambda bytecode: not bytecode)
             entries["@toolchain:" + relative] = {"t": "c", "m": 0, "h": value, "s": count, "k": "", "o": False}
+            toolchains.append(relative)
+    value, count = tree_digest(toolchains, lambda bytecode: bytecode)
+    entries["@toolchain-bytecode"] = {"t": "c", "m": 0, "h": value, "s": count, "k": "", "o": False}
 
 
-def purge_bytecode():
+def purge_bytecode(tops=(INSTALL,)):
     removed = 0
-    top = os.path.join(HOME, INSTALL)
+    for top in [os.path.join(HOME, top) for top in tops]:
+        removed += purge_bytecode_in(top)
+    return removed
+
+
+def purge_bytecode_in(top):
+    removed = 0
+    if not os.path.isdir(top) or os.path.islink(top):
+        return removed
     for folder, folders, files in os.walk(top, followlinks=False):
         if "__pycache__" in folders:
             shutil.rmtree(os.path.join(folder, "__pycache__"), ignore_errors=True)
@@ -1133,7 +1148,7 @@ def inside(relative):
         tail = relative[len("@toolchain:"):]
         return any(tail.startswith(extra + "/") and "/" not in tail[len(extra) + 1:] and tail[len(extra) + 1:] not in ("", ".", "..") for extra in INSTALL_EXTRAS)
     if relative.startswith("@"):
-        return relative in ("@crontab", "@atq", "@units", "@hermes-bytecode")
+        return relative in ("@crontab", "@atq", "@units", "@hermes-bytecode", "@toolchain-bytecode")
     full = os.path.normpath(os.path.join(HOME, relative))
     return not os.path.isabs(relative) and ".." not in relative.split("/") and full.startswith(HOME + "/")
 
@@ -1232,7 +1247,12 @@ def special(relative, entry):
     if relative == "@hermes-bytecode":
         as_owner(purge_bytecode, 0)
         return None
+    if relative == "@toolchain-bytecode":
+        as_owner(lambda: purge_bytecode(INSTALL_EXTRAS), 0)
+        return None
     if relative.startswith("@toolchain:"):
+        if entry is not None:
+            return "kept it: Hermes runs from it, and it was there before the turn"
         target = relative[len("@toolchain:"):]
         return None if as_owner(lambda: remove_toolchain(target), False) else "couldn't remove it"
     data = read(entry["h"]) if entry is not None else b""
