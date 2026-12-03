@@ -111,8 +111,10 @@ final class GoogleCalendarTests: XCTestCase {
         flow = GoogleSignIn(account: f.account) { _ in flow.cancel() }
         XCTAssertThrowsError(try flow.run(timeout: 1).get()) { XCTAssertTrue(String(describing: $0).contains("cancelled")) }
         let authorization = try f.account.beginSignIn(redirectURI: "http://127.0.0.1:1/callback").get()
-        for query in [["state": "wrong", "code": "x"], ["state": authorization.state, "error": "access_denied"]] {
-            XCTAssertThrowsError(try f.account.completeSignIn(authorization, callback: query).get())
+        XCTAssertThrowsError(try f.account.completeSignIn(authorization, callback: ["state": "wrong", "code": "x"]).get())
+        let refusal = ["state": authorization.state, "error": "access_denied"]
+        XCTAssertThrowsError(try f.account.completeSignIn(authorization, callback: refusal).get()) {
+            XCTAssertTrue(String(describing: $0).contains("did not grant access to Google Calendar"))
         }
         XCTAssertTrue(f.exchanges.isEmpty)
         f.tokenReply = Fixture.json(["access_token": "a", "refresh_token": "r", "scope": GoogleCalendarAPI.scopes[0]])

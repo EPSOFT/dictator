@@ -2290,3 +2290,5 @@
 "diagnostic.calendar.fields" = "Specify the event fields to change.";
 "diagnostic.calendar.declined" = "The user declined the calendar change.";
 "diagnostic.calendar.unknown" = "Unknown Google Calendar tool.";
+"diagnostic.calendar.accountChanged" = "The connected Google account changed. Request the calendar change again.";
+"google.accessDenied" = "Google did not grant access to %1$@. Sign in again and allow the requested permissions.";

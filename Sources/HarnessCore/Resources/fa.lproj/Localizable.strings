@@ -2268,3 +2268,5 @@
 "diagnostic.calendar.fields" = "فیلدهای رویداد برای تغییر را مشخص کنید.";
 "diagnostic.calendar.declined" = "کاربر تغییر تقویم را نپذیرفت.";
 "diagnostic.calendar.unknown" = "ابزار تقویم Google ناشناخته است.";
+"diagnostic.calendar.accountChanged" = "حساب Google متصل تغییر کرد. دوباره درخواست تغییر تقویم را بدهید.";
+"google.accessDenied" = "Google اجازهٔ دسترسی به %1$@ را نداد. دوباره وارد شوید و مجوزهای درخواستی را تأیید کنید.";

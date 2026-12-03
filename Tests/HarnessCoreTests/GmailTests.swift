@@ -89,7 +89,7 @@ final class GmailTests: XCTestCase {
         guard case let .failure(denied) = account.completeSignIn(authorization, callback: ["state": authorization.state, "error": "access_denied"]) else {
             return XCTFail("a denied sign-in fails")
         }
-        XCTAssertTrue(denied.message.contains("cancelled"))
+        XCTAssertTrue(denied.message.contains("did not grant access to Gmail"))
         XCTAssertTrue(google.requests.isEmpty, "nothing is exchanged for a refused callback")
         XCTAssertFalse(account.isSignedIn)
     }

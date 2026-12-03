@@ -2268,3 +2268,5 @@
 "diagnostic.calendar.fields" = "Укажите поля события для изменения.";
 "diagnostic.calendar.declined" = "Пользователь отклонил изменение календаря.";
 "diagnostic.calendar.unknown" = "Неизвестный инструмент Google Календаря.";
+"diagnostic.calendar.accountChanged" = "Подключённый аккаунт Google изменился. Запросите изменение в календаре ещё раз.";
+"google.accessDenied" = "Google не предоставил доступ к %1$@. Войдите ещё раз и предоставьте запрошенные разрешения.";

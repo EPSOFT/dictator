@@ -2268,3 +2268,5 @@
 "diagnostic.calendar.fields" = "Specifica i campi dell’evento da modificare.";
 "diagnostic.calendar.declined" = "L’utente ha rifiutato la modifica al calendario.";
 "diagnostic.calendar.unknown" = "Strumento di Google Calendar sconosciuto.";
+"diagnostic.calendar.accountChanged" = "L’account Google collegato è cambiato. Richiedi di nuovo la modifica al calendario.";
+"google.accessDenied" = "Google non ha concesso l’accesso a %1$@. Accedi di nuovo e concedi le autorizzazioni richieste.";

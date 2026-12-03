@@ -193,7 +193,7 @@ public final class GoogleAccount {
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.sign.in.answer.didn.t.match.this")))
         }
         if let error = query["error"] {
-            return .failure(HarnessFailure(error == "access_denied" ? CoreL10n.message("google.the.google.sign.in.was.cancelled") : CoreL10n.message("google.google.sign.in.failed", query["error_description"] ?? error)))
+            return .failure(HarnessFailure(error == "access_denied" ? CoreL10n.message("google.accessDenied", title) : CoreL10n.message("google.google.sign.in.failed", query["error_description"] ?? error)))
         }
         guard let code = query["code"], !code.isEmpty else {
             return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.return.a.sign.in.code.try")))
