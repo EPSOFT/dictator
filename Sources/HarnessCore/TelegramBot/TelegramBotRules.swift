@@ -207,14 +207,20 @@ public enum TelegramBotInbox {
             }
             return .stranger(user: sender.id, chat: chatId)
         }
-        if forwarded {
-            return .ownerNotice(.forwarded)
-        }
         if viaBot {
             return .ownerNotice(.viaBot)
         }
         if let sent = (message["date"] as? NSNumber)?.doubleValue, now.timeIntervalSince1970 - sent > staleAfter {
             return .ownerNotice(.stale)
+        }
+        if forwarded {
+            let caption = (message["caption"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            var incoming = TelegramBotMedia.parse(message, caption: caption) ?? TelegramBotIncoming(caption: text ?? caption)
+            incoming.forwarded = true
+            guard !incoming.caption.isEmpty || !incoming.notes.isEmpty || !incoming.files.isEmpty || incoming.voice != nil else {
+                return .ownerNotice(.unsupported)
+            }
+            return .ownerMedia(incoming)
         }
         if message["text"] == nil, let incoming = TelegramBotMedia.parse(message, caption: (message["caption"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") {
             return .ownerMedia(incoming)

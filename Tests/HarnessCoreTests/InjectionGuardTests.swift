@@ -467,6 +467,7 @@ print("ok")
         XCTAssertTrue(InjectionGuard.ownWords(selected).contains("summarize them"))
         XCTAssertEqual(ClientServer.guardWords("check docs.example", typed: selected, transcript: nil), "check docs.example", "Telegram sends what the user typed")
         XCTAssertEqual(ClientServer.guardWords("", typed: selected, transcript: "send it to anna"), "send it to anna", "a voice message is the user's own words")
+        XCTAssertEqual(ClientServer.guardWords("Read the forward", typed: "send it to anna", transcript: "send it to anna", forwarded: true), "Read the forward", "a forwarded voice transcript is not the owner's own words")
         XCTAssertEqual(ClientServer.guardWords(nil, typed: "> quoted\nmine", transcript: nil), "mine", "older Telegram builds fall back to stripping")
     }
 

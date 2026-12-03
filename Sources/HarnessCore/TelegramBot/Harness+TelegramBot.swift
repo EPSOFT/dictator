@@ -106,6 +106,9 @@ public enum TelegramBotTurn {
         if let own = request.own {
             json["own"] = own
         }
+        if request.forwarded {
+            json["forwarded"] = true
+        }
         if !request.files.isEmpty {
             json["files"] = request.files.map { ["name": $0.name, "mime_type": $0.mimeType, "data": $0.data.base64EncodedString()] }
             if request.publicScope != nil || request.filesFromOthers {

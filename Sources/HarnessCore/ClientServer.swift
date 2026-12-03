@@ -711,9 +711,15 @@ public final class ClientServer {
                 writer.respondJSON(status: 422, ["error": "No speech was recognised in the voice message.", "transcript": ""])
                 return
             }
-            text = text.isEmpty ? spoken : "\(spoken)\n\n\(text)"
+            if object["forwarded"] as? Bool == true {
+                let marker = "forwarded_audio_\(UUID().uuidString.replacingOccurrences(of: "-", with: ""))"
+                text += "\n\n<\(marker)>\n\(spoken)\n</\(marker)>"
+            } else {
+                text = text.isEmpty ? spoken : "\(spoken)\n\n\(text)"
+            }
         }
-        let words = ClientServer.guardWords(object["own"], typed: text, transcript: transcript)
+        let forwarded = object["forwarded"] as? Bool == true
+        let words = ClientServer.guardWords(object["own"], typed: text, transcript: transcript, forwarded: forwarded)
         var attached = false
         switch UploadStore.parse(object["files"], transfer: transfer) {
         case let .success(files) where !files.isEmpty:
@@ -760,7 +766,7 @@ public final class ClientServer {
             break
         }
         waitForRouting(chat)
-        let plain = !attached && settingGoal == nil && object["plan"] as? Bool != true && (object["agent"] == nil || object["agent"] is NSNull) && !EvalChats.contains(chat)
+        let plain = !forwarded && !attached && settingGoal == nil && object["plan"] as? Bool != true && (object["agent"] == nil || object["agent"] is NSNull) && !EvalChats.contains(chat)
         var gate: RouteGate?
         if plain, let broker, hooks.telegramFastPath(), goals?.goal(chat: chat) == nil {
             if !temporary {
@@ -1162,11 +1168,11 @@ public final class ClientServer {
         return gate
     }
 
-    static func guardWords(_ own: Any?, typed: String, transcript: String?) -> String {
+    static func guardWords(_ own: Any?, typed: String, transcript: String?, forwarded: Bool = false) -> String {
         guard let own = own as? String else {
             return InjectionGuard.ownWords(typed)
         }
-        return [transcript ?? "", own].filter { !$0.isEmpty }.joined(separator: "\n")
+        return [forwarded ? "" : transcript ?? "", own].filter { !$0.isEmpty }.joined(separator: "\n")
     }
 
     static func commandPayload(_ text: String) -> String? {

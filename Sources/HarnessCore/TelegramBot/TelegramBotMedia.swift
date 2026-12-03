@@ -34,14 +34,16 @@ public struct TelegramBotIncoming: Equatable {
     public var voice: TelegramBotAttachment?
     public var languages: [String]
     public var album: String?
+    public var forwarded: Bool
 
-    public init(caption: String = "", notes: [String] = [], files: [TelegramBotAttachment] = [], voice: TelegramBotAttachment? = nil, languages: [String] = [], album: String? = nil) {
+    public init(caption: String = "", notes: [String] = [], files: [TelegramBotAttachment] = [], voice: TelegramBotAttachment? = nil, languages: [String] = [], album: String? = nil, forwarded: Bool = false) {
         self.caption = caption
         self.notes = notes
         self.files = files
         self.voice = voice
         self.languages = languages
         self.album = album
+        self.forwarded = forwarded
     }
 
     public var isPlainText: Bool {
@@ -53,6 +55,7 @@ public struct TelegramBotIncoming: Equatable {
         notes += part.notes
         files += part.files
         voice = voice ?? part.voice
+        forwarded = forwarded || part.forwarded
         if languages.isEmpty {
             languages = part.languages
         }
@@ -96,6 +99,7 @@ public struct TelegramBotRequest: Equatable {
     public var outsidePrivate = true
     public var command = false
     public var filesFromOthers = false
+    public var forwarded = false
 
     public init(text: String) {
         self.text = text
