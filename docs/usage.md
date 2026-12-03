@@ -21,8 +21,11 @@ unblocking a chat, a higher limit, a new MCP server, turning internet on) still 
 
 Local memory search and deduplication normalize ASCII text directly. Text with non-ASCII characters uses Unicode
 letter and number matching.
+
 Resetting an assistant conversation clears both its current goal and its last finished goal from the local goal store.
+
 After a break, recurring automations run once and resume on their original schedule. Whole-day intervals follow the local calendar.
+
 An automation that is waiting to start uses its current settings. Pausing, removing, or moving it to a later time takes effect before the next run starts. A run that has already started can still finish.
 
 ## Command line

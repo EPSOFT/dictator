@@ -22,11 +22,11 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
     activity log. `HarnessController` holds the app state; its plugin and MCP, secret and memory actions are in
     `HarnessController+Plugins.swift`, `+Secrets.swift` and `+Memory.swift`. Every view only calls the controller,
     and the controller only calls `HarnessCore`, so the same work stays reachable from chat.
+    With macOS Reduce Motion on, the Settings header changes position and scrolls to the top without animation.
   - Before pasting dictated text, Dictator checks the clipboard formats so it can restore ordinary contents afterward.
     If any item declares `org.nspasteboard.ConcealedType`, Dictator skips reading and restoring the clipboard contents.
   - During cold start, readiness polling stops when the VM has stopped and its link is no longer current.
   - Chat session mappings and run IDs are written in order so overlapping updates survive a restart.
-    With macOS Reduce Motion on, the Settings header changes position and scrolls to the top without animation.
   - `agent-harness` is the same core as a command line tool, for scripting and tests.
   - `third-party/agent-desktop` is a submodule: [agent-desktop](https://github.com/vercel-labs/agent-desktop) by Vercel
     Labs (Apache-2.0). `build.sh` builds it and ships it inside the app with its license, and the built-in Mac apps
@@ -43,7 +43,6 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
     account folder (`ai-assistant/history.json`). Voice messages are sent as audio and transcribed by the Whisper
     plugin in the VM. Whisper decodes the uploaded bytes in memory without staging a temporary audio file.
     `/new` or `/reset` starts a fresh conversation.
-    plugin in the VM. `/new` or `/reset` starts a fresh conversation.
     When Dictator hands a reply off for delivery as a separate chat message, the live turn keeps its delivery marker and releases its copy of the final reply body.
   - `AIAssistantSettingsController` is Settings → AI Assistant: status, model, provider and key, clear history and
     disconnect.
@@ -208,6 +207,7 @@ As a second layer, create a dedicated OpenRouter key with a spend limit.
 
 When recovery or a rebuild saves the working disk as a reset copy, it atomically replaces the previous copy.
 If the rename fails, Dictator stops the reset or rebuild and preserves both disks.
+
 During guest startup, Dictator moves a database aside for repair only when SQLite finds corruption.
 A database that is busy or temporarily unreadable stays in place.
 
