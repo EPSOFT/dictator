@@ -61,6 +61,32 @@ final class AddonTests: XCTestCase {
         }
     }
 
+    func testWebpageKeepsAnyURLThatAlreadyHasASchemeSoTheBrowserSelfTestPasses() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("webpage-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let file = folder.appendingPathComponent("webpage.py")
+        try HarnessPlugins.webpageScript.write(to: file, atomically: true, encoding: .utf8)
+        let selfTest = "data:text/html,<p>ready</p>"
+        XCTAssertTrue(HarnessPlugins.browser.installScript.contains("webpage \"\(selfTest)\""))
+        let cases = [
+            selfTest: selfTest,
+            "about:blank": "about:blank",
+            "file:///tmp/page.html": "file:///tmp/page.html",
+            "https://example.com/a": "https://example.com/a",
+            "http://localhost:8080/": "http://localhost:8080/",
+            "example.com/path?q=1": "https://example.com/path?q=1",
+            "localhost:8080": "https://localhost:8080",
+            "localhost:8080/admin": "https://localhost:8080/admin"
+        ]
+        let inputs = try String(decoding: JSONSerialization.data(withJSONObject: Array(cases.keys)), as: UTF8.self)
+        let program = "import json, runpy, sys\nfunctions = runpy.run_path(sys.argv[1], run_name='webpage')\nprint(json.dumps({text: functions['page_url'](text) for text in json.loads(sys.argv[2])}))"
+        let (status, output) = try run(["python3", "-c", program, file.path, inputs])
+        XCTAssertEqual(status, 0, output)
+        let results = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(output.utf8)) as? [String: String])
+        XCTAssertEqual(results, cases, "a URL with a scheme is opened as is; a bare host, with or without a port, gets https://")
+    }
+
     func testBootstrapInstallsGuidesAndTurnsOnBrowserTools() {
         let bootstrap = GuestScripts.bootstrap(config: .default, agentAPIKey: "k")
         XCTAssertTrue(bootstrap.contains("fetch \"addon-$addon.md\" \"$HOME/.harness/addon-$addon.md\""))

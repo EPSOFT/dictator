@@ -265,9 +265,14 @@ if __name__ == "__main__":
 import argparse
 import json
 import os
+import re
 import sys
 
-from playwright.sync_api import sync_playwright
+
+def page_url(text):
+    if re.match(r"^[A-Za-z][A-Za-z0-9+.-]*:", text) and not re.match(r"^[^/:?#]+:[0-9]+([/?#]|$)", text):
+        return text
+    return "https://" + text
 
 
 def main():
@@ -284,7 +289,8 @@ def main():
     parser.add_argument("--height", type=int, default=900)
     parser.add_argument("--mobile", action="store_true", help="open it as a phone")
     arguments = parser.parse_args()
-    url = arguments.url if "://" in arguments.url else "https://" + arguments.url
+    url = page_url(arguments.url)
+    from playwright.sync_api import sync_playwright
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path="/usr/bin/chromium", args=["--disable-dev-shm-usage"])
         options = {"viewport": {"width": 390, "height": 844}, "is_mobile": True, "has_touch": True, "device_scale_factor": 3} if arguments.mobile else {"viewport": {"width": arguments.width, "height": arguments.height}}
