@@ -698,7 +698,7 @@ final class MediaToolHandler: ToolHandler {
     }
 
     @discardableResult
-    private func sweep(partialsOnly: Bool = false) -> Bool {
+    func sweep(partialsOnly: Bool = false) -> Bool {
         let old = Date().addingTimeInterval(-3600)
         let keys: [URLResourceKey] = [.contentModificationDateKey, .fileSizeKey]
         guard let items = try? FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: keys) else {
