@@ -286,6 +286,27 @@ final class SettingsPagesTests: XCTestCase {
         }
     }
 
+    func testGoogleCalendarHasOneConnectButtonInAppsAndServicesBeforeStartingTheVM() throws {
+        let controller = HarnessController.preview(SettingsPagesTests.states[0].1)
+        controller.integrations = Integrations.builtIn
+        XCTAssertFalse(controller.isRunning)
+        for tab in [PluginsPageState.Tab.apps, .services] {
+            let state = PluginsPageState()
+            state.tab = tab
+            state.query = "Google Calendar"
+            var entries = SettingsEntries()
+            PluginsSettingsPage.build(&entries, controller, state, { _ in }, {})
+            let entry = try XCTUnwrap(entries.list.first { $0.stableId == AnyHashable("service.googlecalendar") })
+            let row = try XCTUnwrap(entry.make(NSSize(width: 640, height: 500)) as? SettingsRowItem)
+            XCTAssertEqual(row.title.attributedString.string, "Google Calendar")
+            XCTAssertNotNil(row.icon)
+            guard case let .primary(label, enabled, _) = row.accessory else { return XCTFail("Expected Connect") }
+            XCTAssertEqual(label, L10n.tr("homePage.connect"))
+            XCTAssertTrue(enabled)
+            XCTAssertFalse(entries.list.contains { $0.stableId == AnyHashable("service.calendar") })
+        }
+    }
+
     func testComputerCardsCollapseToTheirHeaderRow() {
         let controller = HarnessController.preview(SettingsPagesTests.states[2].1)
         controller.computerTab = .overview

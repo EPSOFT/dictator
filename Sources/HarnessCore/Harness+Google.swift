@@ -1,6 +1,19 @@
 import Foundation
 
 extension Harness {
+    public func connectGoogleCalendar() -> Result<Void, HarnessFailure> {
+        if googleCalendar.isSignedIn { return .success(()) }
+        let result = calendarSignIn.run(loginHint: gmail.credentials?.email) { self.notify(self.onGoogleChanged) }
+        return result.map { _ in () }
+    }
+
+    public func disconnectGoogleCalendar() -> Result<Void, HarnessFailure> {
+        calendarSignIn.cancel()
+        let result = googleCalendar.signOut(preserving: gmail)
+        notify(onGoogleChanged)
+        return result
+    }
+
     public func signInGmail() -> Result<GoogleCredentials, HarnessFailure> {
         journal.log("google", "opening the Google sign-in for Gmail in the browser")
         let result = gmailSignIn.run()
@@ -24,9 +37,11 @@ extension Harness {
         gmailSignIn.cancel()
     }
 
-    public func signOutGmail() {
+    @discardableResult
+    public func signOutGmail() -> Result<Void, HarnessFailure> {
         gmailSignIn.cancel()
-        gmail.signOut()
+        let result = gmail.signOut(preserving: googleCalendar)
         notify(onGoogleChanged)
+        return result
     }
 }

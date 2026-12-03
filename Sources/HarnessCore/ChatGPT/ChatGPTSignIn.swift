@@ -52,7 +52,7 @@ public final class ChatGPTLoopback {
         return "http://127.0.0.1:\(port)\(path)"
     }
 
-    public func waitForCallback(timeout: TimeInterval, cancelled: () -> Bool = { false }) -> [String: String]? {
+    public func waitForCallback(timeout: TimeInterval, cancelled: () -> Bool = { false }, complete: (([String: String]) -> Bool)? = nil) -> [String: String]? {
         let deadline = Date().addingTimeInterval(timeout)
         while Date() < deadline, !cancelled() {
             var descriptor = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
@@ -72,7 +72,7 @@ public final class ChatGPTLoopback {
                 continue
             }
             let query = ChatGPTLoopback.parse(query: request.query ?? "")
-            let succeeded = query["code"] != nil && query["error"] == nil
+            let succeeded = complete?(query) ?? (query["code"] != nil && query["error"] == nil)
             writer.respond(status: 200, contentType: "text/html; charset=utf-8", body: Data(ChatGPTLoopback.page(succeeded: succeeded, product: product).utf8))
             return query
         }

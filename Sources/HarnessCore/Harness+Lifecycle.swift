@@ -491,6 +491,9 @@ extension Harness {
             proxy.tools.register("phone", PhoneToolHandler(calls: phoneCalls) { [weak self] confirmation in
                 self?.confirmMacScript(confirmation) ?? false
             })
+            proxy.calendarTools = GoogleCalendarTools(api: GoogleCalendarAPI(account: googleCalendar), signIn: { [weak self] in
+                self?.connectGoogleCalendar() ?? .failure(HarnessFailure("Dictator is shutting down"))
+            }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
             proxy.gmailConnector = GmailConnector(isConfigured: { [weak self] in self?.gmail.isConfigured ?? false }, isSignedIn: { [weak self] in self?.gmail.isSignedIn ?? false }, signIn: { [weak self] in self?.signInGmailInBackground() })
             proxy.loops = loops
             proxy.tools.register("memory", MemoryToolHandler(memory: memory, deep: deepMemory) { [weak self] in

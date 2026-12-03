@@ -83,6 +83,7 @@ public final class ProxyServer {
     public var guardianRunner: ActionBroker?
     public var openURL: ((URL) -> Void)?
     public var chatGPT: ChatGPTAccount?
+    var calendarTools: GoogleCalendarTools?
     public var gmailConnector: GmailConnector?
     public var loops: ChatLoops? {
         didSet {
@@ -119,7 +120,7 @@ public final class ProxyServer {
 
     public var macMCP: MacMCPServers? {
         didSet {
-            tools.register("macmcp", macMCP.map { MacMCPToolHandler(servers: $0) })
+            tools.register("macmcp", macMCP.map { servers in MacMCPToolHandler(servers: servers, calendar: { [weak self] in self?.calendarTools }) })
         }
     }
 
@@ -224,7 +225,7 @@ public final class ProxyServer {
         tools.register("mac", macScripts.map { MacScriptToolHandler(scripts: $0) })
         tools.register("secrets", secrets.map { SecretToolHandler(secrets: $0, journal: journal) })
         tools.register("widgets", tasks.map { WidgetToolHandler(tasks: $0, library: widgets, journal: journal) })
-        tools.register("plugins", integrations.map { [weak self] in PluginToolHandler(integrations: $0, secrets: secrets, macMCP: { self?.macMCP }, journal: journal, openURL: { url in self?.openURL?(url) }, gmail: { self?.gmailConnector }) })
+        tools.register("plugins", integrations.map { [weak self] in PluginToolHandler(integrations: $0, secrets: secrets, macMCP: { self?.macMCP }, journal: journal, openURL: { url in self?.openURL?(url) }, gmail: { self?.gmailConnector }, calendar: { self?.calendarTools }) })
         tools.register("media", MediaToolHandler(journal: journal))
         if config.internet {
             tools.register("web", WebToolHandler(journal: journal, images: ProxyServer.imageEndpoint(config: config, llmKey: llmKey, secrets: secrets)))

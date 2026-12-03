@@ -2,6 +2,12 @@
 
 Chat commands, the command line, agents working together, and Loom widgets.
 
+## Connect Google Calendar
+
+Open **Plugins**, choose **Connect** next to **Google Calendar**, and approve calendar access in the browser. You can connect before starting the agent VM. Back in Dictator, the row shows the connected account.
+
+Ask the agent “When am I free tomorrow?” or “Move my Friday design review to 3 pm.” Dictator asks you to approve each event creation, change or deletion on your Mac. To remove access from Dictator, choose **Disconnect** in the same row.
+
 ## Chat commands
 
 Everything the Agent Harness window does can also be done from the assistant chat in Telegram, without the AI model.

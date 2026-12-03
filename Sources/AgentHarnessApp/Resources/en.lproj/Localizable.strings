@@ -744,7 +744,7 @@
 "pluginsPage.search.apps.services.and.add.ons" = "Search apps, services and add-ons";
 "pluginsPage.services" = "Services · %1$@";
 "pluginsPage.services.707" = "Services";
-"pluginsPage.services.run.inside.the.vm.with.an.api" = "Services run inside the VM with an API key. Keys stay in your Keychain and reach the VM as environment variables, never the AI model. Apps with a browser sign-in are on the Apps tab.";
+"pluginsPage.services.run.inside.the.vm.with.an.api" = "Connect Google services in your browser. For services that need API keys, add the keys in Dictator.";
 "pluginsPage.set.all" = "Set All";
 "pluginsPage.set.up.the.vm.first" = "Set up the VM first";
 "pluginsPage.sets.add.only.servers.you.trust" = " Sets %1$@. Add only servers you trust.";

@@ -95,8 +95,10 @@ public final class Harness {
     public let modelEffortStore = ModelEffortStore()
     public lazy var chatGPT: ChatGPTAccount = watching(ChatGPTAccount(store: KeychainChatGPTStore(secrets: secrets), journal: journal))
     public lazy var chatGPTSignIn = ChatGPTSignIn(account: chatGPT) { url in Harness.open(url) }
-    public lazy var gmail = GoogleAccount(service: "gmail", title: "Gmail", scopes: GmailAPI.scopes, client: { [weak self] in self.flatMap { GoogleOAuthClient.load(file: $0.paths.googleOAuth) } }, secrets: secrets, journal: journal)
+    public let gmail: GoogleAccount
     public lazy var gmailSignIn = GoogleSignIn(account: gmail) { url in Harness.open(url) }
+    public let googleCalendar: GoogleAccount
+    public let calendarSignIn: GoogleSignIn
     public let telegramAssets = TelegramAssets()
     public lazy var hermesReleases = HermesReleases(cacheURL: paths.root.appendingPathComponent("hermes-release.json"))
     public lazy var memoryModels: MemoryModelStore = {
@@ -156,6 +158,10 @@ public final class Harness {
         Harness.raiseFileLimit()
         try paths.prepare()
         self.journal = Journal(url: paths.journal)
+        let googleClient = { GoogleOAuthClient.load(file: paths.googleOAuth) }
+        gmail = GoogleAccount(service: "gmail", title: "Gmail", scopes: GmailAPI.scopes, client: googleClient, secrets: secrets, journal: journal)
+        googleCalendar = GoogleAccount(service: "googlecalendar", title: "Google Calendar", scopes: GoogleCalendarAPI.scopes, client: googleClient, secrets: secrets, journal: journal)
+        calendarSignIn = GoogleSignIn(account: googleCalendar, openURL: Harness.open)
         self.incidents = HarnessIncidents(url: paths.incidents, journal: journal)
         self.rememberedAnswers = RememberedAnswers(url: paths.root.appendingPathComponent("remembered-answers.json"), journal: journal)
         self.broker = ActionBroker(journal: journal)
@@ -265,7 +271,7 @@ public final class Harness {
         deepMemory.redact = { [vault] text in
             String(decoding: vault.redact(Data(text.utf8)), as: UTF8.self)
         }
-        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal)
+        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal) { [googleCalendar] in googleCalendar.credentials?.connectedAt }
         macMCP = MacMCPServers(url: paths.root.appendingPathComponent("mcp.json"), journal: journal, tokens: MCPTokenStore(secrets: secrets))
         macMCP.addBuiltIns()
         macMCP.caller = { [weak self] in
@@ -525,6 +531,7 @@ public final class Harness {
             self?.tasks.post(chat: chat, text: text)
             return self != nil
         }
+        googleCalendar.onSignInEnded = { [weak self] in self?.notify(self?.onGoogleChanged) }
         missions.start()
         injectionGuard.exposuresURL = paths.root.appendingPathComponent("guard-exposures.json")
     }
@@ -1218,6 +1225,9 @@ public final class Harness {
     public func installIntegration(id: String) -> Result<Void, HarnessFailure> {
         guard let plugin = integrations.find(id) else {
             return .failure(HarnessFailure("no plugin \(id)"))
+        }
+        if plugin.id == "googlecalendar" {
+            return connectGoogleCalendar()
         }
         guard widgetRunner.isAppConnected else {
             return .failure(HarnessFailure(isRunning ? "the VM isn't ready yet" : "start the agent first"))

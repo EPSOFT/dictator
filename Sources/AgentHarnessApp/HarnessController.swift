@@ -30,6 +30,11 @@ final class HarnessController {
     private(set) var isLocalModel = false
     private(set) var usesChatGPTPlan = false
     private(set) var chatGPTAccount: String?
+    private(set) var calendarAccount: String?
+    private(set) var calendarSigningIn = false
+    private(set) var calendarError: String?
+    private var calendarConnectPending = false
+    private let googleRefreshQueue = DispatchQueue(label: "Dictator.GoogleSettings", qos: .userInitiated)
     private(set) var gmailAccount: String?
     private(set) var gmailSigningIn = false
     private(set) var googleConfigured = false
@@ -1383,14 +1388,48 @@ final class HarnessController {
 
     func refreshGoogle() {
         guard let harness else { return }
-        DispatchQueue.global().async {
+        googleRefreshQueue.async {
             let email = harness.gmail.credentials.map { $0.email ?? L10n.tr("harnessController.your.google.account") }
+            let calendarEmail = harness.googleCalendar.credentials.map { $0.email ?? L10n.tr("harnessController.your.google.account") }
+            let calendar = harness.calendarSignIn.status
             let configured = harness.gmail.isConfigured
             let signingIn = harness.gmailSignIn.isRunning
             DispatchQueue.main.async {
+                self.update(\.calendarAccount, calendarEmail)
+                self.update(\.calendarSigningIn, calendar.running)
+                self.update(\.calendarError, calendar.failure?.localizedMessage)
                 self.update(\.gmailAccount, email)
                 self.update(\.googleConfigured, configured)
                 self.update(\.gmailSigningIn, signingIn)
+            }
+        }
+    }
+
+    func connectCalendar() {
+        guard let harness, !calendarSigningIn, !calendarConnectPending else { return }
+        calendarError = nil
+        calendarConnectPending = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            _ = harness.connectGoogleCalendar()
+            DispatchQueue.main.async {
+                self.calendarConnectPending = false
+                self.refreshGoogle()
+            }
+        }
+    }
+
+    func cancelCalendarSignIn() {
+        harness?.calendarSignIn.cancel()
+    }
+
+    func disconnectCalendar() {
+        guard let harness else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = harness.disconnectGoogleCalendar()
+            DispatchQueue.main.async {
+                if case let .failure(error) = result { self.message = error.localizedMessage }
+                self.calendarError = nil
+                self.refreshGoogle()
             }
         }
     }
@@ -1516,9 +1555,9 @@ final class HarnessController {
     func signOutGmail() {
         guard let harness else { return }
         DispatchQueue.global().async {
-            harness.signOutGmail()
+            let result = harness.signOutGmail()
             DispatchQueue.main.async {
-                self.message = L10n.tr("harnessController.gmail.is.disconnected.and.dictator.s.access.is")
+                if case let .failure(error) = result { self.message = error.localizedMessage }
                 self.refreshGoogle()
             }
         }

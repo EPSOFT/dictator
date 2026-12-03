@@ -744,7 +744,7 @@
 "pluginsPage.search.apps.services.and.add.ons" = "Cerca app, servizi e componenti";
 "pluginsPage.services" = "Servizi · %1$@";
 "pluginsPage.services.707" = "Servizi";
-"pluginsPage.services.run.inside.the.vm.with.an.api" = "I servizi usano chiavi API nella VM. Le chiavi restano nel Portachiavi e arrivano come variabili, mai al modello. Le app con accesso dal browser sono nella scheda App.";
+"pluginsPage.services.run.inside.the.vm.with.an.api" = "Collega i servizi Google nel browser. Se un servizio richiede chiavi API, aggiungile in Dictator.";
 "pluginsPage.set.all" = "Imposta tutti";
 "pluginsPage.set.up.the.vm.first" = "Configura prima la VM";
 "pluginsPage.sets.add.only.servers.you.trust" = " Imposta %1$@. Aggiungi solo server attendibili.";

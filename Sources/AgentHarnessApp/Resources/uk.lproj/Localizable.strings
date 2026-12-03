@@ -744,7 +744,7 @@
 "pluginsPage.search.apps.services.and.add.ons" = "Пошук застосунків, сервісів і доповнень";
 "pluginsPage.services" = "Сервіси · %1$@";
 "pluginsPage.services.707" = "Сервіси";
-"pluginsPage.services.run.inside.the.vm.with.an.api" = "Сервіси працюють у ВМ з ключем API. Ключі залишаються у В’язці ключів і передаються до ВМ як змінні середовища, оминаючи ШІ. Застосунки зі входом через браузер — на вкладці «Застосунки».";
+"pluginsPage.services.run.inside.the.vm.with.an.api" = "Підключайте сервіси Google у браузері. Якщо сервіс потребує ключів API, додайте їх у Dictator.";
 "pluginsPage.set.all" = "Для всіх";
 "pluginsPage.set.up.the.vm.first" = "Спершу налаштуйте ВМ";
 "pluginsPage.sets.add.only.servers.you.trust" = " Задає %1$@. Додавайте лише довірені сервери.";

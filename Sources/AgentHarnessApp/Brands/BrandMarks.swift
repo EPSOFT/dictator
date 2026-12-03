@@ -21,7 +21,7 @@ enum BrandMarks {
         "atlassian": "atlassian",
         "blender": "blender",
         "bluesky": "bluesky",
-        "calendar": "googlecalendar",
+        "googlecalendar": "googlecalendar",
         "cloudflare": "cloudflare",
         "discord": "discord",
         "figma": "figma",
@@ -52,7 +52,7 @@ enum BrandMarks {
     ]
 
     static let fallbacks: Set<String> = [
-        "monday", "granola", "canva", "slack", "playwright", "files", "mac-apps", "weather", "pdf",
+        "monday", "granola", "canva", "slack", "playwright", "files", "mac-apps", "weather", "pdf", "calendar",
         "toolbox", "memory", "whisper", "tinyasr", "speech", "devkit", "browser", "search", "desktop", "telegram-miniapp"
     ]
 

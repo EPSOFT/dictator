@@ -52,8 +52,10 @@ public final class Integrations {
     private var manifestCache: (stamp: [String], manifests: [PluginManifest])?
     private(set) var loads = 0
     public var onChange: (() -> Void)?
+    private let calendarConnectedAt: () -> Date?
 
-    public init(url: URL?, journal: Journal) {
+    public init(url: URL?, journal: Journal, calendarConnectedAt: @escaping () -> Date? = { nil }) {
+        self.calendarConnectedAt = calendarConnectedAt
         self.url = url
         self.journal = journal
         stored = StateFile.load(Stored.self, from: url, dates: true, journal: journal) ?? Stored()
@@ -103,7 +105,9 @@ public final class Integrations {
             return plugin
         }
         let fileIds = Set(files.map(\.id))
-        return Integrations.builtIn + files + custom.filter { !fileIds.contains($0.id) }
+        let builtIn = Integrations.builtIn
+        let builtInIds = Set(builtIn.map(\.id))
+        return builtIn + files.filter { !builtInIds.contains($0.id) } + custom.filter { !fileIds.contains($0.id) && !builtInIds.contains($0.id) }
     }
 
     public var commands: [(plugin: PluginManifest, command: PluginCommand)] {
@@ -165,6 +169,7 @@ public final class Integrations {
     }
 
     public func installedAt(_ id: String) -> Date? {
+        if id == "googlecalendar" { return calendarConnectedAt() }
         lock.lock()
         defer { lock.unlock() }
         return stored.installed[id]

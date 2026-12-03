@@ -67,7 +67,9 @@ extension ClientServer {
             guard !tools.isEmpty else {
                 return CoreL10n.tr("command.plugin.has.no.tools.yet.turn.it.on", CoreL10n.argument(target), CoreL10n.argument(target))
             }
-            return tools.map { "\($0["name"] as? String ?? ""): \($0["rule"] as? String ?? "confirm")" }.joined(separator: "\n") + "\n\nChange one with /mcp rule \(target) <tool> allow|confirm|deny."
+            let list = tools.map { "\($0["name"] as? String ?? ""): \($0["rule"] as? String ?? "confirm")" }.joined(separator: "\n")
+            if target == GoogleCalendarTools.serverID { return list }
+            return list + "\n\nChange one with /mcp rule \(target) <tool> allow|confirm|deny."
         case "rule" where arguments.count == 4:
             return toolReply("harness", "set_mac_tool_rule", ["server": target, "tool": arguments[2], "rule": arguments[3].lowercased()])
         default:

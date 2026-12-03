@@ -165,7 +165,8 @@ final class GmailTests: XCTestCase {
         try installed.write(to: file)
         XCTAssertEqual(GoogleOAuthClient.load(file: file, environment: [:])?.clientId, "id.apps.googleusercontent.com")
         XCTAssertEqual(GoogleOAuthClient.load(file: file, environment: [GoogleOAuthClient.idVariable: "dev"])?.clientId, "dev")
-        XCTAssertNil(GoogleOAuthClient.load(file: nil, environment: [:]))
+        XCTAssertEqual(GoogleOAuthClient.load(file: nil, bundledFile: file, environment: [:])?.clientId, "id.apps.googleusercontent.com")
+        XCTAssertNil(GoogleOAuthClient.load(file: nil, bundledFile: nil, environment: [:]))
         let google = FakeGoogle()
         guard case let .failure(error) = google.account(client: nil).beginSignIn(redirectURI: "http://127.0.0.1:1/callback") else {
             return XCTFail("no client, no sign-in")

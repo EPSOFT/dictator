@@ -88,6 +88,7 @@ enum PluginsSettingsPage {
         controller.refreshIntegrations()
         switch tab {
         case .apps:
+            controller.refreshGoogle()
             controller.refreshClaudeCode()
         case .services:
             controller.refreshMCP()
@@ -138,7 +139,7 @@ enum PluginsSettingsPage {
 
     @MainActor
     private static func tabTitles(_ controller: HarnessController) -> [String] {
-        let services = controller.installedIntegrations.count
+        let services = controller.installedIntegrations.count + (controller.calendarAccount == nil ? 0 : 1)
         let addOns = HarnessPlugins.all.filter { controller.installedPlugins.contains($0.id) }.count
         return [
             L10n.tr("pluginsPage.for.you"),
@@ -202,6 +203,10 @@ enum PluginsSettingsPage {
         }
         entries.block(intro)
 
+        let calendar = controller.integrations.first { $0.id == "googlecalendar" && matches(query, $0.localizedName, $0.localizedSummary) }
+        if let calendar {
+            entries.block([calendarRow(controller, calendar)])
+        }
         if showsClaudeCode {
             claudeCode(&entries, controller)
         }
@@ -225,7 +230,7 @@ enum PluginsSettingsPage {
                 invalidate()
             })])
         }
-        if connected.isEmpty && online.isEmpty && local.isEmpty && pending.isEmpty && !showsClaudeCode {
+        if connected.isEmpty && online.isEmpty && local.isEmpty && pending.isEmpty && !showsClaudeCode && calendar == nil {
             empty(&entries, query)
         }
     }
@@ -494,7 +499,8 @@ enum PluginsSettingsPage {
     @MainActor
     private static func services(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: PluginsPageState, _ query: String, _ invalidate: @escaping () -> Void) {
         let isInstalled = { (plugin: HarnessIntegration) -> Bool in
-            plugin.id == PhoneService.id ? controller.phoneConnected : controller.installedIntegrations[plugin.id] != nil
+            if plugin.id == "googlecalendar" { return controller.calendarAccount != nil }
+            return plugin.id == PhoneService.id ? controller.phoneConnected : controller.installedIntegrations[plugin.id] != nil
         }
         let visible = (controller.integrations + [PhoneService.integration]).filter { plugin in
             let installed = isInstalled(plugin)
@@ -516,6 +522,7 @@ enum PluginsSettingsPage {
             guard !items.isEmpty else { continue }
             entries.caption("category.\(category.rawValue)", category.title)
             entries.block(items.flatMap { plugin -> [SettingsRowSpec] in
+                if plugin.id == "googlecalendar" { return [calendarRow(controller, plugin)] }
                 if plugin.id == "gmail" {
                     return gmailRows(controller, plugin, state, invalidate)
                 }
@@ -647,6 +654,24 @@ enum PluginsSettingsPage {
         case .connected, .cancelled:
             return []
         }
+    }
+
+    @MainActor
+    static func calendarRow(_ controller: HarnessController, _ plugin: HarnessIntegration, id: String = "service.googlecalendar") -> SettingsRowSpec {
+        let style = ServiceStyle.of(plugin)
+        let subtitle: String
+        let accessory: SettingsAccessory
+        if let account = controller.calendarAccount {
+            subtitle = L10n.tr("settingsWindow.connected.as", L10n.argument(account))
+            accessory = .button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, controller.disconnectCalendar)
+        } else if controller.calendarSigningIn {
+            subtitle = L10n.tr("pluginsPage.finish.signing.in.with.google.in.your.browser")
+            accessory = .group([.spinner, .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, controller.cancelCalendarSignIn)])
+        } else {
+            subtitle = controller.calendarError ?? plugin.localizedSummary
+            accessory = .primary(L10n.tr("homePage.connect"), enabled: true, controller.connectCalendar)
+        }
+        return SettingsRowSpec(id, [subtitle, controller.calendarSigningIn, controller.calendarAccount != nil] as [AnyHashable], image: SettingsTheme.brand(plugin.id, style.symbol, style.color), title: plugin.localizedName, subtitle: subtitle, titleLines: 0, accessory: accessory)
     }
 
     @MainActor
@@ -851,7 +876,7 @@ struct ServiceStyle {
         case "weather": return ServiceStyle(symbol: "cloud.sun.fill", color: NSColor(red: 0.25, green: 0.70, blue: 0.95, alpha: 1), category: .everyday)
         case "phone": return ServiceStyle(symbol: "phone.fill", color: NSColor(red: 0.20, green: 0.78, blue: 0.35, alpha: 1), category: .everyday)
         case "pdf": return ServiceStyle(symbol: "doc.richtext.fill", color: SettingsColors.rose, category: .everyday)
-        case "calendar": return ServiceStyle(symbol: "calendar", color: NSColor(red: 0.26, green: 0.52, blue: 0.96, alpha: 1), category: .productivity)
+        case "calendar", "googlecalendar": return ServiceStyle(symbol: "calendar", color: NSColor(red: 0.26, green: 0.52, blue: 0.96, alpha: 1), category: .productivity)
         case "gmail": return ServiceStyle(symbol: "envelope.fill", color: NSColor(red: 0.92, green: 0.30, blue: 0.24, alpha: 1), category: .productivity)
         case "notion": return ServiceStyle(symbol: "doc.text.fill", color: NSColor(white: 0.45, alpha: 1), category: .productivity)
         case "todoist": return ServiceStyle(symbol: "checklist", color: NSColor(red: 0.89, green: 0.27, blue: 0.20, alpha: 1), category: .productivity)
@@ -994,7 +1019,7 @@ extension HarnessController {
     func isAddonInstalled(_ item: AddonItem) -> Bool {
         switch item {
         case let .vm(plugin): return installedPlugins.contains(plugin.id)
-        case let .service(plugin): return installedIntegrations[plugin.id] != nil
+        case let .service(plugin): return plugin.id == "googlecalendar" ? calendarAccount != nil : installedIntegrations[plugin.id] != nil
         case let .app(server): return mcpServers.contains { $0.id == server.id && $0.enabled && mcpErrors[$0.id] == nil }
         }
     }
@@ -1040,7 +1065,7 @@ extension HarnessController {
                 self.install(plugin)
             }
         case let .service(plugin):
-            installIntegration(plugin)
+            if plugin.id == "googlecalendar" { connectCalendar() } else { installIntegration(plugin) }
         case let .app(server):
             connectApp(server)
         }

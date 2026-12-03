@@ -6,7 +6,10 @@ extension HarnessController {
     func refreshIntegrations() {
         guard let store = harness?.integrations else { return }
         integrations = store.all
-        installedIntegrations = Dictionary(uniqueKeysWithValues: store.all.compactMap { plugin in store.installedAt(plugin.id).map { (plugin.id, $0) } })
+        installedIntegrations = Dictionary(uniqueKeysWithValues: integrations.compactMap { plugin in
+            guard plugin.id != "googlecalendar" else { return nil }
+            return store.installedAt(plugin.id).map { (plugin.id, $0) }
+        })
     }
 
     func installIntegration(_ plugin: HarnessIntegration) {

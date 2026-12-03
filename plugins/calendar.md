@@ -1,7 +1,7 @@
 ---
 id: calendar
-name: Google Calendar
-summary: Reads the user's Google Calendar (or any iCal calendar) agenda.
+name: iCal subscription
+summary: Read the agenda from a private iCal subscription URL.
 secrets:
   CALENDAR_ICS_URL: The secret iCal address of the calendar: calendar.google.com/calendar/r/settings → your calendar → Integrate calendar → Secret address in iCal format.
 ---
@@ -13,7 +13,7 @@ Read-only agenda (JSON, times in the user's time zone):
     calendar agenda --days 1 --query standup
     calendar free --date 2026-11-03 --from 9 --to 18
 
-Repeating events are expanded for daily and weekly rules. To add events, use the Mac's Calendar through mcp__mac scripts if available, or send the user an .ics file they can open.
+Repeating events are expanded for daily and weekly rules. To add or change Google events, connect Google Calendar in Dictator → Plugins.
 
 ## Setup
 

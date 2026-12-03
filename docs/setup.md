@@ -125,6 +125,12 @@ Telegram only talks to a harness signed as `org.telegram.agent-harness` by team 
 (`LocalAgentClient.serverRequirement`), so a build signed with another identity, or ad hoc, runs but can't pair with
 Telegram. Use a build signed by that team, or a Telegram Debug build with the requirement changed to your own team.
 
+### Google sign-in for distribution builds
+
+Set `DICTATOR_GOOGLE_OAUTH_CLIENT_FILE` to the path of Dictator's registered Google **Desktop app** client JSON when running `./build.sh`. Enable the Google Calendar API in that project and configure its consent screen for calendar list, event editing and availability. The build embeds the desktop client configuration in the signed app and CLI. Account tokens are obtained at sign-in and stored in the Mac Keychain. The same client serves Gmail and Calendar, which request their permissions separately.
+
+Local builds can also use the existing Gmail client configuration at `~/Library/Application Support/AgentHarness/google-oauth.json` or the `AGENT_HARNESS_GOOGLE_CLIENT_ID` and `AGENT_HARNESS_GOOGLE_CLIENT_SECRET` environment variables.
+
 ## Export source
 
 Run `scripts/export.sh <destination>` from the Dictator checkout after building its helper binaries. The exporter

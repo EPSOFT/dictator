@@ -41,6 +41,26 @@ embed_golden_decoder() {
   cp "$GOLDEN_DECODER/LICENSE" "$bundle/Contents/Resources/zstd-LICENSE"
   codesign --force --sign "$IDENTITY" --options runtime "$bundle/Contents/Helpers/dictator-unzstd"
 }
+embed_google_client() {
+  local destination="$1/Contents/Resources/google-oauth.json"
+  if [ -n "${DICTATOR_GOOGLE_OAUTH_CLIENT_FILE:-}" ]; then
+    python3 - "$DICTATOR_GOOGLE_OAUTH_CLIENT_FILE" "$destination" <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[1]) as source:
+    client = json.load(source).get("installed", {})
+if not isinstance(client.get("client_id"), str) or not client["client_id"].endswith(".apps.googleusercontent.com"):
+    sys.exit("Expected a Google desktop OAuth client in DICTATOR_GOOGLE_OAUTH_CLIENT_FILE.")
+if not isinstance(client.get("client_secret"), str) or not client["client_secret"].strip():
+    sys.exit("The Google desktop OAuth client is missing its client_secret.")
+with open(sys.argv[2], "w") as destination:
+    json.dump({key: client[key] for key in ("client_id", "client_secret")}, destination)
+PYTHON
+  else
+    rm -f "$destination"
+  fi
+}
 CLI_WORK="$(mktemp -d "$PWD/bin/.cli-build.XXXXXX")"
 trap 'rm -rf "$CLI_WORK"' EXIT
 CLI="$CLI_WORK/AgentHarnessCLI.app"
@@ -84,6 +104,7 @@ for name in agent-desktop agent-desktop-macos-helper; do
 done
 cp "$AGENT_DESKTOP_LICENSE" bin/agent-desktop-LICENSE
 mkdir -p "$CLI/Contents/Resources"
+embed_google_client "$CLI"
 for bundle in "$BIN_DIR"/*.bundle; do
   cp -R "$bundle" "$CLI/Contents/Resources/"
 done
@@ -97,6 +118,7 @@ APP="bin/Dictator.app"
 STAGED="bin/.Dictator.app"
 rm -rf "$STAGED"
 mkdir -p "$STAGED/Contents/MacOS" "$STAGED/Contents/Resources"
+embed_google_client "$STAGED"
 cp App/Info.plist "$STAGED/Contents/Info.plist"
 plutil -replace CFBundleVersion -string "$GOLDEN_BUILD" "$STAGED/Contents/Info.plist"
 embed_compiler "$STAGED"

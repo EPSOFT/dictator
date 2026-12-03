@@ -14,14 +14,14 @@ public struct GoogleOAuthClient: Equatable {
     public static let idVariable = "AGENT_HARNESS_GOOGLE_CLIENT_ID"
     public static let secretVariable = "AGENT_HARNESS_GOOGLE_CLIENT_SECRET"
 
-    public static func load(file: URL?, environment: [String: String] = ProcessInfo.processInfo.environment) -> GoogleOAuthClient? {
+    public static func load(file: URL?, bundledFile: URL? = Bundle.main.url(forResource: "google-oauth", withExtension: "json"), environment: [String: String] = ProcessInfo.processInfo.environment) -> GoogleOAuthClient? {
         if let id = environment[idVariable]?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty {
             return GoogleOAuthClient(clientId: id, clientSecret: environment[secretVariable]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         }
-        guard let file, let data = try? Data(contentsOf: file) else {
-            return nil
+        for url in [file, bundledFile].compactMap({ $0 }) {
+            if let data = try? Data(contentsOf: url), let client = parse(data) { return client }
         }
-        return parse(data)
+        return nil
     }
 
     static func parse(_ data: Data) -> GoogleOAuthClient? {
@@ -38,6 +38,7 @@ public struct GoogleOAuthClient: Equatable {
 
 public struct GoogleCredentials: Codable, Equatable {
     public var email: String?
+    public var connectedAt: Date?
     public var refreshToken: String
     public var accessToken: String?
     public var expiresAt: Date?
@@ -74,6 +75,7 @@ public final class GoogleAccount {
     private let renewing = NSLock()
     private var cached: GoogleCredentials??
     private var missingCheckedAt: Date?
+    var onSignInEnded: (() -> Void)?
     private var renewalFailedAt: Date?
 
     public init(service: String, title: String, scopes: [String], client: @escaping () -> GoogleOAuthClient?, read: @escaping () -> String?, write: @escaping (String?) throws -> Void, journal: Journal? = nil, fetch: Fetch? = nil, now: @escaping () -> Date = Date.init) {
@@ -97,6 +99,10 @@ public final class GoogleAccount {
                 try secrets.remove(account: account)
             }
         }, journal: journal)
+    }
+
+    private var missingClient: CoreL10n.Message {
+        service == "googlecalendar" ? CoreL10n.message("calendar.missingClient") : CoreL10n.message("google.sign.in.with.google.needs.a.google.oauth.client")
     }
 
     public var isConfigured: Bool {
@@ -133,10 +139,6 @@ public final class GoogleAccount {
     }
 
     private func saveLocked(_ credentials: GoogleCredentials?) throws {
-        defer {
-            cached = .some(credentials)
-            missingCheckedAt = nil
-        }
         if let credentials {
             let encoder = JSONEncoder()
             encoder.dateEncodingStrategy = .secondsSince1970
@@ -145,6 +147,7 @@ public final class GoogleAccount {
             try write(nil)
         }
         cached = .some(credentials)
+        missingCheckedAt = nil
     }
 
     public struct Authorization {
@@ -159,9 +162,9 @@ public final class GoogleAccount {
         return ChatGPTAccount.base64URL(Data(SHA256.hash(data: Data(verifier.utf8))))
     }
 
-    public func beginSignIn(redirectURI: String) -> Result<Authorization, HarnessFailure> {
+    public func beginSignIn(redirectURI: String, loginHint: String? = nil) -> Result<Authorization, HarnessFailure> {
         guard let client = client() else {
-            return .failure(HarnessFailure(CoreL10n.message("google.sign.in.with.google.needs.a.google.oauth.client")))
+            return .failure(HarnessFailure(missingClient))
         }
         let state = ChatGPTAccount.randomToken()
         let verifier = ChatGPTAccount.randomToken(bytes: 48)
@@ -174,10 +177,9 @@ public final class GoogleAccount {
             URLQueryItem(name: "code_challenge", value: GoogleAccount.challenge(verifier)),
             URLQueryItem(name: "code_challenge_method", value: "S256"),
             URLQueryItem(name: "access_type", value: "offline"),
-            URLQueryItem(name: "prompt", value: "consent"),
-            URLQueryItem(name: "include_granted_scopes", value: "true")
+            URLQueryItem(name: "prompt", value: "consent")
         ]
-        if let email = credentials?.email {
+        if let email = credentials?.email ?? loginHint {
             items.append(URLQueryItem(name: "login_hint", value: email))
         }
         var components = URLComponents(string: GoogleAccount.authorizeURL)!
@@ -186,7 +188,7 @@ public final class GoogleAccount {
         return .success(Authorization(url: components.url!, state: state, verifier: verifier, redirectURI: redirectURI, client: client))
     }
 
-    public func completeSignIn(_ authorization: Authorization, callback query: [String: String]) -> Result<GoogleCredentials, HarnessFailure> {
+    public func completeSignIn(_ authorization: Authorization, callback query: [String: String], cancelled: () -> Bool = { false }) -> Result<GoogleCredentials, HarnessFailure> {
         guard query["state"] == authorization.state else {
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.the.sign.in.answer.didn.t.match.this")))
         }
@@ -210,26 +212,32 @@ public final class GoogleAccount {
             return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.check.the.internet.connection")))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
-        guard response.status == 200, let access = object["access_token"] as? String else {
+        guard response.status == 200, let access = object["access_token"] as? String, !access.isEmpty else {
             return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.finish.the.sign.in.try.again", object["error"] as? String ?? "HTTP \(response.status)")))
         }
         lock.lock()
         defer { lock.unlock() }
-        guard let refresh = (object["refresh_token"] as? String) ?? loadLocked()?.refreshToken else {
-            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.allow.offline.access.try.again.and")))
-        }
-        let granted = (object["scope"] as? String ?? "").split(separator: " ").map(String.init)
-        let missing = scopes.filter { !granted.contains($0) }
-        guard granted.isEmpty || missing.isEmpty else {
-            return .failure(HarnessFailure(CoreL10n.message("google.needs.every.permission.on.google.s.screen.sign.in", title)))
+        guard !cancelled() else {
+            return .failure(HarnessFailure(CoreL10n.message("google.the.google.sign.in.was.cancelled")))
         }
         let email = (object["id_token"] as? String).flatMap(GoogleAccount.email(idToken:))
-        let credentials = GoogleCredentials(email: email ?? loadLocked()?.email, refreshToken: refresh, accessToken: access, expiresAt: now().addingTimeInterval(TimeInterval((object["expires_in"] as? NSNumber)?.intValue ?? 3600)), scopes: granted.isEmpty ? scopes : granted)
+        let granted = (object["scope"] as? String)?.split(separator: " ").map(String.init) ?? scopes
+        guard Set(scopes).isSubset(of: granted) else {
+            return .failure(HarnessFailure(CoreL10n.message("google.needs.every.permission.on.google.s.screen.sign.in", title)))
+        }
+        let previous = loadLocked()
+        let sameAccount = email != nil && previous?.email == email
+        guard let refresh = (object["refresh_token"] as? String) ?? (sameAccount ? previous?.refreshToken : nil), !refresh.isEmpty else {
+            return .failure(HarnessFailure(CoreL10n.message("google.google.didn.t.allow.offline.access.try.again.and")))
+        }
+        var credentials = GoogleCredentials(email: email, refreshToken: refresh, accessToken: access, expiresAt: now().addingTimeInterval(TimeInterval((object["expires_in"] as? NSNumber)?.intValue ?? 3600)), scopes: granted)
+        credentials.connectedAt = now()
         do {
             try saveLocked(credentials)
         } catch {
             return .failure(HarnessFailure(CoreL10n.message("chatGPTAccount.couldn.t.save.the.sign.in.in.the", error)))
         }
+        renewalFailedAt = nil
         journal?.log("google", "\(service): signed in")
         return .success(credentials)
     }
@@ -270,7 +278,7 @@ public final class GoogleAccount {
         }
         let used = credentials.refreshToken
         guard let client = client() else {
-            return .failure(HarnessFailure(CoreL10n.message("google.sign.in.with.google.needs.a.google.oauth.client")))
+            return .failure(HarnessFailure(missingClient))
         }
         var fields = ["grant_type": "refresh_token", "client_id": client.clientId, "refresh_token": credentials.refreshToken]
         if !client.clientSecret.isEmpty {
@@ -281,15 +289,17 @@ public final class GoogleAccount {
             return .failure(HarnessFailure(CoreL10n.message("google.couldn.t.reach.google.to.renew.the.sign.in", title)))
         }
         let object = (try? JSONSerialization.jsonObject(with: response.body)) as? [String: Any] ?? [:]
-        guard response.status == 200, let access = object["access_token"] as? String else {
+        guard response.status == 200, let access = object["access_token"] as? String, !access.isEmpty else {
             let code = object["error"] as? String ?? ""
             if code == "invalid_grant" || code == "unauthorized_client" {
                 lock.lock()
                 if loadLocked()?.refreshToken == used {
                     try? saveLocked(nil)
+                    cached = .some(nil)
                 }
                 renewalFailedAt = nil
                 lock.unlock()
+                onSignInEnded?()
                 journal?.log("google", "\(service): the sign-in ended (\(code))")
                 return .failure(HarnessFailure(CoreL10n.message("google.the.sign.in.ended.sign.in.with.google.again", title)))
             }
@@ -314,6 +324,7 @@ public final class GoogleAccount {
         do {
             try saveLocked(credentials)
         } catch {
+            cached = .some(credentials)
             journal?.log("google", "\(service): couldn't save the renewed sign-in: \(error)")
         }
         return .success(access)
@@ -325,26 +336,50 @@ public final class GoogleAccount {
         lock.unlock()
     }
 
-    public func expireAccessToken() {
+    public func expireAccessToken(rejected: String? = nil) {
         lock.lock()
         defer { lock.unlock() }
-        guard var credentials = loadLocked() else {
+        guard var credentials = loadLocked(), rejected == nil || rejected == credentials.accessToken else {
             return
         }
         credentials.accessToken = nil
         credentials.expiresAt = nil
+        cached = .some(credentials)
         try? saveLocked(credentials)
     }
 
-    public func signOut() {
+    func endSignIn(rejected token: String) throws {
+        let ended = try lock.withLock {
+            guard loadLocked()?.accessToken == token else { return false }
+            try saveLocked(nil)
+            return true
+        }
+        if ended { onSignInEnded?() }
+    }
+
+    @discardableResult
+    public func signOut(preserving other: GoogleAccount? = nil) -> Result<Void, HarnessFailure> {
+        let otherCredentials = other?.credentials
         lock.lock()
         let credentials = loadLocked()
-        try? saveLocked(nil)
+        do {
+            try saveLocked(nil)
+        } catch {
+            lock.unlock()
+            return .failure(HarnessFailure(error))
+        }
         lock.unlock()
-        if let token = credentials?.refreshToken {
-            _ = fetch(ChatGPTAccount.formRequest(GoogleAccount.revokeURL, ["token": token]))
+        let differentAccount = credentials?.email.flatMap { email in
+            otherCredentials?.email.map { email.caseInsensitiveCompare($0) != .orderedSame }
+        } ?? false
+        if otherCredentials == nil || differentAccount, let token = credentials?.refreshToken {
+            guard let response = fetch(ChatGPTAccount.formRequest(GoogleAccount.revokeURL, ["token": token])),
+                  response.status == 200 || response.status == 400 else {
+                return .failure(HarnessFailure(CoreL10n.message("google.revokeFailed", title)))
+            }
         }
         journal?.log("google", "\(service): signed out")
+        return .success(())
     }
 
     public static let notConfigured = "Sign in with Google needs a Google OAuth client. Add google-oauth.json to Dictator's settings folder, or use a Gmail app password."
@@ -358,17 +393,18 @@ public final class GoogleSignIn {
     private let lock = NSLock()
     private var running = false
     private var cancelRequested = false
+    private var failure: HarnessFailure?
 
     public init(account: GoogleAccount, openURL: @escaping (URL) -> Void) {
         self.account = account
         self.openURL = openURL
     }
 
-    public var isRunning: Bool {
-        lock.lock()
-        defer { lock.unlock() }
-        return running
+    public var status: (running: Bool, failure: HarnessFailure?) {
+        lock.withLock { (running, failure) }
     }
+
+    public var isRunning: Bool { status.running }
 
     public func cancel() {
         lock.lock()
@@ -376,7 +412,7 @@ public final class GoogleSignIn {
         lock.unlock()
     }
 
-    public func run(timeout: TimeInterval = GoogleSignIn.timeout) -> Result<GoogleCredentials, HarnessFailure> {
+    public func run(timeout: TimeInterval = GoogleSignIn.timeout, loginHint: String? = nil, stateChanged: () -> Void = {}) -> Result<GoogleCredentials, HarnessFailure> {
         lock.lock()
         guard !running else {
             lock.unlock()
@@ -384,12 +420,19 @@ public final class GoogleSignIn {
         }
         running = true
         cancelRequested = false
+        failure = nil
         lock.unlock()
-        defer {
-            lock.lock()
+        stateChanged()
+        let result = authorize(timeout: timeout, loginHint: loginHint)
+        lock.withLock {
             running = false
-            lock.unlock()
+            if case let .failure(error) = result { failure = error }
         }
+        stateChanged()
+        return result
+    }
+
+    private func authorize(timeout: TimeInterval, loginHint: String?) -> Result<GoogleCredentials, HarnessFailure> {
         let loopback: ChatGPTLoopback
         do {
             loopback = try ChatGPTLoopback(preferredPort: nil, path: GoogleAccount.callbackPath, product: account.title)
@@ -397,22 +440,30 @@ public final class GoogleSignIn {
             return .failure(HarnessFailure(error))
         }
         let authorization: GoogleAccount.Authorization
-        switch account.beginSignIn(redirectURI: loopback.redirectURI) {
+        switch account.beginSignIn(redirectURI: loopback.redirectURI, loginHint: loginHint) {
         case let .failure(error):
             return .failure(error)
         case let .success(value):
             authorization = value
         }
         openURL(authorization.url)
-        guard let query = loopback.waitForCallback(timeout: timeout, cancelled: { [weak self] in
-            guard let self else { return true }
+        let cancelled = {
             self.lock.lock()
             defer { self.lock.unlock() }
             return self.cancelRequested
-        }) else {
-            return .failure(HarnessFailure(CoreL10n.message("google.the.google.sign.in.wasn.t.finished.in.the")))
         }
-        return account.completeSignIn(authorization, callback: query)
+        var result: Result<GoogleCredentials, HarnessFailure>?
+        _ = loopback.waitForCallback(timeout: timeout, cancelled: cancelled, complete: { query in
+            let exchange = self.account.completeSignIn(authorization, callback: query, cancelled: cancelled)
+            result = exchange
+            if case .success = exchange { return true }
+            return false
+        })
+        if let result { return result }
+        if cancelled() {
+            return .failure(HarnessFailure(CoreL10n.message("google.the.google.sign.in.was.cancelled")))
+        }
+        return .failure(HarnessFailure(CoreL10n.message("google.the.google.sign.in.wasn.t.finished.in.the")))
     }
 }
 
