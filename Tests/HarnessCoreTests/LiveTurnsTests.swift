@@ -108,6 +108,21 @@ final class LiveTurnsTests: XCTestCase {
         XCTAssertFalse(lines.contains { $0["reply"] != nil })
     }
 
+    func testFollowUpRunsAfterThePreviousReplyWasPosted() throws {
+        let turns = LiveTurns()
+        let first = turns.begin(chat: "42", key: "42", clientTurn: nil, stream: nil)
+        first.finish(["reply": "ready"], state: .done)
+        first.markPosted()
+
+        let finished = expectation(description: "Follow-up completes")
+        _ = try XCTUnwrap(turns.enqueue(chat: "42", after: first.id, clientTurn: UUID().uuidString, input: ["text": "next"]) { turn, input in
+            XCTAssertEqual(input["text"] as? String, "next")
+            turn.finish(["reply": "done"], state: .done)
+            finished.fulfill()
+        })
+        wait(for: [finished], timeout: 5)
+    }
+
     func testReattachingReplaysWhatHappenedThenFollowsTheTurnLive() {
         let turns = LiveTurns()
         let live = Line()
@@ -361,6 +376,66 @@ final class LiveTurnsTests: XCTestCase {
             free.append("ran")
         }
         XCTAssertEqual(free, ["ran"], "a free chat doesn't announce anything")
+    }
+
+    func testQueuedTurnsAcceptEditsAndRemovalBeforeTheirPredecessorFinishes() throws {
+        let turns = LiveTurns()
+        let running = turns.begin(chat: "42", key: "agent", clientTurn: nil, stream: nil)
+        let ran = expectation(description: "Edited message runs")
+        let body: [String: Any] = ["text": "original", "prefix": "quote ", "suffix": " context"]
+        let first = try XCTUnwrap(turns.enqueue(chat: "42", after: running.id, clientTurn: "first", input: body) { turn, input in
+            XCTAssertEqual(input["text"] as? String, "quote edited context")
+            XCTAssertEqual(input["own"] as? String, "edited")
+            XCTAssertFalse(turn.changeInput(text: "late", revision: "three"))
+            turn.finish(["reply": "answer"], state: .done)
+            ran.fulfill()
+        })
+        let duplicate = turns.enqueue(chat: "42", after: running.id, clientTurn: "first", input: body) { _, _ in XCTFail("Duplicate delivery") }
+        XCTAssertTrue(duplicate === first)
+        let removed = try XCTUnwrap(turns.enqueue(chat: "42", after: first.id, clientTurn: "second", input: body) { _, _ in XCTFail("Removed turn ran") })
+        let skipped = expectation(description: "Removed turn settles")
+        removed.afterFinish { skipped.fulfill() }
+        XCTAssertTrue(first.changeInput(text: "edited", revision: "one"))
+        XCTAssertTrue(removed.changeInput(text: nil, revision: "two"))
+        XCTAssertEqual(first.state, .queued)
+        running.finish(["reply": "done"], state: .done)
+        wait(for: [ran, skipped], timeout: 5)
+        XCTAssertEqual(removed.state, .stopped)
+        XCTAssertTrue(first.changeInput(text: "edited", revision: "one"))
+    }
+
+    func testSocketQueueHandsOnlyTheEditedMessageToHermes() throws {
+        let hermes = FakeHermes()
+        let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
+        XCTAssertTrue(link.waitUntilReady(timeout: 5))
+        let server = ClientServer(socketURL: URL(fileURLWithPath: "/tmp/unused.sock"), hooks: ClientHooks(link: { link }), journal: Journal(url: nil))
+        let predecessor = server.liveTurns.begin(chat: "42", key: "42", clientTurn: nil, stream: nil)
+        func enqueue(_ text: String, after: String, token: String = UUID().uuidString) throws -> String {
+            let result = groupsRequest(server, "POST", "/v1/turns/queue", ["chat": "42", "client_turn": token, "stream": true, "after": after, "text": text])
+            XCTAssertEqual(result.status, 200)
+            return try XCTUnwrap(result.json["turn"] as? String)
+        }
+        let token = UUID().uuidString
+        let first = try enqueue("original prompt", after: predecessor.id, token: token)
+        XCTAssertEqual(try enqueue("original prompt", after: predecessor.id, token: token), first)
+        let second = try enqueue("obsolete prompt", after: first)
+        let third = try enqueue("final prompt", after: second)
+        let edit = groupsRequest(server, "POST", "/v1/turns/change", ["chat": "42", "turn": first, "text": "revised prompt", "revision": UUID().uuidString])
+        XCTAssertEqual(edit.json["changed"] as? Bool, true)
+        let remove = groupsRequest(server, "POST", "/v1/turns/change", ["chat": "42", "turn": second, "remove": true, "revision": UUID().uuidString])
+        XCTAssertEqual(remove.json["changed"] as? Bool, true)
+        let finished = expectation(description: "Queue drains")
+        try XCTUnwrap(server.liveTurns.turn(third)).afterFinish { finished.fulfill() }
+        predecessor.finish(["reply": "ready"], state: .done)
+        wait(for: [finished], timeout: 10)
+        let prompts = hermes.requests.filter { $0.path == "/v1/chat/completions" }.compactMap { request -> String? in
+            let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any]
+            return (object?["messages"] as? [[String: Any]])?.last?["content"] as? String
+        }
+        XCTAssertEqual(prompts.count, 2)
+        XCTAssertTrue(prompts.first?.contains("revised prompt") == true)
+        XCTAssertTrue(prompts.last?.contains("final prompt") == true)
+        XCTAssertEqual(server.liveTurns.turn(second)?.state, .stopped)
     }
 
     func testTheMessageStreamNamesItsTurnAndTheTurnCanBeListedAndReattached() throws {

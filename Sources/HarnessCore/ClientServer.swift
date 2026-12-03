@@ -249,6 +249,7 @@ public final class ClientServer {
             }
             let phaseReady = (status["phase"] as? String).map { $0 == HarnessPhase.ready.rawValue } ?? true
             status["ready"] = phaseReady && (hooks.link()?.isReady ?? false)
+            status["editableTurnQueue"] = true
             status["appConnected"] = broker?.isAppConnected ?? false
             let features = (groups != nil ? ClientServer.features : []) + (transfer != nil ? [FileTransfer.feature] : [])
             if !features.isEmpty {
@@ -355,291 +356,38 @@ public final class ClientServer {
                 writer.respondJSON(status: 400, ["error": "expected {\"chat\": <id>, \"text\": <message>} or an \"audio\" field"])
                 return
             }
-            hooks.messageArriving()
-            let temporary = object["temporary"] as? Bool == true
-            if !temporary, let title = (object["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
-                hooks.noteTitle(chat, String(title.prefix(80)))
-            }
-            var text = (object["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-            var transcript: String?
-            if object["audio"] is String || object["audio"] is [String: Any] {
-                guard case let .success(found) = FileTransfer.payload(object["audio"], transfer: transfer), let audio = found else {
-                    writer.respondJSON(status: 400, ["error": "audio must be base64 or a transferred file"])
-                    return
-                }
-                switch hooks.transcribe(audio, object["languages"] as? [String] ?? []) {
-                case let .success(value):
-                    transcript = value.text
-                    journal.log("client", "chat \(chat): voice message transcribed (\(value.text.count) chars, \(value.language ?? "unknown language"))")
-                case let .failure(error):
-                    writer.respondJSON(status: 422, ["error": error.message])
-                    return
-                }
-                let spoken = transcript ?? ""
-                guard !spoken.isEmpty else {
-                    writer.respondJSON(status: 422, ["error": "No speech was recognised in the voice message.", "transcript": ""])
-                    return
-                }
-                text = text.isEmpty ? spoken : "\(spoken)\n\n\(text)"
-            }
-            let words = ClientServer.guardWords(object["own"], typed: text, transcript: transcript)
-            var attached = false
-            switch UploadStore.parse(object["files"], transfer: transfer) {
-            case let .success(files) where !files.isEmpty:
-                attached = true
-                guard let uploads else {
-                    writer.respondJSON(status: 422, ["error": "This version of Dictator can't receive files."])
-                    return
-                }
-                let stored = files.map { uploads.add(name: $0.name, mimeType: $0.mimeType, data: $0.data) }
-                journal.log("client", "chat \(chat): \(stored.count) attachment(s), \(stored.reduce(0) { $0 + $1.data.count }) bytes")
-                let fromOthers = object["files_from"] as? String == UploadStore.fromOthers
-                let briefs = fromOthers ? [:] : MediaAnalyzer.briefs(stored)
-                if !briefs.isEmpty {
-                    journal.log("client", "chat \(chat): Mac Vision summarized \(briefs.count) attachment(s)")
-                }
-                let note = fromOthers ? UploadStore.othersNote(stored) : UploadStore.note(stored, briefs: briefs)
-                text = text.isEmpty ? note : "\(text)\n\n\(note)"
-            case .success:
-                break
-            case let .failure(error):
-                writer.respondJSON(status: 413, ["error": error.message])
+            handleMessage(object, chat: chat, writer: .socket(writer))
+        case ("POST", "/v1/turns/queue"):
+            guard let input = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
+                  let chat = ClientServer.chatId(input["chat"]), let after = input["after"] as? String,
+                  let token = input["client_turn"] as? String, UUID(uuidString: token) != nil,
+                  input["stream"] as? Bool == true, let text = input["text"] as? String,
+                  !text.isEmpty, request.body.count <= 2 * 1024 * 1024 else {
+                writer.respondJSON(status: 400, ["error": "Invalid queued message"])
                 return
             }
-            guard !text.isEmpty else {
-                writer.respondJSON(status: 400, ["error": "expected {\"chat\": <id>, \"text\": <message>} or an \"audio\" field"])
+            guard let turn = liveTurns.enqueue(chat: chat, after: after, clientTurn: token, input: input, run: { [self] turn, input in
+                handleMessage(input, chat: chat, writer: .deferred(turn))
+            }) else {
+                writer.respondJSON(status: 409, ["error": "Queue locally"])
                 return
             }
-            let goalCommand = GoalCommand.parse(text)
-            let goalContext = GoalCommand.context(text)
-            var settingGoal: (condition: String, turns: Int, seconds: Int)?
-            switch goalCommand {
-            case let .set(condition, turns, seconds)? where !temporary && goals != nil:
-                settingGoal = (condition, turns, seconds)
-            case .some:
-                let reply = temporary ? ChatGoals.temporaryRefusal : goalReply(goalCommand!, chat: chat)
-                if object["stream"] as? Bool == true {
-                    writer.writeHead(status: 200, headers: [("Content-Type", "application/x-ndjson")], contentLength: nil)
-                    writer.writeLine(["reply": reply])
-                } else {
-                    writer.respondJSON(status: 200, ["reply": reply])
-                }
-                return
-            case nil:
-                break
-            }
-            waitForRouting(chat)
-            let plain = !attached && settingGoal == nil && object["plan"] as? Bool != true && (object["agent"] == nil || object["agent"] is NSNull) && !EvalChats.contains(chat)
-            var gate: RouteGate?
-            if plain, let broker, hooks.telegramFastPath(), goals?.goal(chat: chat) == nil {
-                if !temporary {
-                    noteLanguage(text, chat: chat, broker: broker)
-                }
-                let builtIn = TelegramFastPath.intent(text) ?? TelegramVocabulary.instantUnread(text)
-                let learned = builtIn == nil ? phrasebookIntent(text, chat: chat) : nil
-                if let intent = builtIn ?? learned?.intent {
-                    if !(intent.isBare && mayAnswer(.answer(intent), text: text, names: []) == nil), answerFromTelegram(intent, chat: chat, broker: broker, transcript: transcript, stream: object["stream"] as? Bool == true, writer: writer, sortedBy: learned == nil ? nil : ClientServer.phrasebookLabel, temporary: temporary) {
-                        if !temporary, let learned {
-                            phrasebook?.used(learned.key)
-                        }
-                        return
-                    }
-                } else if object["stream"] as? Bool == true, PlanMode.task(text) == nil {
-                    if let names = routeCandidate(text, chat: chat) {
-                        gate = routeAlongside(text, names: names, chat: chat, broker: broker, temporary: temporary)
-                    }
-                } else if let routed = routedDecision(text, chat: chat), case let .answer(intent) = routed.decision, answerFromTelegram(intent, chat: chat, broker: broker, transcript: transcript, stream: object["stream"] as? Bool == true, writer: writer, sortedBy: routed.model, temporary: temporary, learning: (text, routed.names)) {
-                    return
-                }
-            }
-            let ownText = PlanMode.task(text) ?? settingGoal?.condition ?? ClientServer.commandPayload(text) ?? text
-            var planning = object["plan"] as? Bool == true
-            if let task = PlanMode.task(text) {
-                planning = true
-                text = task
-            }
-            if planning {
-                journal.log("client", "chat \(chat): plan request")
-                text = PlanMode.prompt(text)
-            } else if let expanded = pluginPrompt(text) {
-                journal.log("client", "chat \(chat): plugin command \(text.split(separator: " ").first ?? "")")
-                text = expanded
-            }
-            var agentChat: String?
-            var goalAgent: Int?
-            var lane = hooks.lane(text, nil)
-            if let reference = object["agent"], !(reference is NSNull) {
-                guard let agent = agents?.find(reference) else {
-                    writer.respondJSON(status: 404, ["error": "This agent was removed."])
-                    return
-                }
-                lane = hooks.lane(text, agent)
-                text = agent.prompt(text)
-                agentChat = agent.chatKey
-                goalAgent = agent.id
-                agents?.noteConversation(chat, for: agent.id)
-            }
-            if let settingGoal, let goals, !temporary {
-                let goal = goals.set(chat: chat, key: agentChat ?? chat, agent: goalAgent, condition: settingGoal.condition, turns: settingGoal.turns, seconds: settingGoal.seconds)
-                goals.userMessage(chat: chat, text: settingGoal.condition)
-                text = ChatGoals.directive(goal) + goalContext
-            } else if !temporary, goals?.goal(chat: chat) != nil {
-                goals?.userMessage(chat: chat, text: text)
-            }
-            guard let link = hooks.link() else {
-                var body: [String: Any] = ["error": "The agent isn't running. Start it in Dictator."]
-                if let transcript {
-                    body["transcript"] = transcript
-                }
-                writer.respondJSON(status: 503, body)
+            writer.respondJSON(status: 200, turn.json)
+        case ("POST", "/v1/turns/change"):
+            guard let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
+                  let chat = ClientServer.chatId(object["chat"]), let id = object["turn"] as? String,
+                  let revision = object["revision"] as? String, UUID(uuidString: revision) != nil,
+                  let turn = liveTurns.turn(id), turn.chat == chat else {
+                writer.respondJSON(status: 404, ["error": "Unknown queued turn"])
                 return
             }
-            journal.log("client", "chat \(chat): \(temporary ? "temporary " : "")message (\(text.count) chars)")
-            let modelHealth = hooks.localModel()
-            if let modelHealth, !modelHealth.reachable, object["stream"] as? Bool != true {
-                journal.log("client", "chat \(chat): \(LocalModelHealth.name(modelHealth.provider)) isn't ready (\(modelHealth.kind.rawValue))")
-                var body: [String: Any] = ["error": modelHealth.message ?? "The model isn't ready.", "model": modelHealth.json]
-                if let transcript {
-                    body["transcript"] = transcript
-                }
-                writer.respondJSON(status: 503, body)
+            let text = object["text"] as? String
+            guard object["remove"] as? Bool == true || text?.isEmpty == false else {
+                writer.respondJSON(status: 400, ["error": "Expected text or remove"])
                 return
             }
-            if object["stream"] as? Bool == true {
-                writer.writeHead(status: 200, headers: [("Content-Type", "application/x-ndjson")], contentLength: nil)
-                let key = agentChat ?? chat
-                let turn = liveTurns.begin(chat: chat, key: key, clientTurn: object["client_turn"] as? String, stream: writer)
-                writer.writeLine(turn.header)
-                if let transcript {
-                    turn.emit(["transcript": transcript])
-                }
-                if hooks.updating(), agentChat == nil, !EvalChats.contains(chat), !temporary, let pending = hooks.pending {
-                    journal.log("client", "chat \(chat): Dictator is updating the agent; the message waits for it")
-                    _ = pending.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id)
-                    turn.finish(["reply": ClientServer.updatingReply], state: .saved)
-                    return
-                }
-                if let modelHealth, !modelHealth.reachable {
-                    let saved = agentChat == nil && !EvalChats.contains(chat) && !temporary && hooks.pending != nil
-                    journal.log("client", "chat \(chat): \(LocalModelHealth.name(modelHealth.provider)) isn't ready (\(modelHealth.kind.rawValue))\(saved ? "; the message waits for it" : "")")
-                    if saved {
-                        _ = hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id)
-                        turn.finish(["reply": ClientServer.modelWaitReply(modelHealth)], state: .saved)
-                    } else {
-                        turn.finish(["error": modelHealth.message ?? "The model isn't ready."], state: .failed)
-                    }
-                    return
-                }
-                let send: ([String: Any]) -> Void
-                if let gate {
-                    gate.attach { line in turn.emit(line) }
-                    send = { line in gate.send(line) }
-                } else {
-                    send = { line in turn.emit(line) }
-                }
-                let evaluating = EvalChats.contains(chat)
-                let pendingId = agentChat == nil && !evaluating && !temporary ? hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id, answering: true) : nil
-                let asked = Date()
-                var firstText = true
-                let toolsUsed = ChatGoalTools()
-                link.noteUserWords(chat: key, words)
-                do {
-                    let reply = try link.message(chat: key, text: text, memoryText: ownText, remember: agentChat == nil && !evaluating, record: object["record"] as? Bool ?? true, history: ChatTurn.list(object["history"]), lane: lane, temporary: temporary, onDelta: { delta in
-                        if firstText {
-                            firstText = false
-                            self.journal.log("client", "chat \(chat): first text after \(String(format: "%.1f", Date().timeIntervalSince(asked)))s")
-                        }
-                        send(["delta": delta])
-                    }, onProgress: { progress in
-                        toolsUsed.note(progress)
-                        send(["progress": progress])
-                    }, onQueued: { position in
-                        self.journal.log("client", "chat \(chat): waits behind \(position == 1 ? "the running turn" : "\(position - 1) other messages")")
-                        send(["queued": true, "position": position])
-                    }, onStarted: {
-                        send(["started": true])
-                    }, begins: gate.map { gate in { gate.begins() } })
-                    pendingId.map { hooks.pending?.remove($0) }
-                    if let gate, let answer = gate.agentDone() {
-                        finishDirect(answer, chat: chat, turn: turn, temporary: temporary)
-                        return
-                    }
-                    let text = LLMProviders.explain(reply.text, provider: LLMProviders.provider(id: hooks.modelInfo()["provider"] as? String ?? ""))
-                    let delivery = turn.finish(["reply": CoreL10n.diagnostic(text)], state: .done)
-                    if !temporary {
-                        goals?.turnFinished(chat: chat, reply: text, tools: toolsUsed.names)
-                    }
-                    if delivery == .attach {
-                        journal.log("client", "chat \(chat): the reply went to Telegram after it reattached")
-                    } else if delivery == .none, temporary {
-                        journal.log("client", "chat \(chat): Telegram left the temporary chat before the reply; it is dropped")
-                    } else if delivery == .none, !evaluating {
-                        journal.log("client", "chat \(chat): Telegram left before the reply; it goes to the chat when Telegram is back")
-                        turn.markPosted()
-                        hooks.postReply(chat, CoreL10n.diagnostic(text))
-                    }
-                } catch AgentLinkError.cancelled {
-                    pendingId.map { hooks.pending?.remove($0) }
-                    if let gate, let answer = gate.agentDone() {
-                        finishDirect(answer, chat: chat, turn: turn, temporary: temporary)
-                        return
-                    }
-                    turn.finish(["stopped": true], state: .stopped)
-                    goals?.turnFailed(chat: chat, error: AgentLinkError.cancelled)
-                } catch {
-                    if let gate, PendingRequests.isInterruption(error) {
-                        gate.waitForDecision(timeout: TelegramRouter.deadline)
-                    }
-                    if let gate, let answer = gate.agentDone() {
-                        pendingId.map { hooks.pending?.remove($0) }
-                        finishDirect(answer, chat: chat, turn: turn, temporary: temporary)
-                        return
-                    }
-                    journal.log("client", "chat \(chat): \(error)")
-                    if !(pendingId != nil && PendingRequests.isInterruption(error)) {
-                        goals?.turnFailed(chat: chat, error: error)
-                    }
-                    if let pendingId, PendingRequests.isInterruption(error) {
-                        journal.log("client", "chat \(chat): kept the message; it is answered when the agent is back")
-                        var reachedAgent = false
-                        if case AgentLinkError.transport? = error as? AgentLinkError {
-                            reachedAgent = true
-                        }
-                        hooks.pending?.release(pendingId, link: reachedAgent ? link.identity : nil)
-                        if let health = hooks.localModel(), !health.reachable {
-                            turn.finish(["reply": ClientServer.modelWaitReply(health)], state: .saved)
-                        } else {
-                            turn.finish(["reply": ClientServer.interruptedReply], state: .saved)
-                        }
-                        hooks.replayPending(PendingRequests.retryDelay)
-                    } else {
-                        pendingId.map { hooks.pending?.remove($0) }
-                        turn.finish(["error": HarnessMessage.text(error)], state: .failed)
-                    }
-                }
-                return
-            }
-            link.noteUserWords(chat: agentChat ?? chat, words)
-            do {
-                let reply = try link.message(chat: agentChat ?? chat, text: text, memoryText: ownText, remember: agentChat == nil, record: object["record"] as? Bool ?? true, history: ChatTurn.list(object["history"]), lane: lane, temporary: temporary)
-                var body: [String: Any] = ["reply": CoreL10n.diagnostic(LLMProviders.explain(reply.text, provider: LLMProviders.provider(id: hooks.modelInfo()["provider"] as? String ?? "")))]
-                if let transcript {
-                    body["transcript"] = transcript
-                }
-                writer.respondJSON(status: 200, body)
-            } catch let error as AgentLinkError {
-                journal.log("client", "chat \(chat): \(error)")
-                let status: Int
-                switch error {
-                case .notConnected, .agentNotReady: status = 503
-                case .transport: status = 502
-                case .agent: status = 502
-                case .cancelled: status = 499
-                }
-                writer.respondJSON(status: status, ["error": HarnessMessage.text(error)])
-            } catch {
-                writer.respondJSON(status: 500, ["error": HarnessMessage.text(error)])
-            }
+            let changed = turn.changeInput(text: text, revision: revision)
+            writer.respondJSON(status: 200, ["changed": changed])
         case ("GET", "/v1/turns"):
             let chat = request.query.flatMap { URLComponents(string: "?" + $0)?.queryItems?.first(where: { $0.name == "chat" })?.value }
             writer.respondJSON(status: 200, ["turns": liveTurns.turns(chat: chat).map(\.json)])
@@ -874,6 +622,7 @@ public final class ClientServer {
                 writer.respondJSON(status: 400, ["error": "expected {\"chat\": <id>}"])
                 return
             }
+            liveTurns.discardQueued(chat: chat)
             if let reference = object["agent"], !(reference is NSNull), let agent = agents?.find(reference) {
                 hooks.link()?.reset(chat: agent.chatKey)
             } else {
@@ -894,6 +643,294 @@ public final class ClientServer {
             writer.respondJSON(status: 200, ["ok": assets.progress(object)])
         default:
             writer.respondJSON(status: 404, ["error": "unknown route"])
+        }
+    }
+
+    private func handleMessage(_ object: [String: Any], chat: String, writer: MessageWriter) {
+        hooks.messageArriving()
+        let temporary = object["temporary"] as? Bool == true
+        if !temporary, let title = (object["title"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines), !title.isEmpty {
+            hooks.noteTitle(chat, String(title.prefix(80)))
+        }
+        var text = (object["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        var transcript: String?
+        if object["audio"] is String || object["audio"] is [String: Any] {
+            guard case let .success(found) = FileTransfer.payload(object["audio"], transfer: transfer), let audio = found else {
+                writer.respondJSON(status: 400, ["error": "audio must be base64 or a transferred file"])
+                return
+            }
+            switch hooks.transcribe(audio, object["languages"] as? [String] ?? []) {
+            case let .success(value):
+                transcript = value.text
+                journal.log("client", "chat \(chat): voice message transcribed (\(value.text.count) chars, \(value.language ?? "unknown language"))")
+            case let .failure(error):
+                writer.respondJSON(status: 422, ["error": error.message])
+                return
+            }
+            let spoken = transcript ?? ""
+            guard !spoken.isEmpty else {
+                writer.respondJSON(status: 422, ["error": "No speech was recognised in the voice message.", "transcript": ""])
+                return
+            }
+            text = text.isEmpty ? spoken : "\(spoken)\n\n\(text)"
+        }
+        let words = ClientServer.guardWords(object["own"], typed: text, transcript: transcript)
+        var attached = false
+        switch UploadStore.parse(object["files"], transfer: transfer) {
+        case let .success(files) where !files.isEmpty:
+            attached = true
+            guard let uploads else {
+                writer.respondJSON(status: 422, ["error": "This version of Dictator can't receive files."])
+                return
+            }
+            let stored = files.map { uploads.add(name: $0.name, mimeType: $0.mimeType, data: $0.data) }
+            journal.log("client", "chat \(chat): \(stored.count) attachment(s), \(stored.reduce(0) { $0 + $1.data.count }) bytes")
+            let fromOthers = object["files_from"] as? String == UploadStore.fromOthers
+            let briefs = fromOthers ? [:] : MediaAnalyzer.briefs(stored)
+            if !briefs.isEmpty {
+                journal.log("client", "chat \(chat): Mac Vision summarized \(briefs.count) attachment(s)")
+            }
+            let note = fromOthers ? UploadStore.othersNote(stored) : UploadStore.note(stored, briefs: briefs)
+            text = text.isEmpty ? note : "\(text)\n\n\(note)"
+        case .success:
+            break
+        case let .failure(error):
+            writer.respondJSON(status: 413, ["error": error.message])
+            return
+        }
+        guard !text.isEmpty else {
+            writer.respondJSON(status: 400, ["error": "expected {\"chat\": <id>, \"text\": <message>} or an \"audio\" field"])
+            return
+        }
+        let goalCommand = GoalCommand.parse(text)
+        let goalContext = GoalCommand.context(text)
+        var settingGoal: (condition: String, turns: Int, seconds: Int)?
+        switch goalCommand {
+        case let .set(condition, turns, seconds)? where !temporary && goals != nil:
+            settingGoal = (condition, turns, seconds)
+        case .some:
+            let reply = temporary ? ChatGoals.temporaryRefusal : goalReply(goalCommand!, chat: chat)
+            if object["stream"] as? Bool == true {
+                writer.writeHead(status: 200, headers: [("Content-Type", "application/x-ndjson")], contentLength: nil)
+                writer.writeLine(["reply": reply])
+            } else {
+                writer.respondJSON(status: 200, ["reply": reply])
+            }
+            return
+        case nil:
+            break
+        }
+        waitForRouting(chat)
+        let plain = !attached && settingGoal == nil && object["plan"] as? Bool != true && (object["agent"] == nil || object["agent"] is NSNull) && !EvalChats.contains(chat)
+        var gate: RouteGate?
+        if plain, let broker, hooks.telegramFastPath(), goals?.goal(chat: chat) == nil {
+            if !temporary {
+                noteLanguage(text, chat: chat, broker: broker)
+            }
+            let builtIn = TelegramFastPath.intent(text) ?? TelegramVocabulary.instantUnread(text)
+            let learned = builtIn == nil ? phrasebookIntent(text, chat: chat) : nil
+            if let intent = builtIn ?? learned?.intent {
+                if !(intent.isBare && mayAnswer(.answer(intent), text: text, names: []) == nil), answerFromTelegram(intent, chat: chat, broker: broker, transcript: transcript, stream: object["stream"] as? Bool == true, writer: writer, sortedBy: learned == nil ? nil : ClientServer.phrasebookLabel, temporary: temporary) {
+                    if !temporary, let learned {
+                        phrasebook?.used(learned.key)
+                    }
+                    return
+                }
+            } else if object["stream"] as? Bool == true, PlanMode.task(text) == nil {
+                if let names = routeCandidate(text, chat: chat) {
+                    gate = routeAlongside(text, names: names, chat: chat, broker: broker, temporary: temporary)
+                }
+            } else if let routed = routedDecision(text, chat: chat), case let .answer(intent) = routed.decision, answerFromTelegram(intent, chat: chat, broker: broker, transcript: transcript, stream: object["stream"] as? Bool == true, writer: writer, sortedBy: routed.model, temporary: temporary, learning: (text, routed.names)) {
+                return
+            }
+        }
+        let ownText = PlanMode.task(text) ?? settingGoal?.condition ?? ClientServer.commandPayload(text) ?? text
+        var planning = object["plan"] as? Bool == true
+        if let task = PlanMode.task(text) {
+            planning = true
+            text = task
+        }
+        if planning {
+            journal.log("client", "chat \(chat): plan request")
+            text = PlanMode.prompt(text)
+        } else if let expanded = pluginPrompt(text) {
+            journal.log("client", "chat \(chat): plugin command \(text.split(separator: " ").first ?? "")")
+            text = expanded
+        }
+        var agentChat: String?
+        var goalAgent: Int?
+        var lane = hooks.lane(text, nil)
+        if let reference = object["agent"], !(reference is NSNull) {
+            guard let agent = agents?.find(reference) else {
+                writer.respondJSON(status: 404, ["error": "This agent was removed."])
+                return
+            }
+            lane = hooks.lane(text, agent)
+            text = agent.prompt(text)
+            agentChat = agent.chatKey
+            goalAgent = agent.id
+            agents?.noteConversation(chat, for: agent.id)
+        }
+        if let settingGoal, let goals, !temporary {
+            let goal = goals.set(chat: chat, key: agentChat ?? chat, agent: goalAgent, condition: settingGoal.condition, turns: settingGoal.turns, seconds: settingGoal.seconds)
+            goals.userMessage(chat: chat, text: settingGoal.condition)
+            text = ChatGoals.directive(goal) + goalContext
+        } else if !temporary, goals?.goal(chat: chat) != nil {
+            goals?.userMessage(chat: chat, text: text)
+        }
+        guard let link = hooks.link() else {
+            var body: [String: Any] = ["error": "The agent isn't running. Start it in Dictator."]
+            if let transcript {
+                body["transcript"] = transcript
+            }
+            writer.respondJSON(status: 503, body)
+            return
+        }
+        journal.log("client", "chat \(chat): \(temporary ? "temporary " : "")message (\(text.count) chars)")
+        let modelHealth = hooks.localModel()
+        if let modelHealth, !modelHealth.reachable, object["stream"] as? Bool != true {
+            journal.log("client", "chat \(chat): \(LocalModelHealth.name(modelHealth.provider)) isn't ready (\(modelHealth.kind.rawValue))")
+            var body: [String: Any] = ["error": modelHealth.message ?? "The model isn't ready.", "model": modelHealth.json]
+            if let transcript {
+                body["transcript"] = transcript
+            }
+            writer.respondJSON(status: 503, body)
+            return
+        }
+        if object["stream"] as? Bool == true {
+            writer.writeHead(status: 200, headers: [("Content-Type", "application/x-ndjson")], contentLength: nil)
+            let key = agentChat ?? chat
+            let turn = writer.turn ?? liveTurns.begin(chat: chat, key: key, clientTurn: object["client_turn"] as? String, stream: writer.socket)
+            writer.writeLine(turn.header)
+            if let transcript {
+                turn.emit(["transcript": transcript])
+            }
+            if hooks.updating(), agentChat == nil, !EvalChats.contains(chat), !temporary, let pending = hooks.pending {
+                journal.log("client", "chat \(chat): Dictator is updating the agent; the message waits for it")
+                _ = pending.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id)
+                turn.finish(["reply": ClientServer.updatingReply], state: .saved)
+                return
+            }
+            if let modelHealth, !modelHealth.reachable {
+                let saved = agentChat == nil && !EvalChats.contains(chat) && !temporary && hooks.pending != nil
+                journal.log("client", "chat \(chat): \(LocalModelHealth.name(modelHealth.provider)) isn't ready (\(modelHealth.kind.rawValue))\(saved ? "; the message waits for it" : "")")
+                if saved {
+                    _ = hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id)
+                    turn.finish(["reply": ClientServer.modelWaitReply(modelHealth)], state: .saved)
+                } else {
+                    turn.finish(["error": modelHealth.message ?? "The model isn't ready."], state: .failed)
+                }
+                return
+            }
+            let send: ([String: Any]) -> Void
+            if let gate {
+                gate.attach { line in turn.emit(line) }
+                send = { line in gate.send(line) }
+            } else {
+                send = { line in turn.emit(line) }
+            }
+            let evaluating = EvalChats.contains(chat)
+            let pendingId = agentChat == nil && !evaluating && !temporary ? hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id, answering: true) : nil
+            let asked = Date()
+            var firstText = true
+            let toolsUsed = ChatGoalTools()
+            link.noteUserWords(chat: key, words)
+            do {
+                let reply = try link.message(chat: key, text: text, memoryText: ownText, remember: agentChat == nil && !evaluating, record: object["record"] as? Bool ?? true, history: ChatTurn.list(object["history"]), lane: lane, temporary: temporary, onDelta: { delta in
+                    if firstText {
+                        firstText = false
+                        self.journal.log("client", "chat \(chat): first text after \(String(format: "%.1f", Date().timeIntervalSince(asked)))s")
+                    }
+                    send(["delta": delta])
+                }, onProgress: { progress in
+                    toolsUsed.note(progress)
+                    send(["progress": progress])
+                }, onQueued: { position in
+                    self.journal.log("client", "chat \(chat): waits behind \(position == 1 ? "the running turn" : "\(position - 1) other messages")")
+                    send(["queued": true, "position": position])
+                }, onStarted: {
+                    send(["started": true])
+                }, begins: gate.map { gate in { gate.begins() } })
+                pendingId.map { hooks.pending?.remove($0) }
+                if let gate, let answer = gate.agentDone() {
+                    finishDirect(answer, chat: chat, turn: turn, temporary: temporary)
+                    return
+                }
+                let text = LLMProviders.explain(reply.text, provider: LLMProviders.provider(id: hooks.modelInfo()["provider"] as? String ?? ""))
+                let delivery = turn.finish(["reply": CoreL10n.diagnostic(text)], state: .done)
+                if !temporary {
+                    goals?.turnFinished(chat: chat, reply: text, tools: toolsUsed.names)
+                }
+                if delivery == .attach {
+                    journal.log("client", "chat \(chat): the reply went to Telegram after it reattached")
+                } else if delivery == .none, temporary {
+                    journal.log("client", "chat \(chat): Telegram left the temporary chat before the reply; it is dropped")
+                } else if delivery == .none, !evaluating {
+                    journal.log("client", "chat \(chat): Telegram left before the reply; it goes to the chat when Telegram is back")
+                    turn.markPosted()
+                    hooks.postReply(chat, CoreL10n.diagnostic(text))
+                }
+            } catch AgentLinkError.cancelled {
+                pendingId.map { hooks.pending?.remove($0) }
+                if let gate, let answer = gate.agentDone() {
+                    finishDirect(answer, chat: chat, turn: turn, temporary: temporary)
+                    return
+                }
+                turn.finish(["stopped": true], state: .stopped)
+                goals?.turnFailed(chat: chat, error: AgentLinkError.cancelled)
+            } catch {
+                if let gate, PendingRequests.isInterruption(error) {
+                    gate.waitForDecision(timeout: TelegramRouter.deadline)
+                }
+                if let gate, let answer = gate.agentDone() {
+                    pendingId.map { hooks.pending?.remove($0) }
+                    finishDirect(answer, chat: chat, turn: turn, temporary: temporary)
+                    return
+                }
+                journal.log("client", "chat \(chat): \(error)")
+                if !(pendingId != nil && PendingRequests.isInterruption(error)) {
+                    goals?.turnFailed(chat: chat, error: error)
+                }
+                if let pendingId, PendingRequests.isInterruption(error) {
+                    journal.log("client", "chat \(chat): kept the message; it is answered when the agent is back")
+                    var reachedAgent = false
+                    if case AgentLinkError.transport? = error as? AgentLinkError {
+                        reachedAgent = true
+                    }
+                    hooks.pending?.release(pendingId, link: reachedAgent ? link.identity : nil)
+                    if let health = hooks.localModel(), !health.reachable {
+                        turn.finish(["reply": ClientServer.modelWaitReply(health)], state: .saved)
+                    } else {
+                        turn.finish(["reply": ClientServer.interruptedReply], state: .saved)
+                    }
+                    hooks.replayPending(PendingRequests.retryDelay)
+                } else {
+                    pendingId.map { hooks.pending?.remove($0) }
+                    turn.finish(["error": HarnessMessage.text(error)], state: .failed)
+                }
+            }
+            return
+        }
+        link.noteUserWords(chat: agentChat ?? chat, words)
+        do {
+            let reply = try link.message(chat: agentChat ?? chat, text: text, memoryText: ownText, remember: agentChat == nil, record: object["record"] as? Bool ?? true, history: ChatTurn.list(object["history"]), lane: lane, temporary: temporary)
+            var body: [String: Any] = ["reply": CoreL10n.diagnostic(LLMProviders.explain(reply.text, provider: LLMProviders.provider(id: hooks.modelInfo()["provider"] as? String ?? "")))]
+            if let transcript {
+                body["transcript"] = transcript
+            }
+            writer.respondJSON(status: 200, body)
+        } catch let error as AgentLinkError {
+            journal.log("client", "chat \(chat): \(error)")
+            let status: Int
+            switch error {
+            case .notConnected, .agentNotReady: status = 503
+            case .transport: status = 502
+            case .agent: status = 502
+            case .cancelled: status = 499
+            }
+            writer.respondJSON(status: status, ["error": HarnessMessage.text(error)])
+        } catch {
+            writer.respondJSON(status: 500, ["error": HarnessMessage.text(error)])
         }
     }
 
@@ -1151,7 +1188,7 @@ public final class ClientServer {
         return (decision, answer.model, answer.raw, Int(Date().timeIntervalSince(started) * 1000))
     }
 
-    func answerFromTelegram(_ intent: TelegramIntent, chat: String, broker: ActionBroker, transcript: String?, stream: Bool, writer: SocketWriter, sortedBy model: String? = nil, temporary: Bool = false, learning: (text: String, names: [String])? = nil) -> Bool {
+    func answerFromTelegram(_ intent: TelegramIntent, chat: String, broker: ActionBroker, transcript: String?, stream: Bool, writer: MessageWriter, sortedBy model: String? = nil, temporary: Bool = false, learning: (text: String, names: [String])? = nil) -> Bool {
         if let link = hooks.link(), link.isBusy(chat: chat) || (intent.isBare && link.askedTheUser(chat: chat)) {
             journal.log("client", "chat \(chat): left to the agent, which is busy in this chat or asked the user a question")
             return false

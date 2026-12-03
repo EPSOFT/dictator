@@ -36,6 +36,9 @@ public final class LiveTurn {
     private var text = ""
     private var replayTextFull = false
     private var final: [String: Any]?
+    private var successors: [() -> Void] = []
+    private var queuedInput: [String: Any]?
+    private var queuedRevision: String?
     private var finishedAt: Date?
     private var deliveryValue: Delivery?
     private var stream: SocketWriter?
@@ -88,6 +91,7 @@ public final class LiveTurn {
         if let position, stateValue == .queued {
             object["position"] = position
         }
+        if let queuedRevision { object["revision"] = queuedRevision }
         if let finishedAt {
             object["ended"] = Int(finishedAt.timeIntervalSince1970)
         }
@@ -95,6 +99,47 @@ public final class LiveTurn {
             object["delivered"] = deliveryValue.rawValue
         }
         return object
+    }
+
+    func afterFinish(_ work: @escaping () -> Void) {
+        lock.lock()
+        if finishedAt == nil {
+            successors.append(work)
+            lock.unlock()
+        } else {
+            lock.unlock()
+            DispatchQueue.global(qos: .userInitiated).async { work() }
+        }
+    }
+
+    fileprivate func stage(_ input: [String: Any]) {
+        queuedInput = input
+        stateValue = .queued
+    }
+
+    func takeInput() -> [String: Any]? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let input = queuedInput else { return nil }
+        queuedInput = nil
+        stateValue = .running
+        return input
+    }
+
+    func changeInput(text: String?, revision: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        if queuedRevision == revision { return true }
+        guard var input = queuedInput else { return false }
+        if let text {
+            input["text"] = (input["prefix"] as? String ?? "") + text + (input["suffix"] as? String ?? "")
+            input["own"] = text
+            queuedInput = input
+        } else {
+            queuedInput = nil
+        }
+        queuedRevision = revision
+        return true
     }
 
     var storedEvents: [[String: Any]] {
@@ -168,6 +213,9 @@ public final class LiveTurn {
         if let deliveryValue, finishedAt != nil {
             return deliveryValue
         }
+        let waiting = successors
+        successors.removeAll()
+        for resume in waiting { DispatchQueue.global(qos: .userInitiated).async { resume() } }
         final = line
         stateValue = state
         finishedAt = now()
@@ -300,6 +348,45 @@ public final class LiveTurns {
         order.append(turn.id)
         lock.unlock()
         return turn
+    }
+
+    func enqueue(chat: String, after: String, clientTurn: String, input: [String: Any], run: @escaping (LiveTurn, [String: Any]) -> Void) -> LiveTurn? {
+        lock.lock()
+        pruneLocked()
+        if let existing = turns.values.first(where: { $0.chat == chat && $0.clientTurn == clientTurn }) {
+            lock.unlock()
+            return existing
+        }
+        guard let previous = turns[after], previous.chat == chat,
+              turns.values.filter({ $0.chat == chat && $0.state == .queued }).count < 32 else {
+            lock.unlock()
+            return nil
+        }
+        let turn = LiveTurn(id: UUID().uuidString.lowercased(), chat: chat, key: previous.key, clientTurn: clientTurn, started: now(), stream: nil, now: now)
+        turn.stage(input)
+        turns[turn.id] = turn
+        order.append(turn.id)
+        lock.unlock()
+        previous.afterFinish {
+            if let input = turn.takeInput() {
+                turn.emit(["started": true])
+                run(turn, input)
+            } else {
+                turn.finish(["stopped": true], state: .stopped)
+            }
+        }
+        return turn
+    }
+
+    func discardQueued(chat: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        for id in order {
+            guard let turn = turns[id], turn.chat == chat else { continue }
+            _ = turn.changeInput(text: nil, revision: UUID().uuidString)
+            turns[id] = nil
+        }
+        order.removeAll { turns[$0] == nil }
     }
 
     public func turn(_ id: String) -> LiveTurn? {
