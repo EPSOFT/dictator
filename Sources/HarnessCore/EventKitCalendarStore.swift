@@ -57,6 +57,16 @@ struct CalendarEventTime: Equatable {
         return value
     }
 
+    var display: String {
+        let format = DateIntervalFormatter()
+        format.dateStyle = .medium
+        format.timeStyle = allDay ? .none : .short
+        format.timeZone = allDay ? .current : zone ?? .current
+        let last = allDay && range.duration >= 1 ? range.end.addingTimeInterval(-1) : range.end
+        let dates = format.string(from: range.start, to: last)
+        return allDay ? dates : dates + " (" + format.timeZone.identifier + ")"
+    }
+
     static func parse(_ arguments: ToolArguments, existing: CalendarEventTime? = nil) throws -> CalendarEventTime {
         let start = arguments.trimmed("start")
         let end = arguments.trimmed("end")
@@ -75,16 +85,15 @@ struct CalendarEventTime: Equatable {
             zone = named
         } else if let existing, !existing.allDay {
             zone = existing.zone
-        } else if start.hasSuffix("Z") {
+        } else if start.uppercased().hasSuffix("Z") {
             zone = TimeZone(secondsFromGMT: 0)
         } else {
             let offset = String(start.suffix(6))
-            guard offset.range(of: #"^[+-]\d{2}:\d{2}$"#, options: .regularExpression) != nil,
-                  let hours = Int(offset.dropFirst().prefix(2)), let minutes = Int(offset.suffix(2)),
+            guard let hours = Int(offset.dropFirst().prefix(2)), let minutes = Int(offset.suffix(2)),
                   let fixed = TimeZone(secondsFromGMT: (hours * 60 + minutes) * 60 * (offset.hasPrefix("-") ? -1 : 1)) else {
-                throw HarnessFailure("Use an RFC 3339 start with a time zone.")
+                throw HarnessFailure("Use start and end timestamps with a time zone. End must be after start.")
             }
-            zone = TimeZone.current.secondsFromGMT(for: range.start) == fixed.secondsFromGMT() ? .current : fixed
+            zone = fixed
         }
         return CalendarEventTime(range: range, allDay: false, zone: zone)
     }
@@ -119,13 +128,19 @@ final class EventKitCalendarStore: MacCalendarStore {
     private func visibleCalendars() -> [MacEventCalendar] {
         let primary = store.defaultCalendarForNewEvents?.calendarIdentifier
         return store.calendars(for: .event).map { calendar in
-            let account = calendar.source.title
-            let google = calendar.source.sourceType == .calDAV && [account, calendar.title].contains { name in
-                let lower = name.lowercased()
-                return lower == "gmail" || lower.contains("google") || lower.contains("gmail.com") || lower.contains("googlemail.com")
-            }
+            let source = calendar.source
+            let account = source?.title ?? ""
+            let google = source.map { Self.isGoogleCalendar(source: $0.sourceType, account: account, title: calendar.title) } ?? false
             return MacEventCalendar(id: calendar.calendarIdentifier, name: calendar.title, account: account, isPrimary: calendar.calendarIdentifier == primary, writable: calendar.allowsContentModifications, google: google)
         }
+    }
+
+    static func isGoogleCalendar(source: EKSourceType, account: String, title: String) -> Bool {
+        guard source == .calDAV else { return false }
+        let words = account.lowercased().split { !$0.isLetter }
+        if words.contains("google") || words.contains("gmail") { return true }
+        let address = title.lowercased()
+        return address.hasSuffix("@gmail.com") || address.hasSuffix("@googlemail.com") || address.hasSuffix("@group.calendar.google.com")
     }
 
     private struct EventKey: Codable {
@@ -135,15 +150,16 @@ final class EventKitCalendarStore: MacCalendarStore {
     }
 
     private func snapshot(_ event: EKEvent) throws -> MacCalendarEvent {
-        guard let identifier = event.eventIdentifier, let start = event.startDate, let end = event.endDate, end >= start else {
+        guard let identifier = event.eventIdentifier, let calendarID = event.calendar?.calendarIdentifier,
+              let start = event.startDate, let end = event.endDate, end >= start else {
             throw HarnessFailure("Calendar returned an event without a valid identifier or dates.")
         }
-        let recurring = event.hasRecurrenceRules || event.isDetached
+        let recurring = event.occurrenceDate != nil || event.hasRecurrenceRules || event.isDetached
         let key = EventKey(identifier: identifier, occurrence: recurring ? event.occurrenceDate ?? start : nil, start: start)
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let id = "ek." + (try encoder.encode(key)).base64EncodedString()
-        return MacCalendarEvent(id: id, calendarID: event.calendar.calendarIdentifier, title: event.title ?? "", time: CalendarEventTime(range: DateInterval(start: start, end: end), allDay: event.isAllDay, zone: event.timeZone), location: event.location, notes: event.notes, recurring: recurring, busy: event.status != .canceled && event.availability != .free && event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true)
+        return MacCalendarEvent(id: id, calendarID: calendarID, title: event.title ?? "", time: CalendarEventTime(range: DateInterval(start: start, end: end), allDay: event.isAllDay, zone: event.timeZone), location: event.location, notes: event.notes, recurring: recurring, busy: event.status != .canceled && event.availability != .free && event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true)
     }
 
     private func calendar(_ id: String, writable: Bool = false) throws -> EKCalendar {
@@ -164,29 +180,30 @@ final class EventKitCalendarStore: MacCalendarStore {
 
     private func occurrence(_ id: String, calendar: EKCalendar) throws -> EKEvent {
         guard id.hasPrefix("ek."), id.utf8.count < 8192, let data = Data(base64Encoded: String(id.dropFirst(3))),
-              let key = try? JSONDecoder().decode(EventKey.self, from: data) else {
-            throw HarnessFailure("Use an event_id from calendar_list_events.")
+              let key = try? JSONDecoder().decode(EventKey.self, from: data), !key.identifier.isEmpty,
+              (Date.distantPast...Date.distantFuture).contains(key.start) else {
+            throw HarnessFailure("An event_id from calendar_list_events is required.")
         }
         if let date = key.occurrence {
             let predicate = store.predicateForEvents(withStart: key.start.addingTimeInterval(-1), end: key.start.addingTimeInterval(1), calendars: [calendar])
             if let match = store.events(matching: predicate).first(where: {
                 $0.eventIdentifier == key.identifier && ($0.occurrenceDate ?? $0.startDate) == date
             }) { return match }
-        } else if let match = store.event(withIdentifier: key.identifier), match.calendar.calendarIdentifier == calendar.calendarIdentifier,
-                  !match.hasRecurrenceRules, !match.isDetached {
+        } else if let match = store.event(withIdentifier: key.identifier), match.calendar?.calendarIdentifier == calendar.calendarIdentifier,
+                  match.occurrenceDate == nil, !match.hasRecurrenceRules, !match.isDetached {
             return match
         }
         throw HarnessFailure("This event occurrence is no longer available. List events again.")
     }
 
-    func event(_ id: String, calendar idOfCalendar: String) throws -> MacCalendarEvent {
-        try queue.sync { try snapshot(occurrence(id, calendar: calendar(idOfCalendar))) }
+    func event(_ id: String, calendar calendarID: String) throws -> MacCalendarEvent {
+        try queue.sync { try snapshot(occurrence(id, calendar: calendar(calendarID))) }
     }
 
     private func approvedEvent(_ value: MacCalendarEvent, calendar: EKCalendar) throws -> EKEvent {
-        guard let id = value.id else { throw HarnessFailure("Missing event identifier.") }
+        guard let id = value.id else { throw HarnessFailure("An event_id from calendar_list_events is required.") }
         let event = try occurrence(id, calendar: calendar)
-        guard try snapshot(event) == value else { throw HarnessFailure("The event changed. List events and request the change again.") }
+        guard event.refresh(), try snapshot(event) == value else { throw HarnessFailure("The event changed. List events and request the change again.") }
         return event
     }
 
@@ -213,7 +230,10 @@ final class EventKitCalendarStore: MacCalendarStore {
             store.reset()
             throw error
         }
-        return try snapshot(event)
+        if let saved = try? snapshot(event) { return saved }
+        var saved = value
+        saved.id = nil
+        return saved
     }
 
     func remove(_ value: MacCalendarEvent, span: EKSpan) throws {

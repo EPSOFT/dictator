@@ -421,7 +421,7 @@ extension Harness {
             setPhase(.starting, CoreL10n.tr("setup.bootVM"))
             let agentAPIKey = Harness.randomKey()
             let macPermissionsURL = paths.macPermissions
-            let macScripts = MacScriptBroker(permissions: { try? MacPermissions.load(from: macPermissionsURL) }, journal: journal) { [weak self] confirmation in
+            let macScripts = MacScriptBroker(permissions: { try? MacPermissions.load(from: macPermissionsURL) }, journal: journal, calendar: macCalendar) { [weak self] confirmation in
                 self?.confirmMacScript(confirmation) ?? false
             }
             let proxy = ProxyServer(config: config, llmKey: llmKey, agentAPIKey: agentAPIKey, journal: journal, usageURL: paths.usage, broker: broker, macScripts: macScripts, secrets: vault, tasks: tasks, widgets: WidgetLibrary(directory: paths.widgets), widgetRunner: widgetRunner, uploads: uploads, automations: automations, agents: agents, integrations: integrations, missions: missions, timers: timers, appHooks: appHooks, groups: groups)

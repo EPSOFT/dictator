@@ -9,12 +9,12 @@ extension ToolCatalog {
         let range = ["start": timestamp, "end": timestamp]
         let create = ["calendar_id": calendar, "title": ["type": "string"], "start": timestamp, "end": timestamp, "location": ["type": "string"], "description": ["type": "string"]]
         return [
-            tool("calendar_list_calendars", "List the user's Google calendars and access roles.", ["page_token": page]),
-            tool("calendar_list_events", "List Google Calendar events overlapping the range, including recurring instances and all-day events.", range.merging(["calendar_id": calendar, "page_token": page]) { current, _ in current }, required: ["start", "end"]),
-            tool("calendar_create_event", "Create a timed Google Calendar event after confirmation on the Mac.", create, required: ["title", "start", "end"]),
-            tool("calendar_update_event", "Change the specified fields of a Google Calendar event after confirmation on the Mac. To reschedule, provide both start and end.", create.merging(["event_id": event]) { current, _ in current }, required: ["event_id"]),
-            tool("calendar_delete_event", "Delete a Google Calendar event after confirmation on the Mac.", ["calendar_id": calendar, "event_id": event], required: ["event_id"]),
-            tool("calendar_find_free_time", "Find intervals free on every selected Google calendar within the range. Defaults to the primary calendar.", ["start": timestamp, "end": timestamp, "calendar_ids": ["type": "array", "items": ["type": "string"]]], required: ["start", "end"])
+            tool("calendar_list_calendars", "List the user's calendars and access roles.", ["page_token": page]),
+            tool("calendar_list_events", "List calendar events overlapping the range, including recurring instances and all-day events.", range.merging(["calendar_id": calendar, "page_token": page]) { current, _ in current }, required: ["start", "end"]),
+            tool("calendar_create_event", "Create a calendar event after confirmation on the Mac.", create, required: ["title", "start", "end"]),
+            tool("calendar_update_event", "Change the specified fields of a calendar event after confirmation on the Mac. To reschedule, provide both start and end.", create.merging(["event_id": event]) { current, _ in current }, required: ["event_id"]),
+            tool("calendar_delete_event", "Delete a calendar event after confirmation on the Mac.", ["calendar_id": calendar, "event_id": event], required: ["event_id"]),
+            tool("calendar_find_free_time", "Find intervals free on every selected calendar within the range. Defaults to the primary calendar.", ["start": timestamp, "end": timestamp, "calendar_ids": ["type": "array", "items": ["type": "string"]]], required: ["start", "end"])
         ]
     }()
 
@@ -25,7 +25,6 @@ extension ToolCatalog {
             let edits = tool == "calendar_update_event" || tool == "calendar_delete_event"
             entry["rule"] = edits || tool == "calendar_create_event" ? "confirm" : "allow"
             if native, var description = schema["description"] as? String {
-                description = description.replacingOccurrences(of: "Google Calendar", with: "Calendar").replacingOccurrences(of: "Google calendars", with: "calendars").replacingOccurrences(of: "Google calendar", with: "calendar")
                 if edits { description += " Optional span: thisEvent (default) or futureEvents for this and later occurrences." }
                 if tool == "calendar_create_event" || tool == "calendar_update_event" {
                     description += " For all-day events pass YYYY-MM-DD dates with an exclusive end. For timed events an optional time_zone can name an IANA zone."
@@ -41,8 +40,10 @@ extension ToolCatalog {
 final class GoogleCalendarTools: CalendarToolBackend {
     static let serverID = "google:calendar"
 
+    var connected: Bool { api.account.isConfigured && api.account.isSignedIn }
+
     var catalogEntry: [String: Any]? {
-        guard api.account.isConfigured, api.account.isSignedIn else { return nil }
+        guard connected else { return nil }
         return ToolCatalog.calendarEntry(name: "Google Calendar", native: false)
     }
 
@@ -63,7 +64,7 @@ final class GoogleCalendarTools: CalendarToolBackend {
 
     func call(_ tool: String, _ arguments: ToolArguments) -> ToolReply {
         do {
-            guard api.account.isConfigured, api.account.isSignedIn else { throw HarnessFailure("Click Connect for Google Calendar in Dictator → Plugins.") }
+            guard connected else { throw HarnessFailure("Click Connect for Google Calendar in Dictator → Plugins.") }
             return .ok(try perform(tool, arguments))
         } catch {
             return .fail(HarnessFailure(error).message)

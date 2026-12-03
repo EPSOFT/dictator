@@ -87,11 +87,8 @@ public final class ProxyServer {
     var macCalendar: MacCalendarTools?
 
     var activeCalendar: CalendarToolBackend? {
-        if macCalendar?.connected == true {
-            if integrations?.preferGoogleCalendar == true, calendarTools?.catalogEntry != nil { return calendarTools }
-            return macCalendar
-        }
-        if calendarTools?.catalogEntry != nil { return calendarTools }
+        if let macCalendar, macCalendar.connected, integrations?.preferGoogleCalendar != true { return macCalendar }
+        if let calendarTools, calendarTools.connected { return calendarTools }
         return macCalendar
     }
     public var gmailConnector: GmailConnector?

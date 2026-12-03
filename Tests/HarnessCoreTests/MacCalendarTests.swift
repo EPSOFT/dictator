@@ -55,9 +55,10 @@ final class MacCalendarTests: XCTestCase {
     private var approve = true
     private var onConfirm: (() -> Void)?
     private var prompts: [MacConfirmation] = []
-    private lazy var integrations = Integrations(url: nil, journal: journal, macCalendarAuthorized: { self.store.access == .fullAccess })
-    private lazy var native = MacCalendarTools(store: store, enabledAt: { self.integrations.macCalendarConnection }, confirm: {
-        self.prompts.append($0)
+    private lazy var integrations = Integrations(url: nil, journal: journal, macCalendarAuthorized: { [store] in store.access == .fullAccess })
+    private lazy var native = MacCalendarTools(store: store, enabledAt: { [integrations] in integrations.macCalendarConnection }, confirm: { [weak self] prompt in
+        guard let self else { return false }
+        self.prompts.append(prompt)
         self.onConfirm?()
         return self.approve
     })
@@ -113,6 +114,34 @@ final class MacCalendarTests: XCTestCase {
         XCTAssertTrue(prompts.isEmpty)
     }
 
+    func testGoogleHintUsesTheCalDAVAccountNameOrGoogleCalendarAddress() {
+        XCTAssertTrue(EventKitCalendarStore.isGoogleCalendar(source: .calDAV, account: "Work — Google", title: "Meetings"))
+        XCTAssertTrue(EventKitCalendarStore.isGoogleCalendar(source: .calDAV, account: "Personal", title: "home@gmail.com"))
+        XCTAssertFalse(EventKitCalendarStore.isGoogleCalendar(source: .exchange, account: "Google", title: "Meetings"))
+        XCTAssertFalse(EventKitCalendarStore.isGoogleCalendar(source: .calDAV, account: "iCloud", title: "Google Conference"))
+    }
+
+    func testConnectionAndPreferredBackendSurviveRestartButPermissionIsCheckedAgain() throws {
+        let path = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: path) }
+        func load() -> Integrations {
+            Integrations(url: path, journal: journal, macCalendarAuthorized: { self.store.access == .fullAccess })
+        }
+        let settings = load()
+        settings.markInstalled("maccalendar", true)
+        XCTAssertNil(settings.installedAt("maccalendar"))
+        settings.setMacCalendarEnabled(true)
+        settings.preferGoogleCalendar = true
+        let restored = load()
+        XCTAssertTrue(restored.preferGoogleCalendar)
+        XCTAssertNotNil(restored.installedAt("maccalendar"))
+        store.access = .writeOnly
+        XCTAssertNil(restored.installedAt("maccalendar"))
+        restored.setMacCalendarEnabled(false)
+        store.access = .fullAccess
+        XCTAssertNil(load().installedAt("maccalendar"))
+    }
+
     func testDeniedWriteOnlyAndRestrictedNeverReadOrWriteAndOfferSettings() throws {
         let states: [(EKAuthorizationStatus, MacCalendarStatus)] = [(.denied, .denied), (.writeOnly, .writeOnly), (.restricted, .restricted)]
         for (access, status) in states {
@@ -137,6 +166,46 @@ final class MacCalendarTests: XCTestCase {
         XCTAssertFalse(native.connected)
         XCTAssertNil(native.catalogEntry)
         XCTAssertFalse(try XCTUnwrap(call("calendar_list_calendars")["ok"] as? Bool))
+    }
+
+    func testTodayEventsKeepsItsMacScriptPermissionAndUsesEventKitOnEveryCalendar() throws {
+        let day = try XCTUnwrap(Calendar.current.dateInterval(of: .day, for: Date()))
+        let time = CalendarEventTime(range: day, allDay: true, zone: nil)
+        store.records = ["work", "home"].map { MacCalendarEvent(id: $0, calendarID: $0, title: $0, time: time) }
+        var permissions = MacPermissions()
+        var allow = false
+        let broker = MacScriptBroker(permissions: { permissions }, executor: RecordingExecutor(), journal: journal, calendar: native) { _ in allow }
+        func today() throws -> String {
+            try broker.perform(name: "today_events", paramsJSON: Data()).get()
+        }
+        XCTAssertThrowsError(try today())
+        XCTAssertEqual(store.calendarReads, 0)
+        allow = true
+        let output = try today()
+        XCTAssertTrue(output.contains("work"))
+        XCTAssertTrue(output.contains("home"))
+        permissions.scripts["today_events"] = "deny"
+        XCTAssertThrowsError(try today())
+        permissions.scripts["today_events"] = "allow"
+        integrations.setMacCalendarEnabled(false)
+        XCTAssertThrowsError(try today())
+    }
+
+    func testPagingVisitsEachEventOnceAndRejectsInvalidRanges() throws {
+        store.records = try (0..<51).map { try record("event-\($0)", "work", "2026-12-03T10:00:00Z", "2026-12-03T11:00:00Z") }
+        let range = ["start": "2026-12-03T09:00:00Z", "end": "2026-12-03T12:00:00Z"]
+        func page(_ arguments: [String: String]) throws -> [String: Any] {
+            try XCTUnwrap(native.call("calendar_list_events", ToolArguments(arguments)).body["result"] as? [String: Any])
+        }
+        let first = try page(range)
+        let next = try XCTUnwrap(first["nextPageToken"] as? String)
+        let last = try page(range.merging(["page_token": next]) { _, value in value })
+        let rows = try XCTUnwrap(first["items"] as? [[String: Any]]) + XCTUnwrap(last["items"] as? [[String: Any]])
+        XCTAssertEqual(Set(rows.compactMap { $0["id"] as? String }).count, 51)
+        XCTAssertNil(last["nextPageToken"])
+        for end in ["2040-12-03T12:00:00Z", "2026-12-03T12:00:00", "2026-12-03T12:00:00+04:99", "2026-12-03T12:00:00Zextra"] {
+            XCTAssertEqual(try call("calendar_find_free_time", ["start": range["start"]!, "end": end])["ok"] as? Bool, false)
+        }
     }
 
     func testTimedCreateListAndRescheduleWithNamedTimeZone() throws {
@@ -165,7 +234,11 @@ final class MacCalendarTests: XCTestCase {
         let updated = try result("calendar_update_event", ["event_id": id, "title": "Conference week"])
         XCTAssertEqual(updated["start"] as? [String: String], ["date": "2027-03-13"])
         XCTAssertEqual(updated["end"] as? [String: String], ["date": "2027-03-16"])
-        XCTAssertTrue(try XCTUnwrap(store.records.first?.time.allDay))
+        let saved = try XCTUnwrap(store.records.first)
+        XCTAssertTrue(saved.time.allDay)
+        let utc = ISO8601DateFormatter()
+        let range: [String: Any] = ["start": utc.string(from: saved.time.range.start), "end": utc.string(from: saved.time.range.end), "calendar_ids": ["work", "home"]]
+        XCTAssertEqual(try result("calendar_find_free_time", range)["free"] as? [[String: String]], [])
         XCTAssertEqual(try call("calendar_update_event", ["event_id": id, "start": "2027-02-30", "end": "2027-03-16"])["ok"] as? Bool, false)
         XCTAssertEqual(try call("calendar_update_event", ["event_id": id, "start": "2027-03-13", "end": "2027-03-13T10:00:00Z"])["ok"] as? Bool, false)
         XCTAssertEqual(prompts.count, 2)
@@ -204,7 +277,7 @@ final class MacCalendarTests: XCTestCase {
             XCTAssertTrue(try XCTUnwrap(call(tool, fields.merging(["event_id": "test"]) { _, new in new })["error"] as? String).contains("declined"))
         }
         approve = true
-        onConfirm = { self.integrations.setMacCalendarEnabled(false) }
+        onConfirm = { [integrations] in integrations.setMacCalendarEnabled(false) }
         XCTAssertTrue(try XCTUnwrap(call("calendar_create_event", fields)["error"] as? String).contains("access changed"))
         XCTAssertTrue(store.writes.isEmpty)
     }

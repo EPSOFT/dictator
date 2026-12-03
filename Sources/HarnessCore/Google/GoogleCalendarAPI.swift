@@ -63,6 +63,7 @@ final class GoogleCalendarAPI {
     }
 
     static func instant(_ text: String) -> Date? {
+        guard text.range(of: #"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)\z"#, options: [.regularExpression, .caseInsensitive]) != nil else { return nil }
         let formatter = ISO8601DateFormatter()
         if let date = formatter.date(from: text) { return date }
         formatter.formatOptions.insert(.withFractionalSeconds)
@@ -106,9 +107,7 @@ final class GoogleCalendarAPI {
                 guard let start = block["start"].flatMap(Self.instant), let end = block["end"].flatMap(Self.instant), end > start else {
                     throw HarnessFailure("Google Calendar returned an invalid busy interval for \(id).")
                 }
-                if end > range.start, start < range.end {
-                    busy.append(DateInterval(start: max(start, range.start), end: min(end, range.end)))
-                }
+                busy.append(DateInterval(start: start, end: end))
             }
         }
         return Self.freeIntervals(in: range, busy: busy)

@@ -55,7 +55,7 @@ public struct MacScript {
     public let description: String
     public let parameters: [MacScriptParameter]
     public let defaultRule: String
-    public let source: String
+    public let source: String?
 
     public var localizedDescription: String {
         switch name {
@@ -195,23 +195,7 @@ public enum MacScripts {
             description: "List today's events from the Calendar app (time and title).",
             parameters: [],
             defaultRule: "confirm",
-            source: """
-            on run argv
-                set dayStart to current date
-                set time of dayStart to 0
-                set dayEnd to dayStart + 86400
-                set output to ""
-                tell application "Calendar"
-                    repeat with eachCalendar in calendars
-                        repeat with eachEvent in (every event of eachCalendar whose start date ≥ dayStart and start date < dayEnd)
-                            set output to output & (time string of (start date of eachEvent)) & "  " & (summary of eachEvent) & linefeed
-                        end repeat
-                    end repeat
-                end tell
-                if output is "" then return "no events today"
-                return output
-            end run
-            """
+            source: nil
         ),
         MacScript(
             name: "open_link",
@@ -391,12 +375,14 @@ public final class MacScriptBroker {
     public static let timeout: TimeInterval = 60
 
     private let permissions: () -> MacPermissions?
+    private let calendar: MacCalendarTools?
     private let executor: MacScriptExecutor
     private let confirm: (MacConfirmation) -> Bool
     private let journal: Journal
 
-    public init(permissions: @escaping () -> MacPermissions?, executor: MacScriptExecutor = OsascriptExecutor(), journal: Journal, confirm: @escaping (MacConfirmation) -> Bool) {
+    public init(permissions: @escaping () -> MacPermissions?, executor: MacScriptExecutor = OsascriptExecutor(), journal: Journal, calendar: MacCalendarTools? = nil, confirm: @escaping (MacConfirmation) -> Bool) {
         self.permissions = permissions
+        self.calendar = calendar
         self.executor = executor
         self.confirm = confirm
         self.journal = journal
@@ -444,6 +430,10 @@ public final class MacScriptBroker {
             }
         }
         journal.log("mac", "\(name) running")
-        return executor.run(source: script.source, arguments: arguments, timeout: MacScriptBroker.timeout)
+        if let source = script.source {
+            return executor.run(source: source, arguments: arguments, timeout: MacScriptBroker.timeout)
+        }
+        guard name == "today_events", let calendar else { return .failure(.failed("Connect Calendar in Dictator → Plugins.")) }
+        return calendar.todayEvents()
     }
 }

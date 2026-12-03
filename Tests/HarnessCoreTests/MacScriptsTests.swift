@@ -126,11 +126,15 @@ final class MacScriptsTests: XCTestCase {
 
     func testEveryCatalogScriptCompiles() throws {
         for script in MacScripts.all {
+            guard let source = script.source else {
+                XCTAssertEqual(script.name, "today_events")
+                continue
+            }
             let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("\(script.name)-\(getpid()).scpt")
             defer { try? FileManager.default.removeItem(at: output) }
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/usr/bin/osacompile")
-            process.arguments = ["-e", script.source, "-o", output.path]
+            process.arguments = ["-e", source, "-o", output.path]
             process.standardError = Pipe()
             try process.run()
             process.waitUntilExit()

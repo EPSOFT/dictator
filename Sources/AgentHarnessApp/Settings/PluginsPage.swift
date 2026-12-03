@@ -140,7 +140,7 @@ enum PluginsSettingsPage {
 
     @MainActor
     private static func tabTitles(_ controller: HarnessController) -> [String] {
-        let services = controller.installedIntegrations.count + (controller.calendarAccount == nil ? 0 : 1)
+        let services = controller.installedIntegrations.count + (controller.macCalendarStatus.connected ? 1 : 0) + (controller.calendarAccount == nil ? 0 : 1)
         let addOns = HarnessPlugins.all.filter { controller.installedPlugins.contains($0.id) }.count
         return [
             L10n.tr("pluginsPage.for.you"),
@@ -994,6 +994,8 @@ enum AddonItem: Swift.Identifiable {
 
     var place: (title: String, symbol: String) {
         switch self {
+        case let .service(plugin) where plugin.id == "maccalendar": return (L10n.tr("pluginsPage.on.this.mac"), "laptopcomputer")
+        case let .service(plugin) where plugin.id == "googlecalendar": return (L10n.tr("pluginsPage.online"), "globe")
         case .vm, .service: return (L10n.tr("pluginsPage.in.the.vm"), "shippingbox.fill")
         case let .app(server): return server.isRemote && !server.isInLocalApp ? (L10n.tr("pluginsPage.online"), "globe") : (L10n.tr("pluginsPage.on.this.mac"), "laptopcomputer")
         }
@@ -1042,7 +1044,12 @@ extension HarnessController {
     func isAddonInstalled(_ item: AddonItem) -> Bool {
         switch item {
         case let .vm(plugin): return installedPlugins.contains(plugin.id)
-        case let .service(plugin): return plugin.id == "googlecalendar" ? calendarAccount != nil : installedIntegrations[plugin.id] != nil
+        case let .service(plugin):
+            switch plugin.id {
+            case "maccalendar": return macCalendarStatus.connected
+            case "googlecalendar": return calendarAccount != nil
+            default: return installedIntegrations[plugin.id] != nil
+            }
         case let .app(server): return mcpServers.contains { $0.id == server.id && $0.enabled && mcpErrors[$0.id] == nil }
         }
     }
@@ -1064,6 +1071,8 @@ extension HarnessController {
         switch item {
         case .vm:
             return isProvisioned ? nil : L10n.tr("pluginsPage.set.up.the.vm.first")
+        case let .service(plugin) where ["maccalendar", "googlecalendar"].contains(plugin.id):
+            return nil
         case .service:
             return isRunning ? nil : L10n.tr("pluginsPage.start.the.agent.first")
         case .app:
