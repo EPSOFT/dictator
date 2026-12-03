@@ -405,6 +405,10 @@ public enum GuestScripts {
             "hermes config set platform_toolsets.api_server \"[\(toolsets)$extra]\" || hermes config set platform_toolsets.api_server \(shellQuote("[" + toolsets + "]"))",
             "hermes config set delegation.max_concurrent_children \(GuestScripts.parallelAgents) || true",
         ]
+        if OpenCodeGo.matches(URL(string: config.llmBaseURL)) {
+            lines.append("hermes config set providers.dictator.base_url \(shellQuote(guestProxyURL + "/llm/v1"))")
+            lines.append("hermes config set providers.dictator.session_affinity_header \(OpenCodeGo.sessionHeader)")
+        }
         let routes: [String] = AgentLane.allCases.flatMap { lane -> [String] in [
             "hermes config set platforms.api_server.extra.model_routes.\(lane.route).model \(lane.route) || true",
             "hermes config set platforms.api_server.extra.model_routes.\(lane.route).provider custom || true",

@@ -100,6 +100,34 @@ final class ProxyServerTests: XCTestCase {
         XCTAssertEqual((sent["max_tokens"] as? NSNumber)?.intValue, 100)
     }
 
+    func testOnlyOpenCodeGoReceivesOpaqueConversationSessions() throws {
+        StubProtocol.respond = { _ in (200, [:], Data("{}".utf8)) }
+        var config = HarnessConfig.default
+        config.provider = "custom"
+        let go = "https://opencode.ai/inference/go/openai/v1"
+        func session(_ base: String, _ headers: String) throws -> String? {
+            config.llmBaseURL = base
+            let proxy = ProxyServer(config: config, llmKey: "provider-test-key", agentAPIKey: "vm-test-key", journal: Journal(url: nil), usageURL: nil)
+            let reply = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\n\(headers)Content-Length: 2\r\n\r\n{}", serve: proxy.serve)
+            XCTAssertTrue(reply.head.hasPrefix("HTTP/1.1 200"))
+            return try XCTUnwrap(StubProtocol.requests.last).value(forHTTPHeaderField: "x-opencode-session")
+        }
+        let first = try XCTUnwrap(session(go, "X-OpenCode-Session: chat-a\r\n"))
+        XCTAssertEqual(first.count, 64)
+        XCTAssertEqual(try session(go, "X-OpenCode-Session: chat-a\r\n"), first)
+        XCTAssertEqual(try session("https://opencode.ai/zen/go/v1", "X-OpenCode-Session-Id: chat-a\r\n"), first)
+        XCTAssertNotEqual(try session(go, "X-OpenCode-Session: chat-b\r\n"), first)
+        XCTAssertNotNil(try session(go, ""))
+        for base in ["https://opencode.ai/zen/v1", "https://opencode.ai/inference/gopher", "https://opencode.ai.example/inference/go/v1"] {
+            XCTAssertNil(try session(base, "X-OpenCode-Session: chat-a\r\n"))
+        }
+        config.llmBaseURL = go
+        let bootstrap = GuestScripts.bootstrap(config: config, agentAPIKey: "vm-test-key")
+        XCTAssertTrue(bootstrap.contains("providers.dictator.base_url"))
+        XCTAssertTrue(bootstrap.contains("providers.dictator.session_affinity_header x-opencode-session"))
+        XCTAssertFalse(GuestScripts.bootstrap(config: .default, agentAPIKey: "vm-test-key").contains("session_affinity_header"))
+    }
+
     func testBootstrapCarriesAgentKeyButNotProviderKey() {
         let result = exchange("GET /harness/bootstrap.sh HTTP/1.1\r\n\r\n", serve: proxy.serve)
         XCTAssertTrue(result.body.contains("agent-key-0123456789"))

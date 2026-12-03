@@ -383,6 +383,7 @@ public struct LLMKeyValidator {
         for (name, value) in headers {
             probe.setValue(value, forHTTPHeaderField: name)
         }
+        OpenCodeGo.configure(&probe)
         probe.httpBody = try? JSONSerialization.data(withJSONObject: ["model": model, "messages": [["role": "user", "content": "Hi"]], LLMPolicy.wantsCompletionTokens(provider: provider.id, model: model) ? "max_completion_tokens" : "max_tokens": 16])
         guard let answered = fetch(probe) else {
             return .unreachable(CoreL10n.tr("modelConnection.couldn.t.reach.check.the.address.and.the.connection", CoreL10n.argument(host)))

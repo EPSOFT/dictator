@@ -764,12 +764,13 @@ public final class ProxyServer {
                     }
                 }
             }
+            let openCodeSession = request.header(OpenCodeGo.sessionHeader) ?? request.header("x-opencode-session-id")
             if config.provider == "chatgpt" {
                 forwardToChatGPT(request, upstreamPath: upstreamPath, body: body, isCompletion: isCompletion, writer: writer)
                 return
             }
             if isCompletion, let chat = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], LLMPolicy.wantsResponses(provider: config.provider, model: chat["model"] as? String ?? "") {
-                forwardAsResponses(chat: chat, key: key, writer: writer)
+                forwardAsResponses(chat: chat, key: key, session: openCodeSession, writer: writer)
                 return
             }
             guard var url = URL(string: config.llmBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/" + upstreamPath) else {
@@ -787,6 +788,9 @@ public final class ProxyServer {
             }
             for (name, value) in config.llmProvider?.headers(key: key) ?? [("Authorization", "Bearer \(key)")] {
                 upstream.setValue(value, forHTTPHeaderField: name)
+            }
+            if isCompletion {
+                OpenCodeGo.configure(&upstream, session: openCodeSession)
             }
             if request.method != "GET" {
                 let redacted = secrets?.redact(body) ?? body
@@ -830,7 +834,7 @@ public final class ProxyServer {
         }
     }
 
-    private func forwardAsResponses(chat: [String: Any], key: String, writer: SocketWriter) {
+    private func forwardAsResponses(chat: [String: Any], key: String, session: String?, writer: SocketWriter) {
         guard let url = URL(string: config.llmBaseURL.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/responses") else {
             writer.respondJSON(status: 500, ["error": ["message": "bad upstream url"]])
             return
@@ -843,6 +847,7 @@ public final class ProxyServer {
         for (name, value) in config.llmProvider?.headers(key: key) ?? [("Authorization", "Bearer \(key)")] {
             upstream.setValue(value, forHTTPHeaderField: name)
         }
+        OpenCodeGo.configure(&upstream, session: session)
         let data = (try? LLMRequestJSON.encode(translated, historyKey: "input")) ?? Data()
         let redacted = secrets?.redact(data) ?? data
         if redacted != data {
