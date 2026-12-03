@@ -43,8 +43,9 @@ extension HarnessController {
         claudeCodeJobs = store.claudeCode.running.map { ($0.id, $0.folder, $0.steps.count, $0.steps.last) }
     }
 
-    func connectApp(_ server: MacMCPServer) {
-        guard let store = harness?.macMCP, !mcpLoading.contains(server.id) else { return }
+    @discardableResult
+    func connectApp(_ server: MacMCPServer) -> Bool {
+        guard let store = harness?.macMCP, !mcpLoading.contains(server.id) else { return false }
         var server = server
         if let existing = store.find(server.id) {
             server.rules = existing.rules
@@ -52,7 +53,7 @@ extension HarnessController {
         server.enabled = true
         if case let .failure(error) = store.save(server) {
             message = error.localizedMessage
-            return
+            return false
         }
         mcpLoading.insert(server.id)
         mcpErrors[server.id] = nil
@@ -70,6 +71,7 @@ extension HarnessController {
                 self.refreshMCP()
             }
         }
+        return true
     }
 
     func cancelSignIn(_ id: String) {

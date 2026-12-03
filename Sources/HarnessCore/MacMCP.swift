@@ -189,7 +189,9 @@ public final class MCPStdioClient: MCPConnection {
     }
 
     public func tools(timeout: TimeInterval = 30) throws -> [MacMCPTool] {
-        return MCPResults.tools(try request("tools/list", [:], timeout: timeout))
+        return try MCPResults.listTools { params in
+            try self.request("tools/list", params, timeout: timeout)
+        }
     }
 
     public func call(tool: String, arguments: [String: Any], timeout: TimeInterval = 300) throws -> (text: String, isError: Bool) {
@@ -451,6 +453,15 @@ public final class MacMCPServers {
         return id.range(of: "^[a-z0-9][a-z0-9-]{0,31}$", options: .regularExpression) != nil
     }
 
+    static var addressHint: CoreL10n.Message { CoreL10n.message("mcp.addressHint") }
+
+    static func validAddress(_ address: String) -> Bool {
+        guard !address.contains(where: \.isWhitespace), let url = URLComponents(string: address),
+              let host = url.host, !host.isEmpty, url.user == nil, url.password == nil, url.fragment == nil, url.url != nil,
+              url.port.map({ (1...65535).contains($0) }) ?? true else { return false }
+        return url.scheme?.lowercased() == "https" || (url.scheme?.lowercased() == "http" && ["localhost", "127.0.0.1"].contains(host.lowercased()))
+    }
+
     public func save(_ server: MacMCPServer) -> Result<MacMCPServer, HarnessFailure> {
         var server = server
         server.name = server.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -463,8 +474,8 @@ public final class MacMCPServers {
             return .failure(HarnessFailure("the id must be a-z, 0-9 and -"))
         }
         if let link = server.url {
-            guard let parsed = URL(string: link), parsed.scheme == "https" || (parsed.scheme == "http" && ["127.0.0.1", "localhost"].contains(parsed.host ?? "")), parsed.host != nil else {
-                return .failure(HarnessFailure("a server address must start with https://"))
+            guard Self.validAddress(link) else {
+                return .failure(HarnessFailure(Self.addressHint))
             }
         }
         guard !server.name.isEmpty, !server.command.isEmpty || server.isRemote else {
@@ -772,7 +783,7 @@ public final class MacMCPServers {
         switch tools(server.id) {
         case let .success(tools):
             return .success(tools)
-        case .failure where server.isRemote && lastChallenge[server.id] != nil:
+        case .failure where server.isRemote && lock.withLock({ lastChallenge[server.id] != nil }):
             return signIn(server.id).flatMap { tools(server.id) }
         case let .failure(error):
             return .failure(error)

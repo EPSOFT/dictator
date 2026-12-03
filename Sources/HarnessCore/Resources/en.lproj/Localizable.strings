@@ -2262,3 +2262,7 @@
 "diagnostic.assets.not.taken" = "Telegram didn't take the request";
 "diagnostic.assets.not.started" = "Telegram didn't start the download";
 "diagnostic.assets.stalled" = "Telegram's download stalled at %1$@ bytes";
+"mcp.addressHint" = "Use an HTTPS server URL with a host. HTTP is supported for localhost and 127.0.0.1.";
+"mcp.incompleteCommand" = "The command has an unfinished quote or escape. Paste the complete server command.";
+"mcp.invalidToolList" = "The server returned an invalid tools/list response. Expected a list of uniquely named tools and an optional cursor.";
+"mcp.toolListLimit" = "The server returned too many tools or repeated a page of tools.";

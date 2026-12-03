@@ -47,11 +47,12 @@ enum PluginsSettingsPage {
     }
 
     static func identifier(_ name: String, taken: [String]) -> String {
-        let base = String(name.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }).trimmingCharacters(in: CharacterSet(charactersIn: "-")).prefix(24)
+        let base = String(name.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber) ? $0 : "-" }).trimmingCharacters(in: CharacterSet(charactersIn: "-")).prefix(24)
         var id = base.isEmpty ? "server" : String(base)
+        let stem = id
         var index = 2
         while taken.contains(id) {
-            id = "\(base)-\(index)"
+            id = "\(stem)-\(index)"
             index += 1
         }
         return id
@@ -296,13 +297,17 @@ enum PluginsSettingsPage {
         let typed = state.name.trimmingCharacters(in: .whitespaces)
         let name = typed.isEmpty ? (preset?.name ?? value.suggestedName) : typed
         guard !name.isEmpty else { return }
+        let server: MacMCPServer
         if let preset {
-            controller.connectApp(preset)
+            server = preset
         } else {
-            let id = identifier(name, taken: controller.mcpServers.map(\.id))
+            let id = identifier(name, taken: (controller.mcpServers + controller.mcpPresets).map(\.id))
             let secrets = state.secrets.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.filter { !$0.isEmpty }
-            controller.connectApp(value.server(id: id, name: name, secrets: value.isRemote ? [] : secrets))
+            server = value.server(id: id, name: name, secrets: value.isRemote ? [] : secrets)
         }
+        guard controller.connectApp(server) else { return }
+        state.expandedApps.insert(server.id)
+        state.query = ""
         state.adding = false
         state.address = ""
         state.name = ""
@@ -369,8 +374,8 @@ enum PluginsSettingsPage {
         let busy = controller.mcpLoading.contains(server.id) || signingIn
         let signedIn = controller.mcpSignedIn.contains(server.id)
         let error = controller.mcpErrors[server.id]
-        let needsSignIn = server.isRemote && !server.isInLocalApp && !signedIn && tools == nil
-        let reconnects = server.isRemote && (signedIn || server.isInLocalApp) && tools == nil && error != nil && server.enabled
+        let needsSignIn = server.isRemote && !server.isInLocalApp && !signedIn && tools == nil && error == nil
+        let reconnects = server.isRemote && tools == nil && error != nil && server.enabled
         let accessibilityServer = MacMCPServers.accessibilityServers.contains(server.id)
         let pill: String? = !server.enabled ? L10n.tr("dictationPage.off") : needsSignIn ? L10n.tr("pluginsPage.sign.in.needed") : accessibilityServer && !controller.accessibility ? L10n.tr("pluginsPage.accessibility.off") : nil
         var status = server.isInLocalApp ? L10n.tr("pluginsPage.in.the.app.on.this.mac") : server.isRemote ? L10n.tr("pluginsPage.online.app") : L10n.tr("pluginsPage.on.this.mac")
@@ -411,6 +416,9 @@ enum PluginsSettingsPage {
         guard expanded else { return rows }
         let header = rows
         rows = []
+        if let error {
+            rows.append(SettingsRowSpec("app.\(server.id).error", error, icon: ("exclamationmark.triangle", SettingsColors.amber), title: error, titleLines: 0))
+        }
         if accessibilityServer {
             let trusted = controller.accessibility
             rows.append(SettingsRowSpec("app.\(server.id).access", trusted, icon: trusted ? ("checkmark", SettingsColors.mint) : ("exclamationmark", SettingsColors.amber), title: L10n.tr("dictationOnboardingView.accessibility"), subtitle: trusted ? L10n.tr("pluginsPage.on.the.agent.can.look.at.and.use") : L10n.tr("pluginsPage.off.turn.on.in.privacy.security.accessibility", L10n.argument(AppName.listed())), accessory: .button(trusted ? L10n.tr("harnessController.open.settings") : L10n.tr("permissionPages.turn.on"), destructive: false, enabled: true, {

@@ -2240,3 +2240,7 @@
 "diagnostic.install.pack.check" = "ricerca di un pacchetto già pronto";
 "diagnostic.install.pack.install" = "installazione del pacchetto già pronto";
 "diagnostic.install.pack.fallback" = "uso dell’installazione in background";
+"mcp.addressHint" = "Usa un URL HTTPS con un host. HTTP è supportato per localhost e 127.0.0.1.";
+"mcp.incompleteCommand" = "Il comando contiene virgolette o un escape incompleto. Incolla il comando completo del server.";
+"mcp.invalidToolList" = "La risposta a tools/list non è valida. Sono previsti strumenti con nomi univoci e un cursore facoltativo.";
+"mcp.toolListLimit" = "Il server ha restituito troppi strumenti o ha ripetuto una pagina.";

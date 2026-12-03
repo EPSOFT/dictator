@@ -2240,3 +2240,7 @@
 "diagnostic.install.pack.check" = "در جست‌وجوی بستهٔ آماده";
 "diagnostic.install.pack.install" = "در حال نصب بستهٔ آماده";
 "diagnostic.install.pack.fallback" = "استفاده از نصب‌کنندهٔ پس‌زمینه";
+"mcp.addressHint" = "نشانی HTTPS با نام میزبان وارد کنید. HTTP برای localhost و 127.0.0.1 پشتیبانی می‌شود.";
+"mcp.incompleteCommand" = "نقل‌قول یا نویسهٔ گریز کامل نشده است. دستور کامل سرور را جای‌گذاری کنید.";
+"mcp.invalidToolList" = "پاسخ tools/list نامعتبر است. ابزارها باید نام یکتا داشته باشند و نشانگر صفحه اختیاری است.";
+"mcp.toolListLimit" = "سرور ابزارهای بیش از حد یا یک صفحهٔ تکراری برگرداند.";

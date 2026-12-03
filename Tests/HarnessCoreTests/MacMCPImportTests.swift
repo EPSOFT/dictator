@@ -116,6 +116,42 @@ final class MacMCPImportTests: XCTestCase {
         XCTAssertEqual(fragment?.args, ["mcpbridge"])
     }
 
+    func testPasteValidatesAddressesAndPreservesQuotedArguments() throws {
+        for text in ["http://example.com/mcp", "https://", "ftp://example.com/mcp", "https://example.com:99999/mcp",
+                     #"{"url":"http://example.com/mcp"}"#, "codex mcp add test --url http://example.com"] {
+            XCTAssertThrowsError(try MacMCPImport.parse(text).get(), text) { error in
+                XCTAssertTrue(String(describing: error).contains("HTTPS"), text)
+            }
+        }
+        XCTAssertEqual(parse("http://127.0.0.1:28000/mcp")?.url, "http://127.0.0.1:28000/mcp")
+        let parsed = try MacMCPImport.parse(#""/Applications/My Server" file\ name "say \"hi\"" ''"#).get()
+        XCTAssertEqual(parsed.command, "/Applications/My Server")
+        XCTAssertEqual(parsed.args, ["file name", #"say "hi""#, ""])
+        XCTAssertThrowsError(try MacMCPImport.parse(#"node "unfinished"#).get()) { error in
+            XCTAssertTrue(String(describing: error).contains("unfinished quote"))
+        }
+    }
+
+    func testDiscoveryFollowsPagesAndReportsInvalidReplies() throws {
+        var cursors: [String?] = []
+        let tools = try MCPResults.listTools { params in
+            let cursor = params["cursor"] as? String
+            cursors.append(cursor)
+            if cursor == nil {
+                return ["tools": [["name": "read"]], "nextCursor": "next"]
+            }
+            return ["tools": [["name": "write"]]]
+        }
+        XCTAssertEqual(cursors, [nil, "next"])
+        XCTAssertEqual(tools.map(\.name), ["read", "write"])
+        for result: [String: Any] in [[:], ["tools": [["description": "unnamed"]]], ["tools": [], "nextCursor": 3], ["tools": [["name": "same"], ["name": "same"]]]] {
+            XCTAssertThrowsError(try MCPResults.listTools { _ in result }) { error in
+                XCTAssertTrue(String(describing: error).contains("tools/list"))
+            }
+        }
+        XCTAssertThrowsError(try MCPResults.listTools { _ in ["tools": [], "nextCursor": "again"] })
+    }
+
     func testRejectsGarbage() {
         XCTAssertThrowsError(try MacMCPImport.parse("{\"foo\": 1}").get())
         XCTAssertThrowsError(try MacMCPImport.parse("/mcp remove xcode").get())

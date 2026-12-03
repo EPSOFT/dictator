@@ -50,6 +50,18 @@ public struct MacMCPImport: Equatable {
     }
 
     public static func parse(_ text: String) -> Result<MacMCPImport, HarnessFailure> {
+        return parseInput(text).flatMap { parsed in
+            if let address = parsed.url, !MacMCPServers.validAddress(address) {
+                return .failure(HarnessFailure(MacMCPServers.addressHint))
+            }
+            if parsed.command.contains("://") {
+                return .failure(HarnessFailure(MacMCPServers.addressHint))
+            }
+            return .success(parsed)
+        }
+    }
+
+    private static func parseInput(_ text: String) -> Result<MacMCPImport, HarnessFailure> {
         var line = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if line.hasPrefix("$ ") {
             line = String(line.dropFirst(2)).trimmingCharacters(in: .whitespaces)
@@ -57,7 +69,7 @@ public struct MacMCPImport: Equatable {
         guard !line.isEmpty else {
             return .failure(HarnessFailure("paste a command, an https address or an MCP config"))
         }
-        if line.hasPrefix("{") || line.hasPrefix("\"") {
+        if line.hasPrefix("{") || line.range(of: #"^"[^"]+"\s*:"#, options: .regularExpression) != nil {
             return json(line)
         }
         line = line.replacingOccurrences(of: "\\\n", with: " ").replacingOccurrences(of: "\n", with: " ")
@@ -65,7 +77,12 @@ public struct MacMCPImport: Equatable {
         if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
             return .success(MacMCPImport(source: .url, url: line))
         }
-        let tokens = PluginManifest.split(line)
+        let tokens: [String]
+        do {
+            tokens = try commandWords(line)
+        } catch {
+            return .failure(HarnessFailure(error))
+        }
         guard let first = tokens.first else {
             return .failure(HarnessFailure("paste a command, an https address or an MCP config"))
         }
@@ -76,6 +93,40 @@ public struct MacMCPImport: Equatable {
             return cli(Array(tokens.dropFirst(2)))
         }
         return command(tokens, source: .command)
+    }
+
+    private static func commandWords(_ line: String) throws -> [String] {
+        var words: [String] = []
+        var word = ""
+        var quote: Character?
+        var started = false
+        var escaped = false
+        for character in line {
+            if escaped {
+                if quote == "\"", !["\"", "\\", "$", "`"].contains(character) { word.append("\\") }
+                word.append(character)
+                escaped = false
+            } else if character == "\\", quote != "'" {
+                escaped = true
+            } else if character == quote {
+                quote = nil
+            } else if quote == nil, character == "\"" || character == "'" {
+                quote = character
+            } else if quote == nil, character.isWhitespace {
+                if started { words.append(word) }
+                word = ""
+                started = false
+                continue
+            } else {
+                word.append(character)
+            }
+            started = true
+        }
+        guard quote == nil, !escaped else {
+            throw HarnessFailure(CoreL10n.message("mcp.incompleteCommand"))
+        }
+        if started { words.append(word) }
+        return words
     }
 
     private static func command(_ tokens: [String], source: Source) -> Result<MacMCPImport, HarnessFailure> {
@@ -91,7 +142,7 @@ public struct MacMCPImport: Equatable {
         guard let program = rest.first else {
             return .failure(HarnessFailure("there's no command to run"))
         }
-        guard !program.hasPrefix("/mcp"), !program.hasPrefix("-") else {
+        guard !program.isEmpty, !program.hasPrefix("/mcp"), !program.hasPrefix("-") else {
             return .failure(HarnessFailure("\(program) isn't a command; paste the command that starts the server, like npx -y some-mcp-server"))
         }
         if program.lowercased().hasPrefix("http://") || program.lowercased().hasPrefix("https://") {
@@ -216,11 +267,12 @@ public struct MacMCPImport: Equatable {
         guard let command = entry["command"] as? String, !command.trimmingCharacters(in: .whitespaces).isEmpty else {
             return .failure(HarnessFailure("the server has no command or url"))
         }
-        let suppliedArgs = entry["args"] as? [Any]
-        let args = (suppliedArgs ?? []).compactMap { ($0 as? String) ?? ($0 as? NSNumber)?.stringValue }
-        if suppliedArgs == nil, command.contains(" ") {
-            let parts = PluginManifest.split(command)
-            result.command = parts[0]
+        let args = (entry["args"] as? [Any] ?? []).compactMap { ($0 as? String) ?? ($0 as? NSNumber)?.stringValue }
+        if entry["args"] == nil, command.contains(" "), !FileManager.default.isExecutableFile(atPath: command) {
+            guard let parts = try? commandWords(command), let program = parts.first, !program.isEmpty else {
+                return .failure(HarnessFailure(CoreL10n.message("mcp.incompleteCommand")))
+            }
+            result.command = program
             result.args = Array(parts.dropFirst())
         } else {
             result.command = command

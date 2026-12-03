@@ -2240,3 +2240,7 @@
 "diagnostic.install.pack.check" = "buscando un paquete ya preparado";
 "diagnostic.install.pack.install" = "instalando el paquete ya preparado";
 "diagnostic.install.pack.fallback" = "usando el instalador en segundo plano";
+"mcp.addressHint" = "Usa una URL HTTPS con un host. Se admite HTTP para localhost y 127.0.0.1.";
+"mcp.incompleteCommand" = "La orden contiene una comilla o un escape sin terminar. Pega la orden completa del servidor.";
+"mcp.invalidToolList" = "La respuesta a tools/list no es válida. Se esperaba una lista de herramientas con nombres únicos y un cursor opcional.";
+"mcp.toolListLimit" = "El servidor devolvió demasiadas herramientas o repitió una página.";

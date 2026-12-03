@@ -25,6 +25,31 @@ extension MCPConnection {
 }
 
 enum MCPResults {
+    static func listTools(_ request: ([String: Any]) throws -> [String: Any]) throws -> [MacMCPTool] {
+        var listed: [MacMCPTool] = []
+        var params: [String: Any] = [:]
+        var cursors = Set<String>()
+        var names = Set<String>()
+        while true {
+            let result = try request(params)
+            guard let entries = result["tools"] as? [[String: Any]], entries.allSatisfy({ entry in
+                guard let name = entry["name"] as? String, !name.isEmpty else { return false }
+                return names.insert(name).inserted
+            }), result["nextCursor"] == nil || result["nextCursor"] is String else {
+                throw HarnessFailure(CoreL10n.message("mcp.invalidToolList"))
+            }
+            guard listed.count + entries.count <= 500 else {
+                throw HarnessFailure(CoreL10n.message("mcp.toolListLimit"))
+            }
+            listed += tools(result)
+            guard let next = result["nextCursor"] as? String, !next.isEmpty else { return listed }
+            guard cursors.insert(next).inserted, cursors.count < 50, listed.count < 500 else {
+                throw HarnessFailure(CoreL10n.message("mcp.toolListLimit"))
+            }
+            params = ["cursor": next]
+        }
+    }
+
     static func tools(_ result: [String: Any]) -> [MacMCPTool] {
         return (result["tools"] as? [[String: Any]] ?? []).compactMap { tool in
             guard let name = tool["name"] as? String else { return nil }
@@ -443,20 +468,9 @@ public final class MCPHTTPClient: MCPConnection {
     }
 
     public func tools(timeout: TimeInterval) throws -> [MacMCPTool] {
-        var tools: [MacMCPTool] = []
-        var cursor: String?
-        var seen = Set<String>()
-        var pages = 0
-        repeat {
-            let result = try request("tools/list", cursor.map { ["cursor": $0] } ?? [:], timeout: timeout, retry: true)
-            tools += MCPResults.tools(result)
-            cursor = result["nextCursor"] as? String
-            pages += 1
-            if let next = cursor, !seen.insert(next).inserted {
-                break
-            }
-        } while cursor != nil && tools.count < 500 && pages < 50
-        return tools
+        return try MCPResults.listTools { params in
+            try self.request("tools/list", params, timeout: timeout, retry: true)
+        }
     }
 
     public func call(tool: String, arguments: [String: Any], timeout: TimeInterval) throws -> (text: String, isError: Bool) {
