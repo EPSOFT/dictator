@@ -1302,3 +1302,4 @@
 "permissionPages.never.allowed" = "Nunca permitido";
 "permissionPages.forget" = "Olvidar";
 "permissionPages.remembered.answers.note" = "Dictator responde a estas preguntas por sí mismo. Olvida una para que vuelva a preguntarte. En el modo de bloqueo, un permiso recordado no se aplica y Dictator pregunta.";
+"harnessController.AppUpdate.installs.when.setup.finishes" = "Dictator instala la actualización y se reinicia en cuanto terminen la configuración y las instalaciones en segundo plano, para no interrumpirlas.";

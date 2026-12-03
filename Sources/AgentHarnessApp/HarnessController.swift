@@ -65,6 +65,7 @@ final class HarnessController {
     var appUpdateDownload: AppUpdates.Download?
     var appUpdateTimer: Timer?
     var appUpdateAskedTelegram = false
+    var appUpdateAfterSetup = false
     private var agentUpdateTimer: Timer?
     private var agentUpdatePausedUntil: Date?
     private var resumeAfterMount = false

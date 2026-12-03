@@ -95,7 +95,7 @@ struct GoldenImage {
 
     private func catalog(_ source: URL) throws -> GoldenCatalog {
         let manager = FileManager.default
-        try manager.createDirectory(at: cache, withIntermediateDirectories: true)
+        try manager.createEnterableDirectory(at: cache)
         func load(_ file: URL) throws -> GoldenCatalog {
             let catalog = try Self.read(GoldenCatalog.self, from: file)
             guard catalog.build == build else { throw HarnessFailure("Wrong golden catalog build") }
@@ -127,7 +127,7 @@ struct GoldenImage {
         try layer.validate(name: name, base: base)
         let manager = FileManager.default
         let folder = paths.cache.appendingPathComponent("assets/" + layer.directory)
-        try manager.createDirectory(at: folder, withIntermediateDirectories: true)
+        try manager.createEnterableDirectory(at: folder)
         let archive = folder.appendingPathComponent(layer.archive.name)
         func verified(_ file: URL) -> Bool {
             (try? Self.size(file)) == layer.archive.bytes && (try? Self.digest(file)) == layer.archive.sha256

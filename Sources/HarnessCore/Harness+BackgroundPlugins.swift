@@ -223,6 +223,19 @@ extension Harness {
         }
     }
 
+    public var holdsAppUpdate: Bool {
+        Harness.holdsAppUpdate(phase: phase, backgroundInstalling: backgroundInstalls.contains(where: \.isActive))
+    }
+
+    static func holdsAppUpdate(phase: HarnessPhase, backgroundInstalling: Bool) -> Bool {
+        switch phase {
+        case .provisioning, .installingPlugin, .starting:
+            return true
+        default:
+            return backgroundInstalling
+        }
+    }
+
     func endBackgroundInstall(_ id: String) {
         stateLock.lock()
         backgroundInstallsValue.removeAll { $0.id == id }

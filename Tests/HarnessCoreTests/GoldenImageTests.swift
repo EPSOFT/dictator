@@ -112,6 +112,21 @@ final class GoldenImageTests: XCTestCase {
         XCTAssertTrue(harness.broker.complete(id: request.id, result: .success(Data("{}".utf8))))
     }
 
+    func testAPackInstallThatAQuitCutOffIsConfiguredAndTriedAgain() throws {
+        let plugins = [HarnessPlugins.memoryId, HarnessPlugins.toolboxId].compactMap(HarnessPlugins.plugin(id:))
+        let script = GoldenPacks.script(plugins)
+        let repair = try XCTUnwrap(script.range(of: "configure_interrupted() { flock /run/harness-apt.lock dpkg --configure -a || true; }"))
+        let first = try XCTUnwrap(script.range(of: "configure_interrupted\n  if ! bash install.sh; then"), "dpkg refuses every install until the interrupted one is configured")
+        let again = try XCTUnwrap(script.range(of: "then\n    configure_interrupted\n    bash install.sh\n  fi"), "dpkg --skip-same-version skips the packages the quit left unpacked, so their dependents fail once; configuring everything and installing again finishes it")
+        XCTAssertLessThan(repair.lowerBound, first.lowerBound)
+        XCTAssertLessThan(first.lowerBound, again.lowerBound)
+        XCTAssertTrue(script.contains("golden: the $id pack didn't install: "), "the journal says why a pack fell back to the slow installer")
+        for pack in ["memory-pack", "toolbox-pack"] {
+            let installScript = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../scripts/golden/\(pack)/install.sh").standardized, encoding: .utf8)
+            XCTAssertTrue(installScript.contains("flock /run/harness-apt.lock dpkg --skip-same-version --install"), "\(pack) takes the same lock, so the repair never races its install")
+        }
+    }
+
     func testHashingABigArchiveKeepsMemoryFlat() throws {
         let big = root.appendingPathComponent("big.tar")
         XCTAssertTrue(FileManager.default.createFile(atPath: big.path, contents: nil))

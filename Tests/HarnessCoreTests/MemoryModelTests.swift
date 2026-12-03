@@ -79,6 +79,22 @@ final class MemoryModelTests: XCTestCase {
         XCTAssertEqual(wait(again), .ready, "a verified copy on this Mac needs no download")
     }
 
+    func testAModelFolderLeftWithoutSearchPermissionIsOpenedAgain() throws {
+        let content = Data("weights from the updates channel".utf8)
+        let shared = try sharedPair(["emb/model.onnx": content])
+        let file = MemoryModelFile(model: "emb", name: "model.onnx", bytes: Int64(content.count), sha256: hash(content), upstream: "")
+        let folder = root.appendingPathComponent("cache/emb")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: folder.path)
+        let models = MemoryModelStore(directory: root.appendingPathComponent("cache"), shared: shared, journal: Journal(url: nil))
+        models.files = [file]
+        models.sources = { _ in [] }
+        models.start()
+        XCTAssertEqual(wait(models), .ready, "a folder an older Dictator made while a socket bind had narrowed the umask is usable again")
+        let mode = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: folder.path)[.posixPermissions] as? NSNumber).intValue
+        XCTAssertEqual(mode & 0o700, 0o700)
+    }
+
     func testFilesTelegramAlreadyDownloadedAreTakenFirst() throws {
         let content = Data("weights from the updates channel".utf8)
         let shared = try sharedPair(["emb/model.onnx": content, "emb/other.bin": Data("tampered".utf8)])

@@ -130,7 +130,7 @@ extension HarnessController {
         } else if updates.recheckIfStalled() {
             updates.requestCheck()
         }
-        guard appAutoInstall, appUpdateReady != nil, let harness, !harness.isAnswering, !isBusy, agentUpdateStep == nil, !DictationController.shared.isRecording else {
+        guard appAutoInstall || appUpdateAfterSetup, appUpdateReady != nil, let harness, !harness.isAnswering, !isBusy, !harness.holdsAppUpdate, agentUpdateStep == nil, !DictationController.shared.isRecording else {
             return
         }
         guard harness.isIdle || Date().timeIntervalSince(updates.stateSince) >= AppUpdates.backgroundTaskWait else {
@@ -141,6 +141,11 @@ extension HarnessController {
 
     func installAppUpdate() {
         guard let updates = harness?.updates, case let .ready(_, staged) = updates.state else {
+            return
+        }
+        if let harness, isBusy || harness.holdsAppUpdate {
+            appUpdateAfterSetup = true
+            message = L10n.tr("harnessController.AppUpdate.installs.when.setup.finishes")
             return
         }
         guard let current = updates.installLocation(of: Bundle.main.bundleURL) else {

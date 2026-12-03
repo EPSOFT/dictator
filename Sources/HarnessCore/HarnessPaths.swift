@@ -157,3 +157,13 @@ public struct HarnessPaths {
         FileManager.default.fileExists(atPath: baseDisk.path)
     }
 }
+
+extension FileManager {
+    func createEnterableDirectory(at url: URL) throws {
+        try createDirectory(at: url, withIntermediateDirectories: true)
+        let mode = (try attributesOfItem(atPath: url.path)[.posixPermissions] as? NSNumber)?.intValue ?? 0
+        if mode & 0o700 != 0o700 {
+            try setAttributes([.posixPermissions: mode | 0o700], ofItemAtPath: url.path)
+        }
+    }
+}

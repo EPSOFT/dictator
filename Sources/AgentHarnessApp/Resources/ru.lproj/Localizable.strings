@@ -1302,3 +1302,4 @@
 "permissionPages.never.allowed" = "Всегда запрещено";
 "permissionPages.forget" = "Забыть";
 "permissionPages.remembered.answers.note" = "На эти вопросы Dictator отвечает сам. Забудьте ответ, чтобы вопрос снова появлялся. В режиме блокировки запомненное разрешение не действует, и Dictator спрашивает.";
+"harnessController.AppUpdate.installs.when.setup.finishes" = "Dictator установит обновление и перезапустится, как только закончатся настройка и установка в фоне, чтобы их не прерывать.";

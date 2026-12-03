@@ -166,7 +166,7 @@ public final class MemoryModelStore {
             return false
         }
         let target = location(file)
-        try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createEnterableDirectory(at: target.deletingLastPathComponent())
         let staged = target.appendingPathExtension("part")
         try? FileManager.default.removeItem(at: staged)
         guard (try? FileManager.default.copyItem(at: source, to: staged)) != nil, MemoryModelStore.verified(staged, file) else {
@@ -250,7 +250,7 @@ public final class MemoryModelStore {
 
     func fetch(_ file: MemoryModelFile, progress: @escaping (Int64) -> Void) -> Fetch {
         let target = location(file)
-        try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? FileManager.default.createEnterableDirectory(at: target.deletingLastPathComponent())
         var problem = ""
         for source in sources(file) {
             let host = source.host ?? source.absoluteString

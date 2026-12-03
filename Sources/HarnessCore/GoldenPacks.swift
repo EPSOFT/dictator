@@ -52,7 +52,12 @@ enum GoldenPacks {
         sys.exit(0 if pack["name"] == sys.argv[1] and pack["baseFingerprint"] == base else 1)
         VERIFY_PACK
           report "plugin $id: installing the prebuilt pack"
-          bash install.sh
+          configure_interrupted() { flock /run/harness-apt.lock dpkg --configure -a || true; }
+          configure_interrupted
+          if ! bash install.sh; then
+            configure_interrupted
+            bash install.sh
+          fi
           bash check.sh
           mkdir -p \(HarnessPlugins.defaultMarkers) \(HarnessPlugins.addonMarkers)
           touch \(HarnessPlugins.addonMarkers)/$id
@@ -68,7 +73,10 @@ enum GoldenPacks {
         done
         todo=$remaining
         [ -n "$todo" ] || exit 0
-        for id in $todo; do report "plugin $id: using the background installer"; done
+        for id in $todo; do
+          report "golden: the $id pack didn't install: $(tail -n 3 /var/log/harness-pack-$id.log 2>/dev/null | tr '\n' ' ' | tr -cd '[:print:]' | cut -c1-300)"
+          report "plugin $id: using the background installer"
+        done
         """
     }
 }

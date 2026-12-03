@@ -149,11 +149,9 @@ public final class ClientServer {
             raw.copyBytes(from: path.utf8)
             raw[path.utf8.count] = 0
         }
-        let previousMask = umask(0o177)
         let bound = withUnsafePointer(to: &address) {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(fd, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
-        umask(previousMask)
         guard bound == 0, listen(fd, 16) == 0 else {
             close(fd)
             throw HarnessError.virtualMachine("cannot listen on \(path): \(String(cString: strerror(errno)))")

@@ -32,6 +32,22 @@ final class BackgroundPluginTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0, file: file, line: line)
     }
 
+    func testAnAppUpdateWaitsUntilSetupAndTheBackgroundInstallsFinish() {
+        for phase in [HarnessPhase.provisioning, .installingPlugin, .starting] {
+            XCTAssertTrue(Harness.holdsAppUpdate(phase: phase, backgroundInstalling: false), "\(phase): a restart now would cut the agent's computer off in the middle of its setup")
+        }
+        for phase in [HarnessPhase.notProvisioned, .stopped, .ready, .failed] {
+            XCTAssertFalse(Harness.holdsAppUpdate(phase: phase, backgroundInstalling: false), "\(phase)")
+            XCTAssertTrue(Harness.holdsAppUpdate(phase: phase, backgroundInstalling: true), "\(phase): Toolbox and Deep Memory still install on the agent's disk")
+        }
+        XCTAssertFalse(harness.holdsAppUpdate)
+        let plugins = HarnessPlugins.defaults.compactMap(HarnessPlugins.plugin(id:))
+        harness.beginBackgroundInstalls(plugins)
+        XCTAssertTrue(harness.holdsAppUpdate)
+        harness.stopBackgroundInstalls()
+        XCTAssertFalse(harness.holdsAppUpdate, "an install the VM stop interrupted continues at the next start, so it no longer holds the update")
+    }
+
     func testTheAgentStartsWithoutWaitingForTheDefaultPluginsWhenTheVMHasInternet() {
         var config = HarnessConfig.default
         XCTAssertTrue(Harness.installsDefaultsInBackground(config))
@@ -151,7 +167,7 @@ final class BackgroundPluginTests: XCTestCase {
         let online = try XCTUnwrap(script.range(of: "apt-get update"))
         XCTAssertLessThan(ready.lowerBound, offline.lowerBound)
         XCTAssertLessThan(offline.lowerBound, online.lowerBound)
-        XCTAssertTrue(script.contains("bash install.sh\n  bash check.sh"))
+        XCTAssertTrue(script.contains("bash install.sh\n  fi\n  bash check.sh"))
         var extras = ToolboxExtras()
         extras.apt = ["cowsay"]
         XCTAssertFalse(GoldenPacks.supported(HarnessPlugins.toolbox(extras: extras)))

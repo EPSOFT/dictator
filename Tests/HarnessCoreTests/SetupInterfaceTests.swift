@@ -210,6 +210,48 @@ final class SetupScopeTests: XCTestCase {
         XCTAssertTrue(ClientPeer.setupRequirement.contains(ClientPeer.team))
     }
 
+    func testStartingASocketLeavesFoldersMadeMeanwhileByOtherThreadsOpen() throws {
+        let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hu-\(UUID().uuidString.prefix(8))")
+        let folders = root.appendingPathComponent("made")
+        try FileManager.default.createDirectory(at: folders, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let socket = root.appendingPathComponent("a.sock")
+        let hooks = ClientHooks(link: { nil }, status: { [:] }, pair: { _ in (200, [:]) }, credentials: { _ in (200, [:]) }, disconnect: { (200, [:]) })
+        let done = DispatchSemaphore(value: 0)
+        let stop = NSLock()
+        var stopped = false
+        DispatchQueue.global(qos: .userInitiated).async {
+            var index = 0
+            while true {
+                stop.lock()
+                let finished = stopped
+                stop.unlock()
+                if finished { break }
+                try? FileManager.default.createDirectory(at: folders.appendingPathComponent("\(index)"), withIntermediateDirectories: true)
+                index += 1
+            }
+            done.signal()
+        }
+        for _ in 0 ..< 400 {
+            let server = ClientServer(socketURL: socket, hooks: hooks, journal: Journal(url: nil))
+            try server.start()
+            let mode = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: socket.path)[.posixPermissions] as? NSNumber).intValue
+            XCTAssertEqual(mode & 0o777, 0o600, "only this user reaches the socket")
+            server.stop()
+        }
+        stop.lock()
+        stopped = true
+        stop.unlock()
+        done.wait()
+        let made = try FileManager.default.contentsOfDirectory(atPath: folders.path)
+        XCTAssertFalse(made.isEmpty)
+        let closed = try made.filter { name in
+            let mode = try XCTUnwrap(FileManager.default.attributesOfItem(atPath: folders.appendingPathComponent(name).path)[.posixPermissions] as? NSNumber).intValue
+            return mode & 0o700 != 0o700
+        }
+        XCTAssertEqual(closed, [], "a socket bind changed the umask of the whole app, so a folder setup made at that moment could never be entered again")
+    }
+
     func testASetupPeerIsRefusedOverTheSocketAndReachesOnlyTheSetupRoutes() throws {
         let root = URL(fileURLWithPath: "/tmp").appendingPathComponent("hs-\(UUID().uuidString.prefix(8))")
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
