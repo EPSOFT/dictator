@@ -6,6 +6,13 @@ extension HarnessPlugins {
     public static let tinyasrCommit = "58079749c5b6b7a42b5fba3a7d14f9e65af2baa1"
     public static let tinyasrModels = "en-ru-uk"
     public static let tinyasrRepository = "https://github.com/dkaraush/tinyasr.git"
+    public static let tinyasrRust = "1.100.1"
+    static let tinyasrRustRelease = "2026-11-27"
+    static let tinyasrRustChecksums = """
+    1c195c642704e29d908f784e4df6b3fd90bc792f8ac8a1b222b1dfa36c8f9e40  rustc
+    c1996df187de68a3b637a211424ad17988c78eed483199067333081f38989ee9  cargo
+    0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26  rust-std
+    """
 
     public static func tinyasr(latest: Bool = false) -> HarnessPlugin {
         let sources = "/opt/tinyasr/service-source"
@@ -19,6 +26,9 @@ extension HarnessPlugins {
             "SOURCES=\(sources)",
             "MEMORY_MAX=1200M",
             "SHA256S='\(tinyasrChecksums)'",
+            "RUST_VERSION=\(tinyasrRust)",
+            "RUST_RELEASE=\(tinyasrRustRelease)",
+            "RUST_SHA256S='\(tinyasrRustChecksums)'",
             "rm -rf \(sources)",
             "mkdir -p \(sources)/service/src || fail \"service folder\"",
             "cat > \(sources)/service/Cargo.toml <<'HARNESS_TINYASR_CARGO'",
@@ -95,7 +105,24 @@ extension HarnessPlugins {
 
     report "plugin tinyasr: installing the Rust toolchain"
     export DEBIAN_FRONTEND=noninteractive
-    apt-get install -y --no-install-recommends cargo git ca-certificates socat >>"$LOG" 2>&1 || fail "apt packages"
+    apt-get install -y --no-install-recommends build-essential curl xz-utils git ca-certificates socat >>"$LOG" 2>&1 || fail "apt packages"
+    case "$(uname -m)" in aarch64) RUST_TARGET=aarch64-unknown-linux-gnu ;; *) fail "no Rust $RUST_VERSION for $(uname -m)" ;; esac
+    TOOLCHAIN="$ROOT/rust/$RUST_VERSION"
+    if [ "$("$TOOLCHAIN/bin/rustc" --version 2>/dev/null | awk '{print $2}')" != "$RUST_VERSION" ]; then
+      rm -rf "$ROOT/rust"
+      mkdir -p "$ROOT/rust/download" || fail "toolchain folder"
+      for part in rustc cargo rust-std; do
+        expected=$(printf '%s\n' "$RUST_SHA256S" | awk -v p="$part" '$2 == p {print $1}')
+        archive="$ROOT/rust/download/$part.tar.xz"
+        curl -fsSL --proto '=https' --retry 3 --max-time 900 -o "$archive" "https://static.rust-lang.org/dist/$RUST_RELEASE/$part-$RUST_VERSION-$RUST_TARGET.tar.xz" >>"$LOG" 2>&1 || fail "download of Rust $RUST_VERSION"
+        [ -n "$expected" ] && [ "$(sha256sum "$archive" | awk '{print $1}')" = "$expected" ] || fail "checksum of Rust $RUST_VERSION"
+        tar -xJf "$archive" -C "$ROOT/rust/download" || fail "unpack Rust $RUST_VERSION"
+        bash "$ROOT/rust/download/$part-$RUST_VERSION-$RUST_TARGET/install.sh" --prefix="$TOOLCHAIN" --disable-ldconfig >>"$LOG" 2>&1 || fail "install Rust $RUST_VERSION"
+      done
+      rm -rf "$ROOT/rust/download"
+    fi
+    [ "$("$TOOLCHAIN/bin/rustc" --version 2>/dev/null | awk '{print $2}')" = "$RUST_VERSION" ] || fail "Rust $RUST_VERSION didn't install"
+    "$TOOLCHAIN/bin/cargo" --version >>"$LOG" 2>&1 || fail "Rust $RUST_VERSION didn't install"
     if [ "$COMMIT" = latest ]; then
       report "plugin tinyasr: looking for the latest version"
       COMMIT=$(git ls-remote "$REPO" HEAD 2>>"$LOG" | awk 'NR == 1 {print $1}')
@@ -104,9 +131,6 @@ extension HarnessPlugins {
     case "$COMMIT" in *[!0-9a-f]*|"") fail "the commit must be a full hash" ;; esac
     [ "${#COMMIT}" = 40 ] || fail "the commit must be a full hash"
     BUILD="$ROOT/builds/$COMMIT"
-    rust=$(rustc --version 2>/dev/null | awk '{print $2}')
-    major=${rust%%.*}; rest=${rust#*.}; minor=${rest%%.*}
-    { [ "${major:-0}" -gt 1 ] || { [ "${major:-0}" = 1 ] && [ "${minor:-0}" -ge 85 ]; }; } || fail "rustc ${rust:-missing} is older than 1.85"
     command -v cc >/dev/null 2>&1 || fail "no linker"
     command -v gzip >/dev/null 2>&1 || fail "no gzip"
 
@@ -142,6 +166,7 @@ extension HarnessPlugins {
     if grep -Eq '^[[:space:]]*(build|links|proc-macro)[[:space:]]*=|^[[:space:]]*\[(build-dependencies|dev-dependencies|workspace|patch|replace|target|dependencies\.)|^[[:space:]]*dependencies\.' Cargo.toml; then fail "Cargo.toml has a build script or extra sections"; fi
     deps=$(awk '/^\[/{inside = ($0 ~ /^\[dependencies\]/)} inside && !/^\[/ && !/^[[:space:]]*(#|$)/' Cargo.toml)
     [ -z "$deps" ] || fail "tinyasr has dependencies now"
+    \#(tinyasrNeedsRust)
 
     report "plugin tinyasr: building"
     rm -rf "$STAGE/tree"
@@ -152,11 +177,16 @@ extension HarnessPlugins {
     cp -R "$SOURCES/service" "$STAGE/tree/service" || fail "service source"
     sed -i 's#path = "../repo"#path = "../tinyasr"#' "$STAGE/tree/service/Cargo.toml"
     chown -R nobody:nogroup "$STAGE/tree" "$STAGE/home" "$STAGE/target" || fail "build folder owner"
-    build() { runuser -u nobody -- env HOME="$STAGE/home" CARGO_HOME="$STAGE/home/cargo" CARGO_NET_OFFLINE=true cargo "$@" --manifest-path "$STAGE/tree/service/Cargo.toml"; }
+    build() { runuser -u nobody -- env HOME="$STAGE/home" CARGO_HOME="$STAGE/home/cargo" CARGO_NET_OFFLINE=true PATH="$TOOLCHAIN/bin:/usr/bin:/bin" RUSTC="$TOOLCHAIN/bin/rustc" "$TOOLCHAIN/bin/cargo" "$@" --manifest-path "$STAGE/tree/service/Cargo.toml"; }
     build generate-lockfile --offline >>"$LOG" 2>&1 || fail "lock file"
     lock="$STAGE/tree/service/Cargo.lock"
     [ "$(grep -c '^\[\[package\]\]' "$lock")" = 2 ] && ! grep -Eq '^(source|checksum) = ' "$lock" || fail "the build wants extra packages"
-    build build --release --offline --locked --target-dir "$STAGE/target" >>"$LOG" 2>&1 || fail "this version didn't build"
+    if ! build build --release --offline --locked --target-dir "$STAGE/target" > "$STAGE/build.log" 2>&1; then
+      cat "$STAGE/build.log" >>"$LOG"
+      grep -q 'error\[E0658\]' "$STAGE/build.log" && fail "this version needs a newer Rust than $RUST_VERSION"
+      fail "this version didn't build"
+    fi
+    cat "$STAGE/build.log" >>"$LOG"
     mkdir -p "$STAGE/tree/bin" && cp "$STAGE/target/release/tinyasr-service" "$STAGE/tree/bin/" || fail "binary"
     printf 'TINYASR_COMMIT=%s\n' "$COMMIT" > "$STAGE/tree/env"
     ( cd "$STAGE/fetch" && sha256sum $wanted ) > "$STAGE/tree/SHA256SUMS"
@@ -251,6 +281,13 @@ extension HarnessPlugins {
     done
     rm -rf "$STAGE"
     report "plugin tinyasr: dictation service ready at $COMMIT"
+    """#
+
+    static let tinyasrNeedsRust = #"""
+    needs=$(sed -n 's/^[[:space:]]*rust-version[[:space:]]*=[[:space:]]*"\([0-9][0-9.]*\)".*/\1/p' Cargo.toml | head -n 1)
+    if [ -n "$needs" ] && [ "$(printf '%s\n%s\n' "$needs" "$RUST_VERSION" | sort -V | head -n 1)" != "$needs" ]; then
+      fail "tinyasr $COMMIT needs Rust $needs; Dictator builds it with Rust $RUST_VERSION"
+    fi
     """#
 
     static let tinyasrService = #"""

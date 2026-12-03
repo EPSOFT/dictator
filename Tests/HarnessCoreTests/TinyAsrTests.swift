@@ -468,6 +468,54 @@ final class TinyAsrTests: XCTestCase {
         XCTAssertEqual(Harness.pluginInstallFailure(HarnessError.notProvisioned), "Set up the agent's VM first, in Computer.")
     }
 
+    func testTheBuildUsesAPinnedRustThatIsNewEnoughForTinyasr() throws {
+        let parts = HarnessPlugins.tinyasrRust.split(separator: ".").compactMap { Int($0) }
+        XCTAssertEqual(parts.count, 3)
+        XCTAssertTrue(parts[0] > 1 || parts[1] >= 87, "the pinned tinyasr commit uses u32::is_multiple_of, stable since Rust 1.87; Debian 13's rustc 1.85 can't build it")
+        let script = HarnessPlugins.tinyasr().installScript
+        XCTAssertTrue(script.contains("RUST_VERSION=\(HarnessPlugins.tinyasrRust)\n"))
+        XCTAssertFalse(script.contains("--no-install-recommends cargo"), "Debian's cargo is too old")
+        for part in ["rustc", "cargo", "rust-std"] {
+            let line = try XCTUnwrap(HarnessPlugins.tinyasrRustChecksums.split(separator: "\n").first { $0.hasSuffix("  " + part) }, part)
+            XCTAssertNotNil(line.range(of: "^[0-9a-f]{64}  ", options: .regularExpression), part)
+        }
+        let download = try XCTUnwrap(script.range(of: "curl -fsSL --proto '=https' --retry 3 --max-time 900 -o \"$archive\" \"https://static.rust-lang.org/dist/$RUST_RELEASE/$part-$RUST_VERSION-$RUST_TARGET.tar.xz\""))
+        let checked = try XCTUnwrap(script.range(of: "[ \"$(sha256sum \"$archive\" | awk '{print $1}')\" = \"$expected\" ] || fail \"checksum of Rust $RUST_VERSION\""))
+        let unpacked = try XCTUnwrap(script.range(of: "tar -xJf \"$archive\""))
+        XCTAssertLessThan(download.lowerBound, checked.lowerBound)
+        XCTAssertLessThan(checked.lowerBound, unpacked.lowerBound, "nothing from the download runs before its checksum matches")
+        XCTAssertTrue(script.contains("RUSTC=\"$TOOLCHAIN/bin/rustc\" \"$TOOLCHAIN/bin/cargo\" \"$@\""))
+        XCTAssertTrue(script.contains("grep -q 'error\\[E0658\\]' \"$STAGE/build.log\" && fail \"this version needs a newer Rust than $RUST_VERSION\""))
+    }
+
+    func testACommitThatDeclaresANewerRustFailsNamingIt() throws {
+        func check(_ manifest: String?) throws -> (Int32, String) {
+            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tinyasr-rust-\(UUID().uuidString)")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            if let manifest {
+                try manifest.write(to: folder.appendingPathComponent("Cargo.toml"), atomically: true, encoding: .utf8)
+            }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.currentDirectoryURL = folder
+            process.arguments = ["-c", "fail() { echo \"$*\"; exit 3; }\nRUST_VERSION=\(HarnessPlugins.tinyasrRust)\nCOMMIT=\(HarnessPlugins.tinyasrCommit)\n" + HarnessPlugins.tinyasrNeedsRust + "\necho ok"]
+            let output = Pipe()
+            process.standardOutput = output
+            process.standardError = output
+            try process.run()
+            process.waitUntilExit()
+            return (process.terminationStatus, String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        let package = "[package]\nname = \"tinyasr\"\nedition = \"2024\"\n"
+        XCTAssertEqual(try check(package + "rust-version = \"1.120\"\n").1, "tinyasr \(HarnessPlugins.tinyasrCommit) needs Rust 1.120; Dictator builds it with Rust \(HarnessPlugins.tinyasrRust)")
+        XCTAssertEqual(try check(package + "rust-version = \"1.120\"\n").0, 3)
+        XCTAssertEqual(try check(package + "rust-version = \"1.87\"\n").1, "ok")
+        XCTAssertEqual(try check(package + "rust-version = \"\(HarnessPlugins.tinyasrRust)\"\n").1, "ok")
+        XCTAssertEqual(try check(package).1, "ok", "a commit without rust-version builds and a too-new feature is named by the build failure instead")
+        XCTAssertEqual(try check(package + "rust-version = \"1.120; rm -rf /\"\n").1, "ok", "only digits and dots are read")
+    }
+
     func testThePluginPinsItsCommitUnlessTheLatestIsAsked() throws {
         let pinned = HarnessPlugins.tinyasr()
         XCTAssertEqual(pinned.id, HarnessPlugins.tinyasrId)
