@@ -30,8 +30,8 @@ import os
 import subprocess
 import sys
 import tempfile
-import time
 import urllib.request
+import uuid
 import wave
 
 VOICES = {__VOICES__}
@@ -101,7 +101,7 @@ def main():
     parser.add_argument("text", nargs="*", help="text to say; read from stdin when left out")
     parser.add_argument("-l", "--language", help="language code: " + ", ".join(sorted(VOICES)) + " (English when left out)")
     parser.add_argument("-v", "--voice", help="a Piper voice name, e.g. en_GB-alan-medium; downloaded on first use")
-    parser.add_argument("-o", "--output", help="output .ogg path (default ~/work/voice/voice-<time>.ogg)")
+    parser.add_argument("-o", "--output", help="output .ogg path (default ~/work/voice/voice-<unique id>.ogg)")
     parser.add_argument("-s", "--speed", type=float, default=1.0, help="0.5 to 2.0")
     parser.add_argument("--prepare", nargs="*", metavar="LANGUAGE", help="download the default voices for these languages and exit")
     arguments = parser.parse_args()
@@ -114,7 +114,7 @@ def main():
         raise SystemExit("speak: no text")
     language = (arguments.language or guess_language(text)).lower().split("_")[0].split("-")[0]
     path = model(arguments.voice, language)
-    output = os.path.expanduser(arguments.output or "~/work/voice/voice-%d.ogg" % int(time.time()))
+    output = os.path.expanduser(arguments.output or "~/work/voice/voice-%s.ogg" % uuid.uuid4().hex)
     if not output.endswith((".ogg", ".oga", ".opus")):
         output += ".ogg"
     os.makedirs(os.path.dirname(os.path.abspath(output)), exist_ok=True)
@@ -166,6 +166,7 @@ if __name__ == "__main__":
             Voice replies:
             - You can answer with a real Telegram voice message. Do it when the user asks ("say it", "answer by voice", "read it to me", "send a voice note"), or when they told you they prefer voice. Otherwise answer in text.
             - Run `speak -l <language> "text"` in the terminal (or pipe text into it); it prints the path of an .ogg file. Then call mcp__widgets__send_file with that path and voice true. After it, reply with exactly NO_REPLY unless something needs a text answer.
+            - You can't hear what Telegram plays. If the user says a voice reply sounded wrong, believe them: say what you sent (the text and the file) and that you can't check the playback, and don't insist it was right.
             - Write the text for listening: short sentences, no Markdown, links, emoji, tables or code; spell out numbers and symbols the way they are said. Keep it under about a minute unless asked for more.
             - Languages: \(speechVoices.map(\.0).joined(separator: ", ")); -l picks the voice (Cyrillic and Chinese are guessed). Other Piper voices: -v <name>, e.g. en_GB-alan-medium. -s 1.2 speaks faster.
 
