@@ -1,0 +1,171 @@
+import EventKit
+import Foundation
+
+public enum MacCalendarStatus: Equatable {
+    case disconnected, denied, restricted, writeOnly
+    case connected(count: Int, accounts: [String], hasGoogle: Bool)
+
+    public var needsSettings: Bool {
+        switch self {
+        case .denied, .restricted, .writeOnly: return true
+        default: return false
+        }
+    }
+
+    public var connected: Bool {
+        if case .connected = self { return true }
+        return false
+    }
+
+    public var detail: String {
+        switch self {
+        case .disconnected: return CoreL10n.tr("service.maccalendar.summary")
+        case .denied: return CoreL10n.tr("calendar.mac.denied")
+        case .restricted: return CoreL10n.tr("calendar.mac.restricted")
+        case .writeOnly: return CoreL10n.tr("calendar.mac.writeOnly")
+        case let .connected(count, accounts, hasGoogle):
+            let countText = CoreL10n.tr("calendar.mac.count", CoreL10n.argument(count))
+            let summary = ([countText] + accounts).joined(separator: " · ")
+            return hasGoogle ? summary : summary + "\n" + CoreL10n.tr("calendar.mac.googleHint")
+        }
+    }
+}
+
+protocol CalendarToolBackend {
+    var catalogEntry: [String: Any]? { get }
+    func call(_ tool: String, _ arguments: ToolArguments) -> ToolReply
+}
+
+public final class MacCalendarTools: CalendarToolBackend {
+    private let store: MacCalendarStore
+    private let enabledAt: () -> Date?
+    private let confirm: (MacConfirmation) -> Bool
+
+    init(store: MacCalendarStore, enabledAt: @escaping () -> Date?, confirm: @escaping (MacConfirmation) -> Bool) {
+        self.store = store
+        self.enabledAt = enabledAt
+        self.confirm = confirm
+    }
+
+    public var status: MacCalendarStatus {
+        switch store.access {
+        case .fullAccess:
+            guard enabledAt() != nil else { return .disconnected }
+            let calendars = store.calendars()
+            return .connected(count: calendars.count, accounts: Set(calendars.map(\.account)).sorted(), hasGoogle: calendars.contains(where: \.google))
+        case .denied: return .denied
+        case .writeOnly: return .writeOnly
+        case .restricted: return .restricted
+        default: return .disconnected
+        }
+    }
+
+    var connected: Bool { enabledAt() != nil && store.access == .fullAccess }
+
+    func requestAccess(_ completion: @escaping (Error?) -> Void) {
+        if store.access == .fullAccess { completion(nil) } else { store.requestFullAccess(completion) }
+    }
+
+    var catalogEntry: [String: Any]? {
+        connected ? ToolCatalog.calendarEntry(name: "Calendar", native: true) : nil
+    }
+
+    func call(_ tool: String, _ arguments: ToolArguments) -> ToolReply {
+        do {
+            guard let connection = enabledAt(), store.access == .fullAccess else { throw HarnessFailure(status.detail + " Open Dictator → Plugins → Calendar.") }
+            let calendars = store.calendars()
+            func calendar(_ id: String) throws -> MacEventCalendar {
+                guard let match = calendars.first(where: { id == "primary" ? $0.isPrimary : $0.id == id }) else {
+                    throw HarnessFailure("Calendar not found. Choose an ID from calendar_list_calendars.")
+                }
+                return match
+            }
+            switch tool {
+            case "calendar_list_calendars":
+                return .ok(try page(calendars.sorted { $0.id < $1.id }.map(\.json), arguments))
+            case "calendar_list_events", "calendar_find_free_time":
+                let range = try GoogleCalendarAPI.range(arguments)
+                guard let limit = Calendar(identifier: .gregorian).date(byAdding: .year, value: 4, to: range.start), range.end <= limit else {
+                    throw HarnessFailure("Choose a range of four years or less.")
+                }
+                if tool == "calendar_find_free_time" {
+                    let ids = try GoogleCalendarAPI.calendarIDs(arguments).map { try calendar($0).id }
+                    let events = try store.events(in: range, calendars: ids)
+                    return .ok(GoogleCalendarAPI.freeIntervals(in: range, busy: events.filter(\.busy).map(\.time.range)))
+                }
+                let target = try calendar(arguments.optionalString("calendar_id") ?? "primary")
+                let events = try store.events(in: range, calendars: [target.id]).sorted {
+                    ($0.time.range.start, $0.id ?? "") < ($1.time.range.start, $1.id ?? "")
+                }
+                return .ok(try page(events.map(\.json), arguments))
+            case "calendar_create_event", "calendar_update_event", "calendar_delete_event":
+                let target = try calendar(arguments.optionalString("calendar_id") ?? "primary")
+                guard target.writable else { throw HarnessFailure("This calendar is read-only.") }
+                return .ok(try write(tool, arguments, target: target, store: store, connection: connection))
+            default: throw HarnessFailure("Unknown Calendar tool.")
+            }
+        } catch {
+            return .fail(HarnessFailure(error).message)
+        }
+    }
+
+    private func page(_ rows: [[String: Any]], _ arguments: ToolArguments) throws -> [String: Any] {
+        guard let start = Int(arguments.optionalString("page_token") ?? "0"), (0...rows.count).contains(start) else {
+            throw HarnessFailure("Invalid page_token. List again from the first page.")
+        }
+        let items = rows.dropFirst(start).prefix(50)
+        var result: [String: Any] = ["items": Array(items)]
+        if items.endIndex < rows.endIndex { result["nextPageToken"] = String(items.endIndex) }
+        return result
+    }
+
+    private func write(_ tool: String, _ arguments: ToolArguments, target: MacEventCalendar, store: MacCalendarStore, connection: Date) throws -> [String: Any] {
+        let create = tool == "calendar_create_event"
+        let delete = tool == "calendar_delete_event"
+        let span: EKSpan
+        guard arguments["span"] == nil || arguments["span"] is String else { throw HarnessFailure("Invalid calendar span.") }
+        switch arguments.optionalString("span") {
+        case nil, "thisEvent": span = .thisEvent
+        case "futureEvents" where !create: span = .futureEvents
+        default: throw HarnessFailure("Use span thisEvent or futureEvents.")
+        }
+        let original = create ? nil : try store.event(arguments.trimmed("event_id"), calendar: target.id)
+        var edited: MacCalendarEvent
+        if let original {
+            edited = original
+        } else {
+            edited = MacCalendarEvent(calendarID: target.id, title: "", time: try CalendarEventTime.parse(arguments))
+        }
+        if !delete {
+            if create || arguments["title"] != nil {
+                edited.title = arguments.trimmed("title")
+                guard !edited.title.isEmpty else { throw HarnessFailure("The event needs a title.") }
+            }
+            if !create && (arguments["start"] != nil || arguments["end"] != nil) {
+                edited.time = try CalendarEventTime.parse(arguments, existing: original?.time)
+            }
+            if let location = arguments.optionalString("location") { edited.location = location }
+            if let notes = arguments.optionalString("description") { edited.notes = notes }
+            guard edited != original else { throw HarnessFailure("Specify the event fields to change.") }
+        }
+        let title = CoreL10n.tr(delete ? "calendar.mac.delete" : create ? "calendar.mac.create" : "calendar.mac.update")
+        let format = DateIntervalFormatter()
+        format.dateStyle = .medium
+        format.timeStyle = edited.time.allDay ? .none : .short
+        format.timeZone = edited.time.zone ?? .current
+        let dates = format.string(from: edited.time.range.start, to: edited.time.range.end)
+        let preview = [target.account, target.name, original?.title != edited.title ? original?.title : nil, edited.title,
+                       dates, edited.time.allDay ? nil : format.timeZone.identifier,
+                       edited.location, edited.notes,
+                       edited.recurring || span == .futureEvents ? CoreL10n.tr(span == .thisEvent ? "calendar.mac.thisEvent" : "calendar.mac.futureEvents") : nil]
+        guard confirm(MacConfirmation(script: tool, title: title, text: preview.compactMap { $0 }.joined(separator: "\n"), remembers: false)) else {
+            throw HarnessFailure("The user declined the calendar change.")
+        }
+        guard enabledAt() == connection, store.access == .fullAccess else { throw HarnessFailure("Calendar access changed. Connect Calendar and try again.") }
+        if delete {
+            try store.remove(edited, span: span)
+            return ["deleted": true]
+        }
+        return try store.save(edited, replacing: original, span: span).json
+    }
+}

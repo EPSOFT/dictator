@@ -13,7 +13,7 @@ Read-only agenda (JSON, times in the user's time zone):
     calendar agenda --days 1 --query standup
     calendar free --date 2026-11-03 --from 9 --to 18
 
-Repeating events are expanded for daily and weekly rules. To add or change Google events, connect Google Calendar in Dictator → Plugins.
+Repeating events are expanded for daily and weekly rules. To add or change Google events, connect Calendar in Dictator → Plugins.
 
 ## Setup
 

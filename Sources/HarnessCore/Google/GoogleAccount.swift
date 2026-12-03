@@ -18,7 +18,8 @@ public struct GoogleOAuthClient: Equatable {
         if let id = environment[idVariable]?.trimmingCharacters(in: .whitespacesAndNewlines), !id.isEmpty {
             return GoogleOAuthClient(clientId: id, clientSecret: environment[secretVariable]?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "")
         }
-        for url in [file, bundledFile].compactMap({ $0 }) {
+        let override = environment["DICTATOR_GOOGLE_OAUTH_CLIENT_FILE"].flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0) }
+        for url in [override, file, bundledFile].compactMap({ $0 }) {
             if let data = try? Data(contentsOf: url), let client = parse(data) { return client }
         }
         return nil

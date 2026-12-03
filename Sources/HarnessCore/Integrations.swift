@@ -42,6 +42,8 @@ public final class Integrations {
         var custom: [HarnessIntegration] = []
         var installed: [String: Date] = [:]
         var declined: [String]?
+        var macCalendarConnection: Date?
+        var preferGoogleCalendar: Bool?
     }
 
     private let lock = NSLock()
@@ -52,9 +54,13 @@ public final class Integrations {
     private var manifestCache: (stamp: [String], manifests: [PluginManifest])?
     private(set) var loads = 0
     public var onChange: (() -> Void)?
+    private let googleConfigured: () -> Bool
+    private let macCalendarAuthorized: () -> Bool
     private let calendarConnectedAt: () -> Date?
 
-    public init(url: URL?, journal: Journal, calendarConnectedAt: @escaping () -> Date? = { nil }) {
+    public init(url: URL?, journal: Journal, googleConfigured: @escaping () -> Bool = { false }, macCalendarAuthorized: @escaping () -> Bool = { false }, calendarConnectedAt: @escaping () -> Date? = { nil }) {
+        self.googleConfigured = googleConfigured
+        self.macCalendarAuthorized = macCalendarAuthorized
         self.calendarConnectedAt = calendarConnectedAt
         self.url = url
         self.journal = journal
@@ -95,32 +101,34 @@ public final class Integrations {
     public var all: [HarnessIntegration] {
         let user = userManifests
         let custom = lock.withLock { stored.custom }
-        return Integrations.combined(user: user, custom: custom)
+        return combined(user: user, custom: custom)
     }
 
-    private static func combined(user: [PluginManifest], custom: [HarnessIntegration]) -> [HarnessIntegration] {
+    private func combined(user: [PluginManifest], custom: [HarnessIntegration]) -> [HarnessIntegration] {
         let files = user.compactMap(\.integration).map { plugin -> HarnessIntegration in
             var plugin = plugin
             plugin.custom = true
             return plugin
         }
         let fileIds = Set(files.map(\.id))
+        let showGoogle = googleConfigured()
         let builtIn = Integrations.builtIn
         let builtInIds = Set(builtIn.map(\.id))
-        return builtIn + files.filter { !builtInIds.contains($0.id) } + custom.filter { !fileIds.contains($0.id) && !builtInIds.contains($0.id) }
+        return builtIn.filter { $0.id != "googlecalendar" || showGoogle } + files.filter { !builtInIds.contains($0.id) } + custom.filter { !fileIds.contains($0.id) && !builtInIds.contains($0.id) }
     }
 
     public var commands: [(plugin: PluginManifest, command: PluginCommand)] {
         let user = userManifests
         let stored = lock.withLock { self.stored }
         let manifests = Dictionary((PluginLibrary.builtIn + user).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return Integrations.combined(user: user, custom: stored.custom)
+        return combined(user: user, custom: stored.custom)
             .filter { stored.installed[$0.id] != nil }
             .compactMap { manifests[$0.id] }
             .flatMap { plugin in plugin.commands.map { (plugin, $0) } }
     }
 
     public func manifest(_ id: String) -> PluginManifest? {
+        if id == "googlecalendar", !googleConfigured() { return nil }
         if let file = (PluginLibrary.builtIn + userManifests).first(where: { $0.id == id }) {
             return file
         }
@@ -169,10 +177,34 @@ public final class Integrations {
     }
 
     public func installedAt(_ id: String) -> Date? {
-        if id == "googlecalendar" { return calendarConnectedAt() }
+        if id == "googlecalendar" { return googleConfigured() ? calendarConnectedAt() : nil }
+        if id == "maccalendar" { return macCalendarAuthorized() ? macCalendarConnection : nil }
         lock.lock()
         defer { lock.unlock() }
         return stored.installed[id]
+    }
+
+    var macCalendarConnection: Date? {
+        lock.withLock { stored.macCalendarConnection }
+    }
+
+    public func setMacCalendarEnabled(_ enabled: Bool) {
+        lock.withLock {
+            stored.macCalendarConnection = enabled ? stored.macCalendarConnection ?? Date() : nil
+            saveLocked()
+        }
+        onChange?()
+    }
+
+    public var preferGoogleCalendar: Bool {
+        get { lock.withLock { stored.preferGoogleCalendar == true } }
+        set {
+            lock.withLock {
+                stored.preferGoogleCalendar = newValue
+                saveLocked()
+            }
+            onChange?()
+        }
     }
 
     public func find(_ id: String) -> HarnessIntegration? {

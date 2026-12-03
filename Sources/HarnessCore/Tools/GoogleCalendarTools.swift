@@ -17,19 +17,33 @@ extension ToolCatalog {
             tool("calendar_find_free_time", "Find intervals free on every selected Google calendar within the range. Defaults to the primary calendar.", ["start": timestamp, "end": timestamp, "calendar_ids": ["type": "array", "items": ["type": "string"]]], required: ["start", "end"])
         ]
     }()
+
+    static func calendarEntry(name: String, native: Bool) -> [String: Any] {
+        let tools = calendarTools.map { schema in
+            var entry = schema
+            let tool = schema["name"] as? String ?? ""
+            let edits = tool == "calendar_update_event" || tool == "calendar_delete_event"
+            entry["rule"] = edits || tool == "calendar_create_event" ? "confirm" : "allow"
+            if native, var description = schema["description"] as? String {
+                description = description.replacingOccurrences(of: "Google Calendar", with: "Calendar").replacingOccurrences(of: "Google calendars", with: "calendars").replacingOccurrences(of: "Google calendar", with: "calendar")
+                if edits { description += " Optional span: thisEvent (default) or futureEvents for this and later occurrences." }
+                if tool == "calendar_create_event" || tool == "calendar_update_event" {
+                    description += " For all-day events pass YYYY-MM-DD dates with an exclusive end. For timed events an optional time_zone can name an IANA zone."
+                }
+                entry["description"] = description
+            }
+            return entry
+        }
+        return ["id": GoogleCalendarTools.serverID, "name": name, "enabled": true, "tools": tools]
+    }
 }
 
-final class GoogleCalendarTools {
+final class GoogleCalendarTools: CalendarToolBackend {
     static let serverID = "google:calendar"
 
     var catalogEntry: [String: Any]? {
-        guard api.account.isSignedIn else { return nil }
-        let tools = ToolCatalog.calendarTools.map { schema in
-            var entry = schema
-            entry["rule"] = ["calendar_create_event", "calendar_update_event", "calendar_delete_event"].contains(schema["name"] as? String ?? "") ? "confirm" : "allow"
-            return entry
-        }
-        return ["id": Self.serverID, "name": "Google Calendar", "enabled": true, "tools": tools]
+        guard api.account.isConfigured, api.account.isSignedIn else { return nil }
+        return ToolCatalog.calendarEntry(name: "Google Calendar", native: false)
     }
 
     let api: GoogleCalendarAPI
@@ -49,7 +63,7 @@ final class GoogleCalendarTools {
 
     func call(_ tool: String, _ arguments: ToolArguments) -> ToolReply {
         do {
-            guard api.account.isSignedIn else { throw HarnessFailure("Click Connect for Google Calendar in Dictator → Plugins.") }
+            guard api.account.isConfigured, api.account.isSignedIn else { throw HarnessFailure("Click Connect for Google Calendar in Dictator → Plugins.") }
             return .ok(try perform(tool, arguments))
         } catch {
             return .fail(HarnessFailure(error).message)
@@ -77,6 +91,9 @@ final class GoogleCalendarTools {
         case "calendar_find_free_time":
             return try api.freeTime(arguments)
         case "calendar_create_event", "calendar_update_event", "calendar_delete_event":
+            if let span = arguments["span"], span as? String != "thisEvent" {
+                throw HarnessFailure("Google Calendar can only change the selected occurrence. Choose the Mac Calendar connection to change future events.")
+            }
             let create = tool == "calendar_create_event"
             let delete = tool == "calendar_delete_event"
             guard let credential = api.account.credentials, let connection = credential.connectedAt else {

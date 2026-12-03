@@ -54,7 +54,7 @@ final class GoogleCalendarTests: XCTestCase {
 
         lazy var proxy: ProxyServer = {
             let journal = Journal(url: nil)
-            let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "test", journal: journal, usageURL: nil, integrations: Integrations(url: nil, journal: journal, calendarConnectedAt: { self.account.credentials?.connectedAt }))
+            let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "test", journal: journal, usageURL: nil, integrations: Integrations(url: nil, journal: journal, googleConfigured: { true }, calendarConnectedAt: { self.account.credentials?.connectedAt }))
             proxy.macMCP = MacMCPServers(url: nil, journal: journal)
             proxy.calendarTools = calendar
             return proxy

@@ -117,7 +117,7 @@ final class IntegrationsTests: XCTestCase {
         XCTAssertEqual((json["secrets"] as? [[String: Any]])?.first?["stored"] as? Bool, true)
         XCTAssertTrue(reloaded.remove("coda"))
         XCTAssertNil(Integrations(url: url, journal: Journal(url: nil)).find("coda"))
-        XCTAssertEqual(Set(reloaded.all.map(\.id)), ["pdf", "gmail", "github", "slack", "vercel", "render", "railway", "fly", "supabase", "tunnel", "notion", "linear", "calendar", "googlecalendar", "todoist", "weather", "x", "bluesky", "mastodon", "reddit", "youtube", "discord", "hackernews", "telegram-miniapp"])
+        XCTAssertEqual(Set(reloaded.all.map(\.id)), ["pdf", "gmail", "github", "slack", "vercel", "render", "railway", "fly", "supabase", "tunnel", "notion", "linear", "calendar", "maccalendar", "todoist", "weather", "x", "bluesky", "mastodon", "reddit", "youtube", "discord", "hackernews", "telegram-miniapp"])
     }
 
     func testAnExistingCustomCalendarCannotDuplicateTheBuiltInConnection() throws {
@@ -128,7 +128,7 @@ final class IntegrationsTests: XCTestCase {
         let custom: [String: Any] = ["id": "googlecalendar", "name": "Old custom plugin", "summary": "", "secrets": [], "setup": "", "guide": "", "custom": true]
         try JSONSerialization.data(withJSONObject: ["custom": [custom], "installed": [:]]).write(to: storage)
         let connected = Date()
-        let integrations = Integrations(url: storage, journal: Journal(url: nil), calendarConnectedAt: { connected })
+        let integrations = Integrations(url: storage, journal: Journal(url: nil), googleConfigured: { true }, calendarConnectedAt: { connected })
         let matches = integrations.all.filter { $0.id == "googlecalendar" }
         XCTAssertEqual(matches.map(\.name), ["Google Calendar"])
         XCTAssertEqual(integrations.installedAt("googlecalendar"), connected)

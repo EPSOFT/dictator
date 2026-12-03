@@ -97,6 +97,7 @@ public final class Harness {
     public lazy var chatGPTSignIn = ChatGPTSignIn(account: chatGPT) { url in Harness.open(url) }
     public let gmail: GoogleAccount
     public lazy var gmailSignIn = GoogleSignIn(account: gmail) { url in Harness.open(url) }
+    public private(set) var macCalendar: MacCalendarTools!
     public let googleCalendar: GoogleAccount
     public let calendarSignIn: GoogleSignIn
     public let telegramAssets = TelegramAssets()
@@ -271,7 +272,9 @@ public final class Harness {
         deepMemory.redact = { [vault] text in
             String(decoding: vault.redact(Data(text.utf8)), as: UTF8.self)
         }
-        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal) { [googleCalendar] in googleCalendar.credentials?.connectedAt }
+        let calendarStore = EventKitCalendarStore()
+        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
+        macCalendar = MacCalendarTools(store: calendarStore, enabledAt: { [weak self] in self?.integrations.macCalendarConnection }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
         macMCP = MacMCPServers(url: paths.root.appendingPathComponent("mcp.json"), journal: journal, tokens: MCPTokenStore(secrets: secrets))
         macMCP.addBuiltIns()
         macMCP.caller = { [weak self] in
@@ -1225,6 +1228,9 @@ public final class Harness {
     public func installIntegration(id: String) -> Result<Void, HarnessFailure> {
         guard let plugin = integrations.find(id) else {
             return .failure(HarnessFailure("no plugin \(id)"))
+        }
+        if plugin.id == "maccalendar" {
+            return macCalendar.connected ? .success(()) : .failure(HarnessFailure("Open Dictator → Plugins → Calendar → Connect."))
         }
         if plugin.id == "googlecalendar" {
             return connectGoogleCalendar()

@@ -84,6 +84,16 @@ public final class ProxyServer {
     public var openURL: ((URL) -> Void)?
     public var chatGPT: ChatGPTAccount?
     var calendarTools: GoogleCalendarTools?
+    var macCalendar: MacCalendarTools?
+
+    var activeCalendar: CalendarToolBackend? {
+        if macCalendar?.connected == true {
+            if integrations?.preferGoogleCalendar == true, calendarTools?.catalogEntry != nil { return calendarTools }
+            return macCalendar
+        }
+        if calendarTools?.catalogEntry != nil { return calendarTools }
+        return macCalendar
+    }
     public var gmailConnector: GmailConnector?
     public var loops: ChatLoops? {
         didSet {
@@ -120,7 +130,7 @@ public final class ProxyServer {
 
     public var macMCP: MacMCPServers? {
         didSet {
-            tools.register("macmcp", macMCP.map { servers in MacMCPToolHandler(servers: servers, calendar: { [weak self] in self?.calendarTools }) })
+            tools.register("macmcp", macMCP.map { servers in MacMCPToolHandler(servers: servers, calendar: { [weak self] in self?.activeCalendar }) })
         }
     }
 

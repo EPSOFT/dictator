@@ -76,12 +76,17 @@ final class GoogleCalendarAPI {
         return DateInterval(start: start, end: end)
     }
 
-    func freeTime(_ arguments: ToolArguments) throws -> [String: Any] {
-        let range = try Self.range(arguments)
+    static func calendarIDs(_ arguments: ToolArguments) throws -> [String] {
         guard let ids = (arguments["calendar_ids"] ?? ["primary"]) as? [String],
               (1...50).contains(ids.count), ids.allSatisfy({ !$0.isEmpty }), Set(ids).count == ids.count else {
             throw HarnessFailure("Choose between 1 and 50 distinct calendar IDs.")
         }
+        return ids
+    }
+
+    func freeTime(_ arguments: ToolArguments) throws -> [String: Any] {
+        let range = try Self.range(arguments)
+        let ids = try Self.calendarIDs(arguments)
         let response = try request("POST", path: ["freeBusy"], body: [
             "timeMin": arguments.trimmed("start"), "timeMax": arguments.trimmed("end"), "items": ids.map { ["id": $0] }
         ])
@@ -106,15 +111,20 @@ final class GoogleCalendarAPI {
                 }
             }
         }
+        return Self.freeIntervals(in: range, busy: busy)
+    }
+
+    static func freeIntervals(in range: DateInterval, busy: [DateInterval]) -> [String: Any] {
         var free: [[String: String]] = []
         let format = ISO8601DateFormatter()
         format.formatOptions.insert(.withFractionalSeconds)
         var cursor = range.start
         for block in busy.sorted(by: { $0.start < $1.start }) {
+            guard block.end > cursor, block.start < range.end, block.duration > 0 else { continue }
             if cursor < block.start {
                 free.append(["start": format.string(from: cursor), "end": format.string(from: block.start)])
             }
-            cursor = max(cursor, block.end)
+            cursor = min(range.end, max(cursor, block.end))
         }
         if cursor < range.end { free.append(["start": format.string(from: cursor), "end": format.string(from: range.end)]) }
         return ["free": free]
