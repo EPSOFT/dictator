@@ -39,7 +39,7 @@ public struct ImageStore {
 
         let extractDirectory = paths.cache.appendingPathComponent("extract", isDirectory: true)
         try? FileManager.default.removeItem(at: extractDirectory)
-        try FileManager.default.createDirectory(at: extractDirectory, withIntermediateDirectories: true)
+        try FileManager.default.createEnterableDirectory(at: extractDirectory)
         journal.log("image", "extracting disk image")
         onStage?(.extracting)
         try run("/usr/bin/tar", ["-xJf", paths.imageArchive.path, "-C", extractDirectory.path])
@@ -73,7 +73,7 @@ public struct ImageStore {
     public func makeSeed(userData: String, metaData: String) throws {
         let directory = paths.cache.appendingPathComponent("seed", isDirectory: true)
         try? FileManager.default.removeItem(at: directory)
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        try FileManager.default.createEnterableDirectory(at: directory)
         defer { try? FileManager.default.removeItem(at: directory) }
         try userData.write(to: directory.appendingPathComponent("user-data"), atomically: true, encoding: .utf8)
         try metaData.write(to: directory.appendingPathComponent("meta-data"), atomically: true, encoding: .utf8)
