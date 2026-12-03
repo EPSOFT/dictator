@@ -17,7 +17,7 @@ embed_compiler() {
   mkdir -p "$service/Contents/MacOS"
   cp "$BIN_DIR/LoomCompileService" "$service/Contents/MacOS/"
   mkdir -p "$service/Contents/Resources"
-  for resources in LoomTelegram_LoomTelegram Loom_LoomCompiler Loom_LoomUI; do
+  for resources in LoomTelegram_LoomTelegram Loom_LoomCompiler; do
     [ -d "$BIN_DIR/$resources.bundle" ] || { echo "Missing $resources.bundle for LoomCompileService" >&2; exit 1; }
     rm -rf "$service/Contents/Resources/$resources.bundle"
     cp -R "$BIN_DIR/$resources.bundle" "$service/Contents/Resources/"
