@@ -210,6 +210,40 @@ final class AppUpdatesTests: XCTestCase {
         XCTAssertEqual((updates.status["update"] as? [String: Any])?["build"] as? Int, 3978)
     }
 
+    func testAnUpdateThatCouldNotBeCheckedIsNotCalledABadSignature() throws {
+        let key = makeKey("good")
+        let other = makeKey("other")
+        let archive = makeArchive(build: 3978)
+        let signature = sign(archive, key: "good")
+        let closed = FileManager.default.temporaryDirectory.appendingPathComponent("closed-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: closed, withIntermediateDirectories: true)
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: closed.path)
+        defer {
+            try? FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: closed.path)
+            try? FileManager.default.removeItem(at: closed)
+        }
+        XCTAssertEqual(HarnessUpdateVerifier.checkDSA(archive: archive, signature: signature, publicKey: key), .verified)
+        XCTAssertEqual(HarnessUpdateVerifier.checkDSA(archive: archive, signature: signature, publicKey: other), .mismatch)
+        guard case .unchecked = HarnessUpdateVerifier.checkDSA(archive: archive, signature: signature, publicKey: key, workspace: closed) else {
+            return XCTFail("a folder the check can't write into is not a bad signature")
+        }
+        let updates = updates(publicKey: key)
+        updates.verifyWorkspace = closed
+        XCTAssertNotNil(updates.appcast(appcast([(3978, signature, false, "10.13")])))
+        guard case let .failure(failure) = updates.archive(at: archive, build: 3978) else {
+            return XCTFail("the update can't be ready without its check")
+        }
+        XCTAssertTrue(failure.message.hasPrefix("The update couldn't be checked, so it was not installed: "), failure.message)
+        XCTAssertFalse(failure.message.contains("signature doesn't match"))
+        guard case let .failed(_, message) = updates.state else {
+            return XCTFail("expected failed, got \(updates.state)")
+        }
+        XCTAssertEqual(message, failure.message)
+        updates.verifyWorkspace = FileManager.default.temporaryDirectory
+        XCTAssertNotNil(updates.appcast(appcast([(3978, signature, false, "10.13")])))
+        XCTAssertEqual(try updates.archive(at: archive, build: 3978).get().build, 3978, "the same archive is ready once the check can run")
+    }
+
     func testASignedArchiveBecomesReadyToInstall() throws {
         let key = makeKey("good")
         let archive = makeArchive(build: 3978)

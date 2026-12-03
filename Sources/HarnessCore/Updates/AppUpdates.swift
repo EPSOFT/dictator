@@ -169,18 +169,31 @@ public enum HarnessUpdateVerifier {
         return key.isValidSignature(signatureData, for: contents)
     }
 
+    public enum SignatureCheck: Equatable {
+        case verified
+        case mismatch
+        case unchecked(String)
+    }
+
     public static func verifyDSA(archive: URL, signature: String, publicKey: URL) -> Bool {
-        guard let signatureData = Data(base64Encoded: signature.trimmingCharacters(in: .whitespacesAndNewlines), options: .ignoreUnknownCharacters), !signatureData.isEmpty, let digest = sha1(archive) else {
-            return false
+        checkDSA(archive: archive, signature: signature, publicKey: publicKey) == .verified
+    }
+
+    public static func checkDSA(archive: URL, signature: String, publicKey: URL, workspace: URL = FileManager.default.temporaryDirectory) -> SignatureCheck {
+        guard let signatureData = Data(base64Encoded: signature.trimmingCharacters(in: .whitespacesAndNewlines), options: .ignoreUnknownCharacters), !signatureData.isEmpty else {
+            return .mismatch
         }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("teleharness-verify-\(UUID().uuidString)", isDirectory: true)
+        guard let digest = sha1(archive) else {
+            return .unchecked("the downloaded archive couldn't be read")
+        }
+        let folder = workspace.appendingPathComponent("teleharness-verify-\(UUID().uuidString)", isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
         do {
-            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try FileManager.default.createEnterableDirectory(at: folder)
             try digest.write(to: folder.appendingPathComponent("digest"))
             try signatureData.write(to: folder.appendingPathComponent("signature"))
         } catch {
-            return false
+            return .unchecked("its check files couldn't be written to \(workspace.path): \(error.localizedDescription)")
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: openssl)
@@ -191,11 +204,11 @@ public enum HarnessUpdateVerifier {
         do {
             try process.run()
         } catch {
-            return false
+            return .unchecked("openssl didn't start: \(error.localizedDescription)")
         }
         process.waitUntilExit()
         let text = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-        return process.terminationStatus == 0 && text.contains("Verified OK")
+        return process.terminationStatus == 0 && text.contains("Verified OK") ? .verified : .mismatch
     }
 
     public static func verifyCode(app: URL, bundleIdentifier: String, team: String = teamIdentifier) -> Result<Void, HarnessFailure> {
@@ -295,6 +308,7 @@ public final class AppUpdates {
     public let bundleIdentifier: String
     private let directory: URL
     private let publicKey: URL?
+    var verifyWorkspace = FileManager.default.temporaryDirectory
     private let edPublicKey: Data?
     private let journal: Journal?
     private let verifyCode: (URL, String) -> Result<Void, HarnessFailure>
@@ -563,14 +577,20 @@ public final class AppUpdates {
         let unpacked = folder.appendingPathComponent("unpacked", isDirectory: true)
         try? FileManager.default.removeItem(at: folder)
         do {
-            try FileManager.default.createDirectory(at: unpacked, withIntermediateDirectories: true)
+            try FileManager.default.createEnterableDirectory(at: unpacked)
             try FileManager.default.copyItem(at: path, to: archive)
         } catch {
             return failVerifying(item, "The update couldn't be copied: \(error.localizedDescription)")
         }
-        guard HarnessUpdateVerifier.verifyDSA(archive: archive, signature: item.signature, publicKey: publicKey) else {
+        switch HarnessUpdateVerifier.checkDSA(archive: archive, signature: item.signature, publicKey: publicKey, workspace: verifyWorkspace) {
+        case .verified:
+            break
+        case .mismatch:
             try? FileManager.default.removeItem(at: folder)
             return failVerifying(item, "The update's signature doesn't match. It was not installed.")
+        case let .unchecked(reason):
+            try? FileManager.default.removeItem(at: folder)
+            return failVerifying(item, "The update couldn't be checked, so it was not installed: \(reason).")
         }
         if let edPublicKey, !HarnessUpdateVerifier.verifyEd25519(archive: archive, signature: item.edSignature ?? "", publicKey: edPublicKey) {
             try? FileManager.default.removeItem(at: folder)
