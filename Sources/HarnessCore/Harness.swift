@@ -1174,7 +1174,7 @@ public final class Harness {
         let generation = controlGeneration
         clientServersLock.unlock()
         if shareWithSandboxedTelegram, let shared = paths.sandboxedTelegramSocket {
-            let sharedServer = ClientServer(socketURL: shared, hooks: hooks, journal: journal, broker: broker, uploads: uploads, tasks: tasks, automations: automations, agents: agents, integrations: integrations, memory: memory, deepMemory: deepMemory, appUsage: appUsage, groups: groups)
+            let sharedServer = ClientServer(socketURL: shared, hooks: hooks, journal: journal, broker: broker, uploads: uploads, tasks: tasks, automations: automations, agents: agents, integrations: integrations, memory: memory, deepMemory: deepMemory, appUsage: appUsage, groups: groups, liveTurns: server.liveTurns)
             sharedServer.transfer = broker.transfer
             sharedServer.appHooks = appHooks
             sharedServer.loops = loops

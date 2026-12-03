@@ -275,6 +275,7 @@ public final class BackgroundTasks {
         var outbox: [Delivery]
         var nextId: Int
         var exchanges: [Delivery]? = nil
+        var turnReceipts: [QueuedTurnReceipt]?
 
         init(tasks: [BackgroundTask], outbox: [Delivery], nextId: Int) {
             self.tasks = tasks
@@ -317,6 +318,7 @@ public final class BackgroundTasks {
     private var tasks: [BackgroundTask] = []
     private var abandoned: [String: Date] = [:]
     private var outbox: [Stored.Delivery] = []
+    private var turnReceipts: [QueuedTurnReceipt] = []
     private var nextId = 1
     private var delivering = false
     private var interrupted: Set<Int> = []
@@ -348,6 +350,7 @@ public final class BackgroundTasks {
         self.deliver = deliver
         if let stored = StateFile.load(Stored.self, from: url, journal: journal) {
             tasks = stored.tasks
+            turnReceipts = stored.turnReceipts ?? []
             outbox = stored.deliveries.filter { !BackgroundTasks.isBlank($0.text) }
             nextId = max(stored.nextId, (tasks.map(\.id).max() ?? 0) + 1)
             for index in tasks.indices where tasks[index].isExternal && tasks[index].status == .running {
@@ -443,7 +446,8 @@ public final class BackgroundTasks {
             return
         }
         writes += 1
-        let stored = Stored(tasks: tasks, outbox: outbox, nextId: nextId)
+        var stored = Stored(tasks: tasks, outbox: outbox, nextId: nextId)
+        stored.turnReceipts = turnReceipts.isEmpty ? nil : turnReceipts
         try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? JSONEncoder().encode(stored).write(to: url, options: .atomic)
     }
@@ -1325,6 +1329,34 @@ public final class BackgroundTasks {
         return params
     }
 
+    func queuedTurnReceipts(chat: String?) -> [QueuedTurnReceipt] {
+        condition.lock()
+        defer { condition.unlock() }
+        return turnReceipts.filter { chat == nil || $0.chat == chat }
+    }
+
+    func acknowledgeQueuedTurns(chat: String, ids: Set<String>?) {
+        condition.lock()
+        defer { condition.unlock() }
+        let remaining = turnReceipts.filter { $0.chat != chat || ids?.contains($0.id) == false }
+        guard remaining.count != turnReceipts.count else { return }
+        turnReceipts = remaining
+        saveLocked()
+    }
+
+    func postQueuedReply(_ receipt: QueuedTurnReceipt, text: String?) {
+        condition.lock()
+        if turnReceipts.contains(where: { $0.id == receipt.id }) {
+            condition.unlock()
+            return
+        }
+        turnReceipts.append(receipt)
+        if let text, !BackgroundTasks.isBlank(text) {
+            outbox.append(Stored.Delivery(chat: receipt.chat, text: text))
+        }
+        startDeliveringLocked()
+    }
+
     public func post(chat: String, text: String, from: AgentSender? = nil, agent: AgentAddressee? = nil) {
         if let divert, divert(chat, text) {
             return
@@ -1346,6 +1378,10 @@ public final class BackgroundTasks {
             return
         }
         outbox.append(Stored.Delivery(chat: chat, text: text, from: agent == nil ? nil : from, agent: agent?.id, agentName: agent?.name))
+        startDeliveringLocked()
+    }
+
+    private func startDeliveringLocked() {
         let shouldSpawn = !delivering
         delivering = true
         saveLocked()

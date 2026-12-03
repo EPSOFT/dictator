@@ -87,7 +87,7 @@ public final class ClientServer {
     public var goals: ChatGoals?
     public var updates: AppUpdates?
     public var assets: TelegramAssets?
-    public let liveTurns = LiveTurns()
+    public let liveTurns: LiveTurns
     public var dictation: DictationRouteHook?
     public var setup: SetupRouteHook?
     public var transfer: FileTransfer?
@@ -105,7 +105,8 @@ public final class ClientServer {
     private var listenFd: Int32 = -1
     let queue = DispatchQueue(label: "agent-harness.client", attributes: .concurrent)
 
-    public init(socketURL: URL, hooks: ClientHooks, journal: Journal, broker: ActionBroker? = nil, uploads: UploadStore? = nil, tasks: BackgroundTasks? = nil, automations: Automations? = nil, agents: CustomAgents? = nil, integrations: Integrations? = nil, memory: UserMemory? = nil, deepMemory: DeepMemory? = nil, appUsage: UsageLog? = nil, groups: AgentGroups? = nil) {
+    public init(socketURL: URL, hooks: ClientHooks, journal: Journal, broker: ActionBroker? = nil, uploads: UploadStore? = nil, tasks: BackgroundTasks? = nil, automations: Automations? = nil, agents: CustomAgents? = nil, integrations: Integrations? = nil, memory: UserMemory? = nil, deepMemory: DeepMemory? = nil, appUsage: UsageLog? = nil, groups: AgentGroups? = nil, liveTurns: LiveTurns = LiveTurns()) {
+        self.liveTurns = liveTurns
         self.socketURL = socketURL
         self.groups = groups
         self.memory = memory
@@ -366,7 +367,16 @@ public final class ClientServer {
                 writer.respondJSON(status: 400, ["error": "Invalid queued message"])
                 return
             }
-            guard let turn = liveTurns.enqueue(chat: chat, after: after, clientTurn: token, input: input, run: { [self] turn, input in
+            if let receipt = tasks?.queuedTurnReceipts(chat: chat).first(where: { $0.token == token }) {
+                writer.respondJSON(status: 200, receipt.json)
+                return
+            }
+            if let entry = hooks.pending?.all.first(where: { $0.chat == chat && $0.clientTurn == token }), let id = entry.turn {
+                writer.respondJSON(status: 200, ["turn": id, "client_turn": token, "state": "saved"])
+                return
+            }
+            let post = input["temporary"] as? Bool == true || EvalChats.contains(chat) ? nil : tasks?.postQueuedReply
+            guard let turn = liveTurns.enqueue(chat: chat, after: after, clientTurn: token, input: input, postUnattended: post, run: { [self] turn, input in
                 handleMessage(input, chat: chat, writer: .deferred(turn))
             }) else {
                 writer.respondJSON(status: 409, ["error": "Queue locally"])
@@ -376,9 +386,18 @@ public final class ClientServer {
         case ("POST", "/v1/turns/change"):
             guard let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
                   let chat = ClientServer.chatId(object["chat"]), let id = object["turn"] as? String,
-                  let revision = object["revision"] as? String, UUID(uuidString: revision) != nil,
-                  let turn = liveTurns.turn(id), turn.chat == chat else {
+                  let revision = object["revision"] as? String, UUID(uuidString: revision) != nil, request.body.count <= 2 * 1024 * 1024 else {
                 writer.respondJSON(status: 404, ["error": "Unknown queued turn"])
+                return
+            }
+            guard let turn = liveTurns.turn(id), turn.chat == chat else {
+                if let receipt = tasks?.queuedTurnReceipts(chat: chat).first(where: { $0.id == id }) {
+                    writer.respondJSON(status: 200, ["changed": receipt.revision == revision])
+                } else if let pending = hooks.pending?.entry(turn: id), pending.chat == chat {
+                    writer.respondJSON(status: 200, ["changed": false])
+                } else {
+                    writer.respondJSON(status: 404, ["error": "Unknown queued turn"])
+                }
                 return
             }
             let text = object["text"] as? String
@@ -390,7 +409,26 @@ public final class ClientServer {
             writer.respondJSON(status: 200, ["changed": changed])
         case ("GET", "/v1/turns"):
             let chat = request.query.flatMap { URLComponents(string: "?" + $0)?.queryItems?.first(where: { $0.name == "chat" })?.value }
-            writer.respondJSON(status: 200, ["turns": liveTurns.turns(chat: chat).map(\.json)])
+            let live = liveTurns.turns(chat: chat)
+            var ids = Set(live.map(\.id))
+            var listed = live.map(\.json)
+            for receipt in tasks?.queuedTurnReceipts(chat: chat) ?? [] where ids.insert(receipt.id).inserted {
+                listed.append(receipt.json)
+            }
+            for entry in hooks.pending?.all ?? [] where chat == nil || entry.chat == chat {
+                if let id = entry.turn, let token = entry.clientTurn, ids.insert(id).inserted {
+                    listed.append(["turn": id, "client_turn": token, "state": "saved"])
+                }
+            }
+            writer.respondJSON(status: 200, ["turns": listed])
+        case ("POST", "/v1/turns/ack"):
+            guard let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any],
+                  let chat = ClientServer.chatId(object["chat"]), let id = object["turn"] as? String else {
+                writer.respondJSON(status: 400, ["error": "Expected a chat and turn"])
+                return
+            }
+            tasks?.acknowledgeQueuedTurns(chat: chat, ids: [id])
+            writer.respondJSON(status: 200, ["ok": true])
         case ("POST", "/v1/turns/attach"):
             guard let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any], let id = object["turn"] as? String, !id.isEmpty else {
                 writer.respondJSON(status: 400, ["error": "expected {\"turn\": <id>}"])
@@ -623,6 +661,7 @@ public final class ClientServer {
                 return
             }
             liveTurns.discardQueued(chat: chat)
+            tasks?.acknowledgeQueuedTurns(chat: chat, ids: nil)
             if let reference = object["agent"], !(reference is NSNull), let agent = agents?.find(reference) {
                 hooks.link()?.reset(chat: agent.chatKey)
             } else {
@@ -807,7 +846,7 @@ public final class ClientServer {
             }
             if hooks.updating(), agentChat == nil, !EvalChats.contains(chat), !temporary, let pending = hooks.pending {
                 journal.log("client", "chat \(chat): Dictator is updating the agent; the message waits for it")
-                _ = pending.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id)
+                _ = pending.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id, clientTurn: turn.clientTurn)
                 turn.finish(["reply": ClientServer.updatingReply], state: .saved)
                 return
             }
@@ -815,7 +854,7 @@ public final class ClientServer {
                 let saved = agentChat == nil && !EvalChats.contains(chat) && !temporary && hooks.pending != nil
                 journal.log("client", "chat \(chat): \(LocalModelHealth.name(modelHealth.provider)) isn't ready (\(modelHealth.kind.rawValue))\(saved ? "; the message waits for it" : "")")
                 if saved {
-                    _ = hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id)
+                    _ = hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id, clientTurn: turn.clientTurn)
                     turn.finish(["reply": ClientServer.modelWaitReply(modelHealth)], state: .saved)
                 } else {
                     turn.finish(["error": modelHealth.message ?? "The model isn't ready."], state: .failed)
@@ -830,7 +869,7 @@ public final class ClientServer {
                 send = { line in turn.emit(line) }
             }
             let evaluating = EvalChats.contains(chat)
-            let pendingId = agentChat == nil && !evaluating && !temporary ? hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id, answering: true) : nil
+            let pendingId = agentChat == nil && !evaluating && !temporary ? hooks.pending?.add(chat: chat, key: key, text: text, memoryText: ownText, words: words, remember: true, history: ChatTurn.list(object["history"]), turn: turn.id, clientTurn: turn.clientTurn, answering: true) : nil
             let asked = Date()
             var firstText = true
             let toolsUsed = ChatGoalTools()

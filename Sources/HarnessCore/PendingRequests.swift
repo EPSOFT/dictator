@@ -10,6 +10,7 @@ public final class PendingRequests {
         public let received: Date
         public var attempts: Int
         public var history: [ChatTurn]?
+        public var clientTurn: String? = nil
         public var turn: String?
         public var retryAt: Date?
         public var interruptedLink: String? = nil
@@ -47,9 +48,9 @@ public final class PendingRequests {
         return entries
     }
 
-    public func add(chat: String, key: String, text: String, memoryText: String? = nil, words: String? = nil, remember: Bool, history: [ChatTurn] = [], turn: String? = nil, answering: Bool = false) -> String {
+    public func add(chat: String, key: String, text: String, memoryText: String? = nil, words: String? = nil, remember: Bool, history: [ChatTurn] = [], turn: String? = nil, clientTurn: String? = nil, answering: Bool = false) -> String {
         let kept = PendingRequests.kept(history)
-        let entry = Entry(id: UUID().uuidString, chat: chat, key: key, text: text, remember: remember, received: Date(), attempts: 0, history: kept.isEmpty ? nil : kept, turn: turn, retryAt: nil, memoryText: memoryText == text ? nil : memoryText, words: words)
+        let entry = Entry(id: UUID().uuidString, chat: chat, key: key, text: text, remember: remember, received: Date(), attempts: 0, history: kept.isEmpty ? nil : kept, clientTurn: clientTurn, turn: turn, retryAt: nil, memoryText: memoryText == text ? nil : memoryText, words: words)
         lock.lock()
         entries.append(entry)
         if answering {

@@ -438,6 +438,49 @@ final class LiveTurnsTests: XCTestCase {
         XCTAssertEqual(server.liveTurns.turn(second)?.state, .stopped)
     }
 
+    func testRestartKeepsReceiptWithUnattendedReplyUntilTelegramAcknowledges() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let file = root.appendingPathComponent("tasks.json")
+        let journal = Journal(url: nil)
+        func storage() -> BackgroundTasks {
+            BackgroundTasks(url: file, journal: journal, link: { nil }, isAppConnected: { false }, deliver: { _ in false })
+        }
+        let firstStore = storage()
+        let turns = LiveTurns()
+        let predecessor = turns.begin(chat: "42", key: "42", clientTurn: nil, stream: nil)
+        let finished = expectation(description: "Unattended reply reaches the outbox")
+        let token = UUID().uuidString
+        let queued = try XCTUnwrap(turns.enqueue(chat: "42", after: predecessor.id, clientTurn: token, input: ["text": "ask"], postUnattended: firstStore.postQueuedReply) { turn, _ in
+            weak var payload: NSMutableString?
+            autoreleasepool {
+                let reply = NSMutableString(string: "answer")
+                payload = reply
+                XCTAssertEqual(turn.finish(["reply": reply], state: .done), .message)
+            }
+            XCTAssertNil(payload)
+            finished.fulfill()
+        })
+        let revision = UUID().uuidString
+        XCTAssertTrue(queued.changeInput(text: "edited", revision: revision))
+        predecessor.finish(["reply": "ready"], state: .done)
+        wait(for: [finished], timeout: 5)
+
+        let reopened = storage()
+        XCTAssertTrue(reopened.hasPendingDeliveries)
+        let server = ClientServer(socketURL: root.appendingPathComponent("test.sock"), hooks: ClientHooks(link: { nil }), journal: journal, tasks: reopened)
+        let listed = groupsRequest(server, "GET", "/v1/turns?chat=42").json["turns"] as? [[String: Any]]
+        XCTAssertEqual(listed?.first?["client_turn"] as? String, token)
+        XCTAssertEqual(listed?.first?["delivered"] as? String, "message")
+        let replay = groupsRequest(server, "POST", "/v1/turns/queue", ["chat": "42", "after": predecessor.id, "text": "ask", "stream": true, "client_turn": token])
+        XCTAssertEqual(replay.json["turn"] as? String, queued.id)
+        let edit = groupsRequest(server, "POST", "/v1/turns/change", ["chat": "42", "turn": queued.id, "revision": revision, "text": "edited"])
+        XCTAssertEqual(edit.json["changed"] as? Bool, true)
+        XCTAssertEqual(groupsRequest(server, "POST", "/v1/turns/ack", ["chat": "42", "turn": queued.id]).status, 200)
+        XCTAssertTrue(storage().queuedTurnReceipts(chat: "42").isEmpty)
+        XCTAssertTrue(reopened.hasPendingDeliveries)
+    }
+
     func testTheMessageStreamNamesItsTurnAndTheTurnCanBeListedAndReattached() throws {
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)

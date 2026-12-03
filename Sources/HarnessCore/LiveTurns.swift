@@ -1,5 +1,17 @@
 import Foundation
 
+struct QueuedTurnReceipt: Codable {
+    let id: String
+    let chat: String
+    let token: String
+    let state: String
+    let revision: String?
+
+    var json: [String: Any] {
+        ["turn": id, "client_turn": token, "state": state, "delivered": "message"]
+    }
+}
+
 public final class LiveTurn {
     public enum State: String {
         case queued
@@ -38,6 +50,7 @@ public final class LiveTurn {
     private var final: [String: Any]?
     private var successors: [() -> Void] = []
     private var queuedInput: [String: Any]?
+    fileprivate var postUnattended: ((QueuedTurnReceipt, String?) -> Void)?
     private var queuedRevision: String?
     private var finishedAt: Date?
     private var deliveryValue: Delivery?
@@ -215,7 +228,6 @@ public final class LiveTurn {
         }
         let waiting = successors
         successors.removeAll()
-        for resume in waiting { DispatchQueue.global(qos: .userInitiated).async { resume() } }
         final = line
         stateValue = state
         finishedAt = now()
@@ -239,7 +251,15 @@ public final class LiveTurn {
         }
         listeners = []
         stream = nil
+        if delivery == .none, state != .stopped, let postUnattended, let clientTurn {
+            let receipt = QueuedTurnReceipt(id: id, chat: chat, token: clientTurn, state: state.rawValue, revision: queuedRevision)
+            postUnattended(receipt, (line["reply"] ?? line["error"]) as? String)
+            final = nil
+            delivery = .message
+        }
+        postUnattended = nil
         deliveryValue = delivery
+        for resume in waiting { DispatchQueue.global(qos: .userInitiated).async { resume() } }
         return delivery
     }
 
@@ -350,7 +370,7 @@ public final class LiveTurns {
         return turn
     }
 
-    func enqueue(chat: String, after: String, clientTurn: String, input: [String: Any], run: @escaping (LiveTurn, [String: Any]) -> Void) -> LiveTurn? {
+    func enqueue(chat: String, after: String, clientTurn: String, input: [String: Any], postUnattended: ((QueuedTurnReceipt, String?) -> Void)? = nil, run: @escaping (LiveTurn, [String: Any]) -> Void) -> LiveTurn? {
         lock.lock()
         pruneLocked()
         if let existing = turns.values.first(where: { $0.chat == chat && $0.clientTurn == clientTurn }) {
@@ -363,6 +383,7 @@ public final class LiveTurns {
             return nil
         }
         let turn = LiveTurn(id: UUID().uuidString.lowercased(), chat: chat, key: previous.key, clientTurn: clientTurn, started: now(), stream: nil, now: now)
+        turn.postUnattended = postUnattended
         turn.stage(input)
         turns[turn.id] = turn
         order.append(turn.id)
