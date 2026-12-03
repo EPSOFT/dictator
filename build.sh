@@ -74,6 +74,7 @@ plutil -insert CFBundleIdentifier -string org.telegram.agent-harness "$CLI/Conte
 plutil -insert CFBundlePackageType -string APPL "$CLI/Contents/Info.plist"
 plutil -insert CFBundleVersion -string "$GOLDEN_BUILD" "$CLI/Contents/Info.plist"
 plutil -insert DictatorGoldenChannel -string "${HARNESS_FEED:-beta}" "$CLI/Contents/Info.plist"
+plutil -insert NSCalendarsFullAccessUsageDescription -string "$(plutil -extract NSCalendarsFullAccessUsageDescription raw App/Info.plist)" "$CLI/Contents/Info.plist"
 embed_compiler "$CLI"
 embed_golden_decoder "$CLI"
 CATALOG="../../packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json"

@@ -57,7 +57,8 @@ final class LocalizationTests: XCTestCase {
             }
         }
         let base = try strings(directory("AgentHarnessApp", "en").appendingPathComponent("InfoPlist.strings"))
-        XCTAssertEqual(base.count, 4)
+        XCTAssertEqual(base.count, 5)
+        XCTAssertNotNil(base["NSCalendarsFullAccessUsageDescription"])
         for language in languages {
             let translated = try strings(directory("AgentHarnessApp", language).appendingPathComponent("InfoPlist.strings"))
             XCTAssertEqual(Set(base.keys), Set(translated.keys))

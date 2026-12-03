@@ -86,6 +86,7 @@ enum PluginsSettingsPage {
     static func refresh(_ controller: HarnessController, _ tab: PluginsPageState.Tab) {
         controller.refreshSecrets()
         controller.refreshIntegrations()
+        controller.refreshMacCalendar()
         switch tab {
         case .apps:
             controller.refreshGoogle()
@@ -203,8 +204,8 @@ enum PluginsSettingsPage {
         }
         entries.block(intro)
 
-        let calendar = controller.integrations.first { $0.id == "googlecalendar" && matches(query, $0.localizedName, $0.localizedSummary) }
-        if let calendar {
+        let calendars = controller.integrations.filter { ["maccalendar", "googlecalendar"].contains($0.id) && matches(query, $0.localizedName, $0.localizedSummary) }
+        for calendar in calendars.sorted(by: { $0.id > $1.id }) {
             entries.block([calendarRow(controller, calendar)])
         }
         if showsClaudeCode {
@@ -230,7 +231,7 @@ enum PluginsSettingsPage {
                 invalidate()
             })])
         }
-        if connected.isEmpty && online.isEmpty && local.isEmpty && pending.isEmpty && !showsClaudeCode && calendar == nil {
+        if connected.isEmpty && online.isEmpty && local.isEmpty && pending.isEmpty && !showsClaudeCode && calendars.isEmpty {
             empty(&entries, query)
         }
     }
@@ -499,6 +500,7 @@ enum PluginsSettingsPage {
     @MainActor
     private static func services(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: PluginsPageState, _ query: String, _ invalidate: @escaping () -> Void) {
         let isInstalled = { (plugin: HarnessIntegration) -> Bool in
+            if plugin.id == "maccalendar" { return controller.macCalendarStatus.connected }
             if plugin.id == "googlecalendar" { return controller.calendarAccount != nil }
             return plugin.id == PhoneService.id ? controller.phoneConnected : controller.installedIntegrations[plugin.id] != nil
         }
@@ -522,7 +524,7 @@ enum PluginsSettingsPage {
             guard !items.isEmpty else { continue }
             entries.caption("category.\(category.rawValue)", category.title)
             entries.block(items.flatMap { plugin -> [SettingsRowSpec] in
-                if plugin.id == "googlecalendar" { return [calendarRow(controller, plugin)] }
+                if ["maccalendar", "googlecalendar"].contains(plugin.id) { return [calendarRow(controller, plugin)] }
                 if plugin.id == "gmail" {
                     return gmailRows(controller, plugin, state, invalidate)
                 }
@@ -657,13 +659,34 @@ enum PluginsSettingsPage {
     }
 
     @MainActor
-    static func calendarRow(_ controller: HarnessController, _ plugin: HarnessIntegration, id: String = "service.googlecalendar") -> SettingsRowSpec {
+    static func calendarRow(_ controller: HarnessController, _ plugin: HarnessIntegration, id customID: String? = nil) -> SettingsRowSpec {
+        let id = customID ?? "service.\(plugin.id)"
         let style = ServiceStyle.of(plugin)
         let subtitle: String
         let accessory: SettingsAccessory
+        if plugin.id == "maccalendar" {
+            let status = controller.macCalendarStatus
+            subtitle = status.detail
+            if controller.macCalendarPending {
+                accessory = .spinner
+            } else if status.connected {
+                accessory = .button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, controller.disconnectMacCalendar)
+            } else if status.needsSettings {
+                accessory = .button(CoreL10n.tr("calendar.mac.privacy"), destructive: false, enabled: true, controller.openCalendarPrivacySettings)
+            } else {
+                accessory = .primary(L10n.tr("homePage.connect"), enabled: true, controller.connectMacCalendar)
+            }
+            return SettingsRowSpec(id, [subtitle, controller.macCalendarPending] as [AnyHashable], image: SettingsTheme.brand(plugin.id, style.symbol, style.color), title: plugin.localizedName, subtitle: subtitle, titleLines: 0, accessory: accessory)
+        }
         if let account = controller.calendarAccount {
             subtitle = L10n.tr("settingsWindow.connected.as", L10n.argument(account))
-            accessory = .button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, controller.disconnectCalendar)
+            let disconnect = SettingsAccessory.button(L10n.tr("homePage.disconnect"), destructive: true, enabled: true, controller.disconnectCalendar)
+            if controller.macCalendarStatus.connected {
+                let picker = SettingsAccessory.menu([CoreL10n.tr("calendar.mac.useMac"), CoreL10n.tr("calendar.mac.useGoogle")], selected: controller.preferGoogleCalendar ? 1 : 0, { controller.selectGoogleCalendar($0 == 1) })
+                accessory = .group([picker, disconnect])
+            } else {
+                accessory = disconnect
+            }
         } else if controller.calendarSigningIn {
             subtitle = L10n.tr("pluginsPage.finish.signing.in.with.google.in.your.browser")
             accessory = .group([.spinner, .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, controller.cancelCalendarSignIn)])
@@ -671,7 +694,7 @@ enum PluginsSettingsPage {
             subtitle = controller.calendarError ?? plugin.localizedSummary
             accessory = .primary(L10n.tr("homePage.connect"), enabled: true, controller.connectCalendar)
         }
-        return SettingsRowSpec(id, [subtitle, controller.calendarSigningIn, controller.calendarAccount != nil] as [AnyHashable], image: SettingsTheme.brand(plugin.id, style.symbol, style.color), title: plugin.localizedName, subtitle: subtitle, titleLines: 0, accessory: accessory)
+        return SettingsRowSpec(id, [subtitle, controller.calendarSigningIn, controller.calendarAccount != nil, controller.macCalendarStatus.connected, controller.preferGoogleCalendar] as [AnyHashable], image: SettingsTheme.brand(plugin.id, style.symbol, style.color), title: plugin.localizedName, subtitle: subtitle, titleLines: 0, accessory: accessory)
     }
 
     @MainActor
@@ -876,7 +899,7 @@ struct ServiceStyle {
         case "weather": return ServiceStyle(symbol: "cloud.sun.fill", color: NSColor(red: 0.25, green: 0.70, blue: 0.95, alpha: 1), category: .everyday)
         case "phone": return ServiceStyle(symbol: "phone.fill", color: NSColor(red: 0.20, green: 0.78, blue: 0.35, alpha: 1), category: .everyday)
         case "pdf": return ServiceStyle(symbol: "doc.richtext.fill", color: SettingsColors.rose, category: .everyday)
-        case "calendar", "googlecalendar": return ServiceStyle(symbol: "calendar", color: NSColor(red: 0.26, green: 0.52, blue: 0.96, alpha: 1), category: .productivity)
+        case "calendar", "maccalendar", "googlecalendar": return ServiceStyle(symbol: "calendar", color: NSColor(red: 0.26, green: 0.52, blue: 0.96, alpha: 1), category: .productivity)
         case "gmail": return ServiceStyle(symbol: "envelope.fill", color: NSColor(red: 0.92, green: 0.30, blue: 0.24, alpha: 1), category: .productivity)
         case "notion": return ServiceStyle(symbol: "doc.text.fill", color: NSColor(white: 0.45, alpha: 1), category: .productivity)
         case "todoist": return ServiceStyle(symbol: "checklist", color: NSColor(red: 0.89, green: 0.27, blue: 0.20, alpha: 1), category: .productivity)
@@ -1065,7 +1088,11 @@ extension HarnessController {
                 self.install(plugin)
             }
         case let .service(plugin):
-            if plugin.id == "googlecalendar" { connectCalendar() } else { installIntegration(plugin) }
+            switch plugin.id {
+            case "maccalendar": connectMacCalendar()
+            case "googlecalendar": connectCalendar()
+            default: installIntegration(plugin)
+            }
         case let .app(server):
             connectApp(server)
         }

@@ -57,6 +57,8 @@
 	</dict>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>Dictator reads events to show your schedule and find free time. It asks you before creating, changing, or deleting an event.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>Dictator runs the approved scripts you allow for the agent, such as adding a reminder or creating a note.</string>
 	<key>NSMicrophoneUsageDescription</key>

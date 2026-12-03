@@ -2,3 +2,4 @@
 "NSMicrophoneUsageDescription" = "Dictator از میکروفون برای گفتارنویسی استفاده می‌کند. گفتار روی این Mac به متن تبدیل می‌شود و صدا نگهداری نمی‌شود.";
 "NSSpeechRecognitionUsageDescription" = "Dictator گفتارنویسی و گفتار فایل‌های صوتی و ویدیویی را که با دستیار به اشتراک می‌گذارید روی این Mac به متن تبدیل می‌کند.";
 "NSAccessibilityUsageDescription" = "Dictator از دسترس‌پذیری برای تشخیص میانبر گفتارنویسی در هر برنامه و جای‌گذاری واژه‌های شما استفاده می‌کند.";
+"NSCalendarsFullAccessUsageDescription" = "Dictator برای نمایش برنامه و یافتن زمان آزاد، رویدادها را می‌خواند. پیش از ایجاد، تغییر یا حذف رویداد از شما اجازه می‌گیرد.";

@@ -745,7 +745,7 @@ enum HomeSettingsPage {
 
     @MainActor
     static func addonRow(_ controller: HarnessController, _ item: AddonItem, id: String, _ openSetup: @escaping () -> Void) -> SettingsRowSpec {
-        if case let .service(plugin) = item, plugin.id == "googlecalendar" {
+        if case let .service(plugin) = item, ["maccalendar", "googlecalendar"].contains(plugin.id) {
             return PluginsSettingsPage.calendarRow(controller, plugin, id: id)
         }
         let style = item.style

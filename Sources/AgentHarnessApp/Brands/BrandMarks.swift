@@ -21,6 +21,7 @@ enum BrandMarks {
         "atlassian": "atlassian",
         "blender": "blender",
         "bluesky": "bluesky",
+        "maccalendar": "googlecalendar",
         "googlecalendar": "googlecalendar",
         "cloudflare": "cloudflare",
         "discord": "discord",

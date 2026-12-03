@@ -2,11 +2,15 @@
 
 Chat commands, the command line, agents working together, and Loom widgets.
 
-## Connect Google Calendar
+## Connect Calendar
 
-Open **Plugins**, choose **Connect** next to **Google Calendar**, and approve calendar access in the browser. You can connect before starting the agent VM. Back in Dictator, the row shows the connected account.
+Choose **Plugins → Calendar → Connect → Allow** to give Dictator full calendar access. You can connect before starting the VM. The Calendar row shows the number of visible calendars and their accounts, including iCloud, Exchange, CalDAV and Google accounts that sync with Calendar on this Mac.
 
-Ask the agent “When am I free tomorrow?” or “Move my Friday design review to 3 pm.” Dictator asks you to approve each event creation, change or deletion on your Mac. To remove access from Dictator, choose **Disconnect** in the same row.
+To see Google calendars here, add your Google account in **System Settings → Internet Accounts** and enable Calendars for that account. If Dictator shows denied, restricted or write-only access, choose **Open Privacy Settings** and check **Privacy & Security → Calendars → Dictator**. A managed Mac may require an administrator to change this setting.
+
+Ask “Which calendars can you see?”, “What’s on my work calendar today?” or “When am I free across Work and Home tomorrow?” Dictator asks before it creates, changes or deletes an event. For a repeating event it changes just the selected occurrence unless you ask for this and future events. **Disconnect** in the Calendar row stops the agent from using this connection.
+
+Builds with a configured Google OAuth client also show **Google Calendar**. Choose **Connect** there to sign in directly with Google. When both connections are active, the agent uses the Mac calendars by default. Choose **Use Google Calendar** in the Google Calendar row to switch.
 
 ## Chat commands
 

@@ -1,5 +1,6 @@
 import AppKit
 import Combine
+import EventKit
 import HarnessCore
 import Virtualization
 
@@ -30,6 +31,10 @@ final class HarnessController {
     private(set) var isLocalModel = false
     private(set) var usesChatGPTPlan = false
     private(set) var chatGPTAccount: String?
+    private(set) var macCalendarStatus: MacCalendarStatus = .disconnected
+    private(set) var macCalendarPending = false
+    private(set) var preferGoogleCalendar = false
+    private let macCalendarQueue = DispatchQueue(label: "Dictator.MacCalendarSettings", qos: .userInitiated)
     private(set) var calendarAccount: String?
     private(set) var calendarSigningIn = false
     private(set) var calendarError: String?
@@ -330,7 +335,10 @@ final class HarnessController {
             Task { @MainActor in self?.refreshRememberedAnswers() }
         }
         harness?.integrations.onChange = { [weak self] in
-            Task { @MainActor in self?.refreshIntegrations() }
+            Task { @MainActor in
+                self?.refreshIntegrations()
+                self?.refreshMacCalendar()
+            }
         }
         harness?.macMCP.onChange = { [weak self] in
             Task { @MainActor in self?.refreshMCP() }
@@ -362,6 +370,12 @@ final class HarnessController {
         AgentLink.workingChanged = { [weak self] in
             Task { @MainActor in self?.working = AgentLink.working }
         }
+        for name in [NSApplication.didBecomeActiveNotification, .EKEventStoreChanged] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                Task { @MainActor in self?.refreshMacCalendar() }
+            }
+        }
+        refreshMacCalendar()
         for name in [NSWindow.didChangeOcclusionStateNotification, NSApplication.didBecomeActiveNotification] {
             NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 Task { @MainActor in self?.refreshNow() }
@@ -1390,7 +1404,7 @@ final class HarnessController {
         guard let harness else { return }
         googleRefreshQueue.async {
             let email = harness.gmail.credentials.map { $0.email ?? L10n.tr("harnessController.your.google.account") }
-            let calendarEmail = harness.googleCalendar.credentials.map { $0.email ?? L10n.tr("harnessController.your.google.account") }
+            let calendarEmail = harness.googleCalendar.isConfigured ? harness.googleCalendar.credentials.map { $0.email ?? L10n.tr("harnessController.your.google.account") } : nil
             let calendar = harness.calendarSignIn.status
             let configured = harness.gmail.isConfigured
             let signingIn = harness.gmailSignIn.isRunning
@@ -1403,6 +1417,47 @@ final class HarnessController {
                 self.update(\.gmailSigningIn, signingIn)
             }
         }
+    }
+
+    func refreshMacCalendar() {
+        guard let harness else { return }
+        macCalendarQueue.async {
+            let status = harness.macCalendar.status
+            let preferred = harness.integrations.preferGoogleCalendar
+            DispatchQueue.main.async {
+                self.update(\.macCalendarStatus, status)
+                self.update(\.preferGoogleCalendar, preferred)
+            }
+        }
+    }
+
+    func connectMacCalendar() {
+        guard let harness, !macCalendarPending else { return }
+        macCalendarPending = true
+        harness.connectMacCalendar { error in
+            DispatchQueue.main.async {
+                self.macCalendarPending = false
+                if let error { self.message = error.localizedDescription }
+                self.refreshMacCalendar()
+            }
+        }
+    }
+
+    func openCalendarPrivacySettings() {
+        harness?.integrations.setMacCalendarEnabled(true)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func disconnectMacCalendar() {
+        harness?.integrations.setMacCalendarEnabled(false)
+        refreshMacCalendar()
+    }
+
+    func selectGoogleCalendar(_ preferred: Bool) {
+        harness?.integrations.preferGoogleCalendar = preferred
+        refreshMacCalendar()
     }
 
     func connectCalendar() {
