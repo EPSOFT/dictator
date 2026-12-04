@@ -226,6 +226,7 @@ public final class DesignLane {
         }
         var screen = id
         var title = ""
+        var preread: [String: Any]?
         if screen.isEmpty {
             let current: [String: Any]
             switch call("loom_current_screen", [:]) {
@@ -243,17 +244,35 @@ public final class DesignLane {
             guard !screen.isEmpty else {
                 return .failure(DesignFailure(.resolve, "No changeable screen is in front. Ask the user which screen they mean, or pass id from loom_list_screens."))
             }
-            if current["locked"] as? Bool == true {
+            var locked = current["locked"] as? Bool == true
+            var why = "current screen"
+            let candidates = DesignTarget.candidates(current)
+            if !candidates.isEmpty {
+                switch pick(request, candidates: candidates, primary: screen) {
+                case let .success(picked):
+                    if picked.candidate.id != screen {
+                        screen = picked.candidate.id
+                        title = picked.candidate.title
+                        locked = picked.candidate.locked
+                    }
+                    preread = picked.read
+                    why = picked.why
+                case let .failure(failure):
+                    log("resolve failed: \(failure.message.prefix(200))")
+                    return .failure(failure)
+                }
+            }
+            if locked {
                 log("resolve id=\(screen): locked")
                 return .failure(DesignFailure(.locked, "\(screen) is a locked screen: sign-in, passcode, proxy, recovery, payments, wallet and privacy screens can't be changed. Tell the user."))
             }
-            log("resolve id=\(screen) (current screen, \(lap()))")
+            log("resolve id=\(screen) (\(why), \(lap()))")
         } else {
             log("resolve id=\(screen) (given)")
         }
         let components = screen == DesignLane.components
         let read: [String: Any]
-        switch call(components ? "loom_read_components" : "loom_read_screen", components ? [:] : ["id": screen]) {
+        switch preread.map({ Result<[String: Any], DesignFailure>.success($0) }) ?? call(components ? "loom_read_components" : "loom_read_screen", components ? [:] : ["id": screen]) {
         case let .success(object):
             read = object
         case let .failure(failure):
@@ -366,6 +385,46 @@ public final class DesignLane {
             log("apply \(components ? "components" : "\(patch.wire.count) edit(s)"): \(installed["version"].map { "version \($0)" } ?? "installed")\(installed["draft"] as? Bool == true ? " as the editor's draft" : "") (\(lap()))")
             return .success(reply(installed, screen: screen, title: title, summary: answer.summary, caller: caller))
         }
+    }
+
+    func pick(_ request: String, candidates: [DesignCandidate], primary: String) -> Result<(candidate: DesignCandidate, read: [String: Any]?, why: String), DesignFailure> {
+        let fallback = candidates.first { $0.id == primary } ?? DesignCandidate(id: primary, title: "", kind: "screen", parent: nil, chrome: false, editable: true, locked: false, primary: true)
+        let (pool, named) = DesignTarget.pool(request: request, candidates: candidates)
+        let needles = DesignTarget.needles(request)
+        let known = DesignTarget.knownPlaces(request)
+        if !named, !known.isEmpty, case let .success(object) = call("loom_list_screens", [:]) {
+            let ids = (object["screens"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }
+            if let id = DesignTarget.listed(ids, places: known), id != primary {
+                return .success((DesignCandidate(id: id, title: "", kind: "screen", parent: nil, chrome: false, editable: true, locked: false, primary: false), nil, "named place from loom_list_screens"))
+            }
+        }
+        guard named || !needles.isEmpty || fallback.chrome else {
+            return .success((fallback, nil, "current screen"))
+        }
+        let editable = pool.filter { $0.editable }
+        var reads: [String: [String: Any]] = [:]
+        if !needles.isEmpty {
+            for candidate in editable.prefix(DesignTarget.readLimit) {
+                guard case let .success(object) = call("loom_read_screen", ["id": candidate.id]), let source = object["source"] as? String else {
+                    continue
+                }
+                reads[candidate.id] = object
+                if DesignTarget.contains(source, needles: needles) {
+                    return .success((candidate, object, "\(named ? "named place, " : "")its source has \(needles[0])"))
+                }
+            }
+            let parts = pool.filter { $0.isPart && !$0.editable }
+            if !parts.isEmpty {
+                return .failure(DesignFailure(.resolve, "Not changed: that part is drawn by \(DesignTarget.describeParts(parts)), a part of the screen's document that this Telegram can't change yet. Tell the user in one short line; don't change another screen instead."))
+            }
+        }
+        guard let chosen = editable.first ?? pool.first else {
+            return .success((fallback, nil, "current screen"))
+        }
+        if !chosen.editable, chosen.isPart {
+            return .failure(DesignFailure(.resolve, "Not changed: \(DesignTarget.describeParts([chosen])) is a part of the screen's document that this Telegram can't change yet. Tell the user in one short line."))
+        }
+        return .success((chosen, reads[chosen.id], named ? "named place" : "current screen"))
     }
 
     func reply(_ installed: [String: Any], screen: String, title: String, summary: String, caller: String?) -> [String: Any] {
