@@ -104,7 +104,8 @@ final class RebuildBackupTests: XCTestCase {
         try Data("the agent's files and memory".utf8).write(to: paths.disk)
         try Data("older copy".utf8).write(to: paths.diskBackup)
         try store.keepPreviousDisk()
-        XCTAssertEqual(try Data(contentsOf: paths.diskBackup), Data("the agent's files and memory".utf8), "a rebuild never throws away a working agent's disk without a copy")
+        XCTAssertEqual(try Data(contentsOf: Harness.resetCopySlots(paths)[1]), Data("the agent's files and memory".utf8), "a rebuild never throws away a working agent's disk without a copy")
+        XCTAssertEqual(try Data(contentsOf: paths.diskBackup), Data("older copy".utf8), "the disk an earlier reset kept stays too")
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.disk.path))
     }
 

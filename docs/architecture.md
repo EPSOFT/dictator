@@ -205,8 +205,10 @@ As a second layer, create a dedicated OpenRouter key with a spend limit.
 
 ## VM storage
 
-When recovery or a rebuild saves the working disk as a reset copy, it atomically replaces the previous copy.
-If the rename fails, Dictator stops the reset or rebuild and preserves both disks.
+When recovery or a rebuild saves the working disk as a reset copy, the copies earlier resets kept stay: up to three
+are kept (`disk-before-reset.raw`, `disk-before-reset-2.raw`, `disk-before-reset-3.raw`), each for a week. Only when
+all three are in use does the new copy atomically replace the newest one, so the oldest disks are never the ones lost.
+If the rename fails, Dictator stops the reset or rebuild and preserves every disk.
 
 During guest startup, Dictator moves a database aside for repair only when SQLite finds corruption.
 A database that is busy or temporarily unreadable stays in place.

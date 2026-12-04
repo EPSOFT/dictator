@@ -47,6 +47,38 @@ final class DiskCopiesTests: XCTestCase {
         XCTAssertEqual(harness.diskCopies().map(\.url.lastPathComponent), ["manual.raw"])
     }
 
+    func testAResetKeepsTheDisksFromEarlierResets() throws {
+        let (harness, paths) = try harness()
+        let slots = Harness.resetCopySlots(paths)
+        let now = Date()
+        func disk(_ byte: UInt8) -> Data {
+            return Data(repeating: byte, count: 4096)
+        }
+        XCTAssertEqual(slots.count, Harness.resetCopyLimit)
+        XCTAssertEqual(slots.first, paths.diskBackup)
+        for (index, slot) in slots.enumerated() {
+            try disk(UInt8(index + 1)).write(to: paths.disk)
+            XCTAssertEqual(try Harness.keepAsResetCopy(paths, now: now.addingTimeInterval(TimeInterval(index) * 3600)), slot)
+        }
+        XCTAssertEqual(try slots.map { try Data(contentsOf: $0) }, [disk(1), disk(2), disk(3)], "a second reset doesn't replace the disk the first one kept")
+        XCTAssertEqual(harness.diskCopies().map(\.kind), [.beforeReset, .beforeReset, .beforeReset])
+        XCTAssertEqual(harness.diskCopies().map(\.canPutBack), [true, true, true])
+
+        try disk(4).write(to: paths.disk)
+        XCTAssertEqual(try Harness.keepAsResetCopy(paths, now: now.addingTimeInterval(3 * 3600)), slots[2], "when every copy is in use, the newest one gives way")
+        XCTAssertEqual(try slots.map { try Data(contentsOf: $0) }, [disk(1), disk(2), disk(4)], "the earlier disks stay for their full week")
+
+        harness.settleDiskCopies(now: now.addingTimeInterval(Harness.resetCopyLifetime + 1800))
+        XCTAssertEqual(Set(harness.diskCopies().map(\.url.lastPathComponent)), Set(slots.dropFirst().map(\.lastPathComponent)), "each copy leaves a week after it was kept")
+        try disk(5).write(to: paths.disk)
+        XCTAssertEqual(try Harness.keepAsResetCopy(paths), slots[0], "a freed name is used again")
+
+        try disk(6).write(to: paths.disk)
+        XCTAssertNoThrow(try harness.putBackDiskCopy(slots[1]).get())
+        XCTAssertEqual(try Data(contentsOf: paths.disk), disk(2), "an earlier disk goes back like the latest one")
+        XCTAssertEqual(try Data(contentsOf: slots[1]), disk(6))
+    }
+
     func testRemovingACopyLeavesTheAgentsDiskAlone() throws {
         let (harness, paths) = try harness()
         try Data(repeating: 2, count: 4096).write(to: paths.disk)

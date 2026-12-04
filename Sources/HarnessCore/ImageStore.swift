@@ -66,8 +66,8 @@ public struct ImageStore {
         guard paths.isProvisioned, manager.fileExists(atPath: paths.disk.path) else {
             return
         }
-        try Harness.keepAsResetCopy(paths)
-        journal.log("image", "kept the agent's previous disk as \(paths.diskBackup.lastPathComponent) before rebuilding")
+        let copy = try Harness.keepAsResetCopy(paths)
+        journal.log("image", "kept the agent's previous disk as \(copy.lastPathComponent) before rebuilding")
     }
 
     public func makeSeed(userData: String, metaData: String) throws {
