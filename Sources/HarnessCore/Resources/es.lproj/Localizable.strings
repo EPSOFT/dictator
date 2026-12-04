@@ -2155,6 +2155,8 @@
 "telegramBot.send.failed" = "La respuesta no se envió al grupo: %1$@";
 "notice.a.settings.file.was.changed.outside.dictator" = "Un archivo de ajustes se cambió fuera de Dictator";
 "notice.in.what.would.let.the.agent.do.more.without" = "En %1$@ se ignoró lo que dejaría al agente hacer más sin preguntarte. El archivo editado se guarda como %2$@.";
+"notice.telegram.permissions.were.reset" = "Los permisos de Telegram volvieron a Preguntar";
+"notice.telegram.permissions.were.reset.detail" = "Dictator no pudo confiar en telegram-permissions.json, así que el agente te pregunta antes de actuar en Telegram. Abre Dictator → Telegram para revisar y restaurar tus ajustes anteriores, o quédate con estos.";
 "setupScope.let.an.ai.agent.connect" = "¿Dejar que un agente de IA conecte %1$@?";
 "setupScope.the.dictator.setup.tool.asks.to.use" = "La herramienta de configuración dictator pide usar %1$@ en %2$@ como modelo del agente. Permítelo solo si pediste a un agente de IA que configurara Dictator así.";
 "setupScope.let.an.ai.agent.install" = "¿Dejar que un agente de IA instale %1$@?";

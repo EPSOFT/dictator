@@ -6,6 +6,7 @@ import TGUIKit
 final class TelegramPageState {
     var activity = false
     var showAll = false
+    var reviewingRestore = false
 }
 
 @MainActor

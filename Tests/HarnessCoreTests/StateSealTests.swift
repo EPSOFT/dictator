@@ -226,6 +226,46 @@ final class StateSealTests: XCTestCase {
         XCTAssertFalse(try later.loadConfig().lockdown, "the user restores it in Dictator and it sticks")
     }
 
+    func testALostSealLeavesAResetMarkerAndTheRejectedFileCanBeRestored() throws {
+        let harness = try launch()
+        try TelegramPermissions.change(at: harness.paths.telegramPermissions) { $0.fullAccess = true }
+        store.value = nil
+        let again = try relaunch(harness)
+        let telegram = try TelegramPermissions.load(from: again.paths.telegramPermissions)
+        XCTAssertFalse(telegram.fullAccess)
+        let reset = try XCTUnwrap(TelegramPermissions.reset)
+        XCTAssertEqual(reset.reason, .sealLost)
+        XCTAssertTrue(again.incidents.all.contains { $0.title == CoreL10n.tr("notice.telegram.permissions.were.reset") })
+        var file = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: again.paths.telegramPermissions)) as? [String: Any])
+        XCTAssertEqual((file["reset"] as? [String: Any])?["reason"] as? String, "sealLost")
+        file["reset"] = ["at": 1, "reason": "changedOutside"]
+        try writeRaw(file, to: again.paths.telegramPermissions)
+        XCTAssertEqual(try TelegramPermissions.load(from: again.paths.telegramPermissions), telegram, "the reset field grants nothing")
+        XCTAssertEqual(rejected(again).count, 1)
+        let previous = try TelegramPermissions.loadUnsealed(from: XCTUnwrap(TelegramPermissions.rejectedURL(nextTo: again.paths.telegramPermissions, reset)))
+        XCTAssertTrue(previous.fullAccess)
+        XCTAssertTrue(telegram.grants(to: previous).contains(TelegramPermissions.Grant(key: "fullAccess", from: "off", to: "on")))
+        XCTAssertNil(TelegramPermissions.rejectedURL(nextTo: again.paths.telegramPermissions, StateSealReset(at: Date(), reason: .sealLost, rejected: "../config.json")))
+        try TelegramPermissions.change(at: again.paths.telegramPermissions) {
+            $0 = previous
+            StateSeal.current?.clearReset(TelegramPermissions.sealName)
+        }
+        XCTAssertNil(TelegramPermissions.reset)
+        let later = try relaunch(again)
+        XCTAssertTrue(try TelegramPermissions.load(from: later.paths.telegramPermissions).fullAccess, "restored and sealed again")
+        XCTAssertNil(TelegramPermissions.reset)
+        let restoredFile = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: later.paths.telegramPermissions)) as? [String: Any])
+        XCTAssertNil(restoredFile["reset"])
+    }
+
+    func testAHandEditThatLoosensLeavesAChangedOutsideMarker() throws {
+        let harness = try launch()
+        try rawTelegram(harness) { $0["fullAccess"] = true }
+        XCTAssertFalse(try TelegramPermissions.load(from: harness.paths.telegramPermissions).fullAccess)
+        XCTAssertEqual(TelegramPermissions.reset?.reason, .changedOutside)
+        XCTAssertNotNil(TelegramPermissions.reset?.rejected)
+    }
+
     func testALockedKeychainUsesTheStrictestSettingsWithoutWriting() throws {
         let harness = try launch()
         try TelegramPermissions.change(at: harness.paths.telegramPermissions) { $0.fullAccess = true }

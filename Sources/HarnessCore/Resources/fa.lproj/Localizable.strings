@@ -2155,6 +2155,8 @@
 "telegramBot.send.failed" = "پاسخ به گروه فرستاده نشد: %1$@";
 "notice.a.settings.file.was.changed.outside.dictator" = "یک فایل تنظیمات بیرون از Dictator تغییر کرد";
 "notice.in.what.would.let.the.agent.do.more.without" = "در %1$@ هر چیزی که به عامل اجازه می‌داد بدون پرسیدن از شما کار بیشتری بکند نادیده گرفته شد. فایل ویرایش‌شده با نام %2$@ نگه داشته شد.";
+"notice.telegram.permissions.were.reset" = "مجوزهای تلگرام به «پرسیدن» بازنشانی شد";
+"notice.telegram.permissions.were.reset.detail" = "Dictator نتوانست به telegram-permissions.json اعتماد کند، پس عامل پیش از کارهای تلگرام از شما می‌پرسد. Dictator ← Telegram را باز کنید تا تنظیمات قبلی را بررسی و بازگردانید یا همین‌ها را نگه دارید.";
 "setupScope.let.an.ai.agent.connect" = "به یک عامل هوش مصنوعی اجازه می‌دهید %1$@ را وصل کند؟";
 "setupScope.the.dictator.setup.tool.asks.to.use" = "ابزار راه‌اندازی dictator می‌خواهد %1$@ را در %2$@ به‌عنوان مدل عامل استفاده کند. فقط اگر خودتان از یک عامل هوش مصنوعی خواسته‌اید Dictator را این‌طور راه‌اندازی کند اجازه دهید.";
 "setupScope.let.an.ai.agent.install" = "به یک عامل هوش مصنوعی اجازه می‌دهید %1$@ را نصب کند؟";

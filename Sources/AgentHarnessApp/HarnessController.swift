@@ -146,6 +146,7 @@ final class HarnessController {
     private(set) var evalRegressions: [String] = []
     private(set) var evaluating: String?
     var telegram = TelegramPermissions()
+    private(set) var telegramReset: StateSealReset?
     var mac = MacPermissions()
     var message: String?
     private(set) var checkingNetwork = false
@@ -1663,6 +1664,7 @@ final class HarnessController {
         guard let paths else { return }
         do {
             telegram = try TelegramPermissions.load(from: paths.telegramPermissions)
+            telegramReset = TelegramPermissions.reset
             mac = try MacPermissions.load(from: paths.macPermissions)
         } catch {
             message = HarnessMessage.text(error)
@@ -1740,10 +1742,30 @@ final class HarnessController {
     func changeTelegram(_ body: (inout TelegramPermissions) -> Void) {
         guard let paths else { return }
         do {
-            telegram = try TelegramPermissions.change(at: paths.telegramPermissions, mirror: paths.sandboxedTelegramPermissions, body)
+            telegram = try TelegramPermissions.change(at: paths.telegramPermissions, mirror: paths.sandboxedTelegramPermissions) { permissions in
+                body(&permissions)
+                StateSeal.current?.clearReset(TelegramPermissions.sealName)
+            }
+            telegramReset = TelegramPermissions.reset
         } catch {
             message = HarnessMessage.text(error)
         }
+    }
+
+    var restorableTelegram: TelegramPermissions? {
+        guard let paths, let url = TelegramPermissions.rejectedURL(nextTo: paths.telegramPermissions, telegramReset) else { return nil }
+        return try? TelegramPermissions.loadUnsealed(from: url)
+    }
+
+    func restoreTelegram(_ restored: TelegramPermissions) {
+        changeTelegram { $0 = restored }
+        if telegramReset == nil {
+            message = L10n.tr("settingsWindow.reset.restored")
+        }
+    }
+
+    func keepTelegramReset() {
+        changeTelegram { _ in }
     }
 
     func changeMac(_ body: (inout MacPermissions) -> Void) {

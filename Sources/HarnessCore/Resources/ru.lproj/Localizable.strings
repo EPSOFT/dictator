@@ -2155,6 +2155,8 @@
 "telegramBot.send.failed" = "Ответ не отправлен в группу: %1$@";
 "notice.a.settings.file.was.changed.outside.dictator" = "Файл настроек изменили не через Dictator";
 "notice.in.what.would.let.the.agent.do.more.without" = "В %1$@ проигнорировано всё, что позволило бы агенту делать больше, не спрашивая вас. Изменённый файл сохранён как %2$@.";
+"notice.telegram.permissions.were.reset" = "Разрешения Telegram сброшены на «Спросить»";
+"notice.telegram.permissions.were.reset.detail" = "Dictator не смог доверять файлу telegram-permissions.json, поэтому агент спрашивает вас перед действиями в Telegram. Откройте Dictator → Telegram, чтобы проверить и восстановить прежние настройки или оставить эти.";
 "setupScope.let.an.ai.agent.connect" = "Разрешить ИИ-агенту подключить %1$@?";
 "setupScope.the.dictator.setup.tool.asks.to.use" = "Инструмент настройки dictator просит использовать %1$@ по адресу %2$@ как модель агента. Разрешайте, только если вы сами попросили ИИ-агента так настроить Dictator.";
 "setupScope.let.an.ai.agent.install" = "Разрешить ИИ-агенту установить %1$@?";

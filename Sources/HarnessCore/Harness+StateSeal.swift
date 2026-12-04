@@ -26,6 +26,10 @@ extension Harness {
             return ConfigGuards(loaded)
         }
         seal.onRejected = { [weak self] file, aside in
+            if file == telegram.lastPathComponent {
+                self?.incidents.report(CoreL10n.tr("notice.telegram.permissions.were.reset"), CoreL10n.tr("notice.telegram.permissions.were.reset.detail"))
+                return
+            }
             self?.incidents.report(CoreL10n.tr("notice.a.settings.file.was.changed.outside.dictator"), CoreL10n.tr("notice.in.what.would.let.the.agent.do.more.without", CoreL10n.argument(file), CoreL10n.argument(aside ?? file)))
         }
         if !seal.wasSealedBefore, let current = try? loadConfig(), !current.providerConfigured, hasModelKey || current.showsConfiguredProvider {

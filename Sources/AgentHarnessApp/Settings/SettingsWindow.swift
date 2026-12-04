@@ -2330,6 +2330,92 @@ enum TelegramSettingsPage {
     static let rules = ["allow", "confirm", "deny"]
     static let ruleTitles = [L10n.tr("dictationOnboardingView.allow"), L10n.tr("memoryPage.ask"), L10n.tr("pluginsPage.never")]
 
+    static func ruleTitle(_ value: String) -> String {
+        switch value {
+        case "on":
+            return L10n.tr("settingsRows.on")
+        case "off":
+            return L10n.tr("dictationPage.off")
+        default:
+            return rules.firstIndex(of: value).map { ruleTitles[$0] } ?? value
+        }
+    }
+
+    static func grantRow(_ grant: TelegramPermissions.Grant) -> (title: String, subtitle: String) {
+        let change = ruleTitle(grant.from) + " → " + ruleTitle(grant.to)
+        let parts = grant.key.split(separator: ".", maxSplits: 1).map(String.init)
+        let name = parts.count == 2 ? parts[1] : grant.key
+        switch parts.first ?? "" {
+        case "action":
+            return (titles[name]?.0 ?? name, change)
+        case "enabled":
+            return (L10n.tr("section.let.the.agent.use.telegram"), change)
+        case "fullAccess":
+            return (L10n.tr("section.full.access"), change)
+        case "savedMessages":
+            return (L10n.tr("settingsWindow.saved.messages.read"), change)
+        case "maxMessages":
+            return (L10n.tr("settingsWindow.messages.per.read"), change)
+        case "unblock":
+            return (name, L10n.tr("settingsWindow.reset.review.unblocked"))
+        case "block":
+            return (name, L10n.tr("settingsWindow.reset.review.blocked"))
+        case "always":
+            return (name, L10n.tr("settingsWindow.always.allowed"))
+        case "forget":
+            return (name, L10n.tr("settingsWindow.reset.review.forgotten"))
+        default:
+            return (grant.key, change)
+        }
+    }
+
+    @MainActor
+    static func resetNotice(_ entries: inout SettingsEntries, _ controller: HarnessController, _ reset: StateSealReset, _ state: TelegramPageState, _ invalidate: @escaping () -> Void) {
+        let date = reset.at.formatted(date: .abbreviated, time: .shortened)
+        let why = reset.reason == .sealLost ? L10n.tr("settingsWindow.reset.seal.lost", L10n.argument(date)) : L10n.tr("settingsWindow.reset.changed.outside", L10n.argument(date))
+        let restorable = controller.restorableTelegram
+        var buttons: [SettingsInputButton] = []
+        if restorable != nil {
+            buttons.append(SettingsInputButton(title: L10n.tr("settingsWindow.reset.restore"), submits: false) { _ in
+                state.reviewingRestore = true
+                invalidate()
+                return true
+            })
+        }
+        buttons.append(SettingsInputButton(title: L10n.tr("settingsWindow.reset.keep"), submits: false) { _ in
+            state.reviewingRestore = false
+            controller.keepTelegramReset()
+            invalidate()
+            return true
+        })
+        entries.caption("resetCaption", L10n.tr("settingsWindow.reset.caption"))
+        entries.row("resetNotice", [reset.at, why, restorable != nil] as [AnyHashable], icon: ("exclamationmark.triangle.fill", SettingsColors.amber), title: L10n.tr("settingsWindow.reset.title"), subtitle: why, accessory: .buttons(buttons), position: .single)
+        guard state.reviewingRestore, let restored = restorable else {
+            entries.note("resetNote", restorable == nil ? L10n.tr("settingsWindow.reset.note.no.file") : L10n.tr("settingsWindow.reset.note"))
+            return
+        }
+        let grants = controller.telegram.grants(to: restored)
+        let count = grants.count + 1
+        entries.caption("restoreCaption", L10n.tr("settingsWindow.reset.review.caption", L10n.argument(reset.rejected ?? "")))
+        for (index, grant) in grants.enumerated() {
+            let row = grantRow(grant)
+            entries.row("restore.\(grant.key)", [grant.from, grant.to] as [AnyHashable], title: row.title, subtitle: row.subtitle, position: .of(index, in: count))
+        }
+        let apply = SettingsInputButton(title: L10n.tr("settingsWindow.reset.review.apply"), submits: false) { _ in
+            state.reviewingRestore = false
+            controller.restoreTelegram(restored)
+            invalidate()
+            return true
+        }
+        let cancel = SettingsInputButton(title: L10n.tr("hUDLabView.cancel"), submits: false) { _ in
+            state.reviewingRestore = false
+            invalidate()
+            return true
+        }
+        entries.row("restoreApply", grants.count, title: grants.isEmpty ? L10n.tr("settingsWindow.reset.review.same") : L10n.tr("settingsWindow.reset.review.question"), accessory: .buttons([cancel, apply]), position: .of(count - 1, in: count))
+        entries.note("restoreNote", L10n.tr("settingsWindow.reset.review.note"))
+    }
+
     @MainActor
     static func build(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: TelegramPageState, _ activity: TelegramActivityFeed, _ invalidate: @escaping () -> Void) {
         let telegram = controller.telegram
@@ -2342,6 +2428,11 @@ enum TelegramSettingsPage {
         if state.activity {
             TelegramActivityPage.build(&entries, agents: TelegramActivityPage.agents(controller), activity, state, invalidate)
             return
+        }
+        if let reset = controller.telegramReset {
+            resetNotice(&entries, controller, reset, state, invalidate)
+        } else {
+            state.reviewingRestore = false
         }
         remoteBot(&entries, controller)
         entries.caption("accessCaption", L10n.tr("settingsWindow.agent.in.telegram"))

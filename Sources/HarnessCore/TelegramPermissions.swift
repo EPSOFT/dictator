@@ -134,6 +134,62 @@ public struct TelegramPermissions: Equatable {
         ["version": TelegramPermissions.version, "enabled": enabled, "fullAccess": fullAccess, "actions": actions, "blockedChats": blockedChats, "maxMessages": maxMessages, "savedMessages": savedMessages, "alwaysAllow": alwaysAllow.map(\.json)]
     }
 
+    public static var reset: StateSealReset? {
+        return StateSeal.current?.reset(for: sealName)
+    }
+
+    public var fileJSON: [String: Any] {
+        var object = json
+        if let reset = TelegramPermissions.reset {
+            object["reset"] = reset.fileObject
+        }
+        return object
+    }
+
+    public static func rejectedURL(nextTo url: URL, _ reset: StateSealReset?) -> URL? {
+        guard let name = reset?.rejected, name.hasPrefix(url.deletingPathExtension().lastPathComponent + ".rejected-"), name.hasSuffix(".json") else {
+            return nil
+        }
+        return url.deletingLastPathComponent().appendingPathComponent(name)
+    }
+
+    public struct Grant: Equatable {
+        public let key: String
+        public let from: String
+        public let to: String
+    }
+
+    public func grants(to restored: TelegramPermissions) -> [Grant] {
+        var result: [Grant] = []
+        func note(_ key: String, _ from: String, _ to: String) {
+            if from != to {
+                result.append(Grant(key: key, from: from, to: to))
+            }
+        }
+        note("enabled", enabled ? "on" : "off", restored.enabled ? "on" : "off")
+        note("fullAccess", fullAccess ? "on" : "off", restored.fullAccess ? "on" : "off")
+        for action in Set(actions.keys).union(restored.actions.keys).sorted() {
+            note("action." + action, actions[action] ?? "deny", restored.actions[action] ?? "deny")
+        }
+        note("savedMessages", savedMessages, restored.savedMessages)
+        note("maxMessages", String(maxMessages), String(restored.maxMessages))
+        let blocked = Set(blockedChats.map { $0.lowercased() })
+        let restoredBlocked = Set(restored.blockedChats.map { $0.lowercased() })
+        for chat in blocked.subtracting(restoredBlocked).sorted() {
+            result.append(Grant(key: "unblock." + chat, from: "blocked", to: "open"))
+        }
+        for chat in restoredBlocked.subtracting(blocked).sorted() {
+            result.append(Grant(key: "block." + chat, from: "open", to: "blocked"))
+        }
+        for rule in restored.alwaysAllow where !alwaysAllow.contains(where: { $0.sameScope(rule) }) {
+            result.append(Grant(key: "always." + rule.label, from: "", to: "allow"))
+        }
+        for rule in alwaysAllow where !restored.alwaysAllow.contains(where: { $0.sameScope(rule) }) {
+            result.append(Grant(key: "forget." + rule.label, from: "allow", to: ""))
+        }
+        return result
+    }
+
     public static func policyVersion(from url: URL) -> String {
         let data = (try? JSONSerialization.data(withJSONObject: policy(from: url), options: [.sortedKeys])) ?? Data()
         return SHA256.hash(data: data).prefix(8).map { String(format: "%02x", $0) }.joined()
@@ -143,11 +199,11 @@ public struct TelegramPermissions: Equatable {
         guard let permissions = try? load(from: url) else {
             return ["enabled": false]
         }
-        return permissions.json
+        return permissions.fileJSON
     }
 
     public func save(to url: URL, mirror: URL? = nil) throws {
-        let data = try JSONSerialization.data(withJSONObject: json, options: [.prettyPrinted, .sortedKeys])
+        let data = try JSONSerialization.data(withJSONObject: fileJSON, options: [.prettyPrinted, .sortedKeys])
         try data.write(to: url, options: .atomic)
         chmod(url.path, 0o600)
         StateSeal.current?.didWrite(self, at: url)
@@ -158,7 +214,7 @@ public struct TelegramPermissions: Equatable {
 
     @discardableResult
     public static func mirror(from url: URL, to mirror: URL?) -> Bool {
-        guard let mirror, let permissions = try? load(from: url), let data = try? JSONSerialization.data(withJSONObject: permissions.json, options: [.prettyPrinted, .sortedKeys]) else {
+        guard let mirror, let permissions = try? load(from: url), let data = try? JSONSerialization.data(withJSONObject: permissions.fileJSON, options: [.prettyPrinted, .sortedKeys]) else {
             return false
         }
         return write(data, to: mirror)
