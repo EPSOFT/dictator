@@ -26,43 +26,66 @@ enum GuestGuardPlugin {
         })
     }
 
+    static func toolName(service: String, tool: String) -> String {
+        return "mcp__\(sanitized(service))__\(sanitized(tool))"
+    }
+
     static let ownToolNames: Set<String> = {
         var names = Set<String>()
         for service in ToolCatalog.services {
             for tool in service.names {
-                names.insert("mcp__\(sanitized(service.id))__\(sanitized(tool))")
+                names.insert(toolName(service: service.id, tool: tool))
             }
         }
         return names
     }()
 
-    static let bridgeTools: Set<String> = ["tool_call", "call_tool"]
+    static let retiredToolNames: Set<String> = Set(toolsNotAsked).subtracting(ownToolNames)
+
+    static let bridgeTool = "tool_call"
 
     static func leftToDictator(tool: String, arguments: [String: Any]) -> Bool {
         if ownToolNames.contains(tool) {
             return true
         }
-        guard bridgeTools.contains(tool) else {
+        guard tool == bridgeTool, let targets = bridgedNames(arguments) else {
             return false
         }
-        let calls = arguments["calls"] as? [Any] ?? [arguments]
-        let targets = calls.compactMap { $0 as? [String: Any] }.map(bridgedTarget)
-        return !targets.isEmpty && targets.allSatisfy { ownToolNames.contains($0) }
+        return targets.allSatisfy { ownToolNames.contains($0) }
     }
 
-    static func bridgedTarget(_ call: [String: Any]) -> String {
-        for key in ["name", "tool", "tool_name"] {
-            guard let value = call[key], !(value is NSNull) else {
-                continue
-            }
-            guard let text = value as? String else {
-                return ""
-            }
-            if !text.isEmpty {
-                return text
-            }
+    static func bridgedNames(_ arguments: [String: Any]) -> [String]? {
+        guard var calls = arguments["calls"], !(calls is NSNull) else {
+            return callName(arguments["name"]).map { [$0] }
         }
-        return ""
+        if let text = calls as? String {
+            guard let parsed = try? JSONSerialization.jsonObject(with: Data(text.utf8), options: [.fragmentsAllowed]) else {
+                return nil
+            }
+            calls = parsed
+        }
+        if let single = calls as? [String: Any] {
+            calls = [single]
+        }
+        guard let list = calls as? [Any], !list.isEmpty else {
+            return nil
+        }
+        var names: [String] = []
+        for entry in list {
+            guard let call = entry as? [String: Any], let name = callName(call["name"]) else {
+                return nil
+            }
+            names.append(name)
+        }
+        return names
+    }
+
+    static func callName(_ value: Any?) -> String? {
+        guard let text = value as? String else {
+            return nil
+        }
+        let name = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? nil : name
     }
 
     static func digest(_ text: String) -> String {

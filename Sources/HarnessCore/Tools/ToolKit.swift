@@ -214,6 +214,9 @@ public final class ToolRouter {
         guard let spec = ToolCatalog.service(service) else {
             return nil
         }
+        guard !GuestGuardPlugin.retiredToolNames.contains(GuestGuardPlugin.toolName(service: service, tool: tool)) else {
+            return .fail("\(service)/\(tool) is no longer one of Dictator's tools")
+        }
         guard !lockdown() || LockdownPolicy.allows(service: service, tool: tool) else {
             return .fail(LockdownPolicy.refusal(service: service, tool: tool))
         }

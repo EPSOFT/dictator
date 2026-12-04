@@ -170,6 +170,30 @@ public struct LLMPolicy {
 
     public static let designRoute = "harness-design"
 
+    static func definedName(_ tool: Any) -> String? {
+        guard let definition = tool as? [String: Any] else {
+            return nil
+        }
+        return (definition["function"] as? [String: Any])?["name"] as? String ?? definition["name"] as? String
+    }
+
+    static func dropRetiredTools(_ object: inout [String: Any]) {
+        guard let tools = object["tools"] as? [Any] else {
+            return
+        }
+        let kept = tools.filter { tool in
+            definedName(tool).map { !GuestGuardPlugin.retiredToolNames.contains($0) } ?? true
+        }
+        guard kept.count != tools.count else {
+            return
+        }
+        if kept.isEmpty {
+            object.removeValue(forKey: "tools")
+        } else {
+            object["tools"] = kept
+        }
+    }
+
     public func decide(path: String, method: String, body: Data, efforts: (String) -> ModelEfforts? = { _ in nil }, design: () -> String? = { nil }) -> LLMDecision {
         guard path.hasPrefix("/llm/v1/") else {
             return .reject(status: 404, message: "unknown llm route")
@@ -185,6 +209,7 @@ public struct LLMPolicy {
         guard var object = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any] else {
             return .reject(status: 400, message: "request body is not a json object")
         }
+        LLMPolicy.dropRetiredTools(&object)
         var rewrittenModel: String?
         let requested = object["model"] as? String ?? ""
         let designing = requested == LLMPolicy.designRoute
