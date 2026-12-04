@@ -76,6 +76,24 @@ final class GoogleCalendarTests: XCTestCase {
         }
     }
 
+    func testSearchUsesGoogleQueryAndUnsupportedFieldsFailBeforeConfirmation() throws {
+        let fixture = Fixture()
+        try fixture.connect().get()
+        let query = ["start": start, "end": end, "text": "Workshop"]
+        XCTAssertEqual(fixture.eventTool("calendar_list_events", query)["ok"] as? Bool, false)
+        fixture.apiReply = { _ in Fixture.json(["items": [["description": String(repeating: "x", count: 12000)]]]) }
+        let page = fixture.eventTool("calendar_list_events", query.merging(["calendar_id": "primary"]) { _, new in new })["result"] as? [String: Any]
+        XCTAssertEqual((page?["items"] as? [[String: String]])?.first?["description"]?.utf8.count, 4096)
+        let request = try XCTUnwrap(fixture.requests.first?.url)
+        XCTAssertTrue(URLComponents(url: request, resolvingAgainstBaseURL: false)?.queryItems?.contains(URLQueryItem(name: "q", value: "Workshop")) == true)
+        for tool in ["calendar_create_event", "calendar_update_event"] {
+            let reply = fixture.eventTool(tool, ["alarms": [], "recurrence": ["frequency": "none"]])
+            XCTAssertTrue((reply["error"] as? String)?.contains("Mac Calendar") == true)
+        }
+        XCTAssertTrue(fixture.confirmations.isEmpty)
+        XCTAssertEqual(fixture.requests.count, 1)
+    }
+
     func testBrowserSignInExchangesTheCodeAndShowsSuccessOnlyAfterSavingTheGrant() throws {
         let f = Fixture()
         let browser = expectation(description: "Google redirect answered")

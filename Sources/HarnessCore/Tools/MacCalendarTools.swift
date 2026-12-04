@@ -117,8 +117,19 @@ public final class MacCalendarTools: CalendarToolBackend {
                     let events = try store.events(in: range, calendars: ids)
                     return .ok(GoogleCalendarAPI.freeIntervals(in: range, busy: events.filter(\.busy).map(\.time.range)))
                 }
-                let target = try calendar(arguments.optionalString("calendar_id") ?? "primary")
-                let events = try store.events(in: range, calendars: [target.id]).sorted {
+                let text = arguments.optionalString("text")
+                if let query = arguments.object["text"] { try MacToolField.text(512).validate(query, key: "text") }
+                let ids: [String]
+                if text != nil, arguments["calendar_id"] == nil {
+                    ids = calendars.map(\.id)
+                } else {
+                    ids = [try calendar(arguments.optionalString("calendar_id") ?? "primary").id]
+                }
+                let matches = ids.isEmpty ? [] : try store.events(in: range, calendars: ids)
+                let events = matches.filter { event in
+                    guard let text else { return true }
+                    return [event.title, event.location, event.notes].compactMap { $0 }.contains { $0.localizedCaseInsensitiveContains(text) }
+                }.sorted {
                     ($0.time.range.start, $0.id ?? "") < ($1.time.range.start, $1.id ?? "")
                 }
                 return .ok(try page(events, arguments, json: \.json))
@@ -160,6 +171,7 @@ public final class MacCalendarTools: CalendarToolBackend {
         } else {
             edited = MacCalendarEvent(calendarID: target.id, title: "", time: try CalendarEventTime.parse(arguments))
         }
+        let schedule = try EventKitSchedule.parse(arguments)
         if !delete {
             if create || arguments["title"] != nil {
                 let title = arguments.trimmed("title")
@@ -171,7 +183,7 @@ public final class MacCalendarTools: CalendarToolBackend {
             }
             if let location = arguments.optionalString("location") { edited.location = location }
             if let notes = arguments.optionalString("description") { edited.notes = notes }
-            guard edited != original else { throw HarnessFailure("Specify the event fields to change.") }
+            guard edited != original || schedule != EventKitSchedule() else { throw HarnessFailure("Specify the event fields to change.") }
         }
         let title = CoreL10n.tr(delete ? "calendar.mac.delete" : create ? "calendar.mac.create" : "calendar.mac.update")
         var preview = [target.account, target.name]
@@ -192,6 +204,9 @@ public final class MacCalendarTools: CalendarToolBackend {
         } else if original?.notes?.isEmpty == false {
             preview.append(CoreL10n.tr("calendar.mac.removeDescription"))
         }
+        if schedule != EventKitSchedule() {
+            preview.append(try MacAppTools.preview(arguments.object.filter { EventKitSchedule.fields[$0.key] != nil }))
+        }
         guard confirm(MacConfirmation(script: tool, title: title, text: preview.joined(separator: "\n"), remembers: false)) else {
             throw HarnessFailure("The user declined the calendar change.")
         }
@@ -200,6 +215,6 @@ public final class MacCalendarTools: CalendarToolBackend {
             try store.remove(edited, span: span)
             return ["deleted": true]
         }
-        return try store.save(edited, replacing: original, span: span).json
+        return try store.save(edited, replacing: original, span: span, schedule: schedule).json
     }
 }

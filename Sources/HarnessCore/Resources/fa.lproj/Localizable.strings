@@ -2335,3 +2335,5 @@
 "macApp.reminders_create" = "این یادآور ایجاد شود؟";
 "macApp.reminders_update" = "این یادآور تغییر کند؟";
 "macApp.reminders_delete" = "این یادآور حذف شود؟";
+"calendar.search.google" = "برای جست‌وجوی متن در تقویم گوگل، calendar_id را وارد کنید. برای جست‌وجو در همهٔ تقویم‌ها از تقویم مک استفاده کنید.";
+"calendar.schedule.google" = "برای تغییر هشدارها یا قواعد تکرار از اتصال تقویم مک استفاده کنید.";

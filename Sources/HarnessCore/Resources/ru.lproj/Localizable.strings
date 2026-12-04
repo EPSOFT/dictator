@@ -2335,3 +2335,5 @@
 "macApp.reminders_create" = "Создать это напоминание?";
 "macApp.reminders_update" = "Изменить это напоминание?";
 "macApp.reminders_delete" = "Удалить это напоминание?";
+"calendar.search.google" = "Для поиска в Google Календаре укажите calendar_id. Для поиска сразу во всех календарях используйте Календарь Mac.";
+"calendar.schedule.google" = "Для изменения уведомлений или правил повторения используйте подключение к Календарю Mac.";

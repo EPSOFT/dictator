@@ -10,7 +10,7 @@ struct MacEventCalendar: Equatable {
     let google: Bool
 
     var json: [String: Any] {
-        ["id": id, "summary": name, "account": account, "primary": isPrimary, "accessRole": writable ? "writer" : "reader"]
+        ["id": id, "summary": MacAppTools.bounded(name, 512), "account": MacAppTools.bounded(account, 512), "primary": isPrimary, "accessRole": writable ? "writer" : "reader"]
     }
 }
 
@@ -23,12 +23,13 @@ struct MacCalendarEvent: Equatable {
     var notes: String?
     var recurring = false
     var busy = true
+    var modified: Date?
 
     var json: [String: Any] {
-        var result: [String: Any] = ["summary": title, "calendar_id": calendarID, "start": time.json(time.range.start), "end": time.json(time.range.end), "recurring": recurring]
+        var result: [String: Any] = ["summary": MacAppTools.bounded(title, 1024), "calendar_id": calendarID, "start": time.json(time.range.start), "end": time.json(time.range.end), "recurring": recurring]
         result["id"] = id
-        result["location"] = location
-        result["description"] = notes
+        result["location"] = location.map { MacAppTools.bounded($0, 1024) }
+        result["description"] = notes.map { MacAppTools.bounded($0, 4096) }
         return result
     }
 }
@@ -105,7 +106,7 @@ protocol MacCalendarStore {
     func calendars() -> [MacEventCalendar]
     func events(in range: DateInterval, calendars: [String]) throws -> [MacCalendarEvent]
     func event(_ id: String, calendar: String) throws -> MacCalendarEvent
-    func save(_ value: MacCalendarEvent, replacing: MacCalendarEvent?, span: EKSpan) throws -> MacCalendarEvent
+    func save(_ value: MacCalendarEvent, replacing: MacCalendarEvent?, span: EKSpan, schedule: EventKitSchedule) throws -> MacCalendarEvent
     func remove(_ value: MacCalendarEvent, span: EKSpan) throws
 }
 
@@ -159,7 +160,7 @@ final class EventKitCalendarStore: MacCalendarStore {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.sortedKeys]
         let id = "ek." + (try encoder.encode(key)).base64EncodedString()
-        return MacCalendarEvent(id: id, calendarID: calendarID, title: event.title ?? "", time: CalendarEventTime(range: DateInterval(start: start, end: end), allDay: event.isAllDay, zone: event.timeZone), location: event.location, notes: event.notes, recurring: recurring, busy: event.status != .canceled && event.availability != .free && event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true)
+        return MacCalendarEvent(id: id, calendarID: calendarID, title: event.title ?? "", time: CalendarEventTime(range: DateInterval(start: start, end: end), allDay: event.isAllDay, zone: event.timeZone), location: event.location, notes: event.notes, recurring: recurring, busy: event.status != .canceled && event.availability != .free && event.attendees?.contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }) != true, modified: event.lastModifiedDate)
     }
 
     private func calendar(_ id: String, writable: Bool = false) throws -> EKCalendar {
@@ -207,11 +208,11 @@ final class EventKitCalendarStore: MacCalendarStore {
         return event
     }
 
-    func save(_ value: MacCalendarEvent, replacing original: MacCalendarEvent?, span: EKSpan) throws -> MacCalendarEvent {
-        try queue.sync { try saveEvent(value, replacing: original, span: span) }
+    func save(_ value: MacCalendarEvent, replacing original: MacCalendarEvent?, span: EKSpan, schedule: EventKitSchedule) throws -> MacCalendarEvent {
+        try queue.sync { try saveEvent(value, replacing: original, span: span, schedule: schedule) }
     }
 
-    private func saveEvent(_ value: MacCalendarEvent, replacing original: MacCalendarEvent?, span: EKSpan) throws -> MacCalendarEvent {
+    private func saveEvent(_ value: MacCalendarEvent, replacing original: MacCalendarEvent?, span: EKSpan, schedule: EventKitSchedule) throws -> MacCalendarEvent {
         let target = try calendar(value.calendarID, writable: true)
         let event = try original.map { try approvedEvent($0, calendar: target) } ?? EKEvent(eventStore: store)
         if original == nil { event.calendar = target }
@@ -224,6 +225,7 @@ final class EventKitCalendarStore: MacCalendarStore {
         }
         if original?.location != value.location { event.location = value.location }
         if original?.notes != value.notes { event.notes = value.notes }
+        schedule.apply(to: event)
         do {
             try store.save(event, span: span)
         } catch {

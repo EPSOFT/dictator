@@ -2357,3 +2357,5 @@
 "macApp.reminders_create" = "Create this reminder?";
 "macApp.reminders_update" = "Change this reminder?";
 "macApp.reminders_delete" = "Delete this reminder?";
+"calendar.search.google" = "For Google Calendar text search, supply a calendar_id. Use Mac Calendar to search all calendars together.";
+"calendar.schedule.google" = "Use the Mac Calendar connection to change alarms or recurrence rules.";
