@@ -2216,6 +2216,16 @@
 "telegram.tool.loom_write_components.subtitle" = "Change shared constants and components";
 "telegram.tool.loom_revert_components.title" = "Undo spacing changes";
 "telegram.tool.loom_revert_components.subtitle" = "Bring back Telegram's spacing";
+"telegram.tool.loom_current_screen.title" = "Current screen";
+"telegram.tool.loom_current_screen.subtitle" = "The screen the user is looking at";
+"telegram.tool.loom_history.title" = "Interface history";
+"telegram.tool.loom_history.subtitle" = "Versions of a changed screen";
+"telegram.tool.loom_undo.title" = "Step an interface change back";
+"telegram.tool.loom_undo.subtitle" = "Go back one version";
+"telegram.tool.loom_redo.title" = "Step an interface change forward";
+"telegram.tool.loom_redo.subtitle" = "Go forward one version";
+"telegram.tool.loom_goto.title" = "Go to an interface version";
+"telegram.tool.loom_goto.subtitle" = "Show one version of a screen";
 "telegram.tool.loom_demo.title" = "Show a screen";
 "telegram.tool.loom_demo.subtitle" = "Open a live preview for the user";
 "telegram.tool.addon_capabilities.title" = "What can be built";
@@ -2248,6 +2258,8 @@
 "telegram.tool.addon_remove.subtitle" = "Deletes it and its data";
 "telegram.tool.addon_request_permission.title" = "Ask for a permission";
 "telegram.tool.addon_request_permission.subtitle" = "The user answers in Telegram";
+"telegram.tool.addon_edit_installed.title" = "Edit an installed plugin";
+"telegram.tool.addon_edit_installed.subtitle" = "An editable copy in Loom Developer";
 "diagnostic.install.pack.check" = "checking for a prebuilt pack";
 "diagnostic.install.pack.install" = "installing the prebuilt pack";
 "diagnostic.install.pack.fallback" = "using the background installer";

@@ -2207,6 +2207,16 @@
 "telegram.tool.loom_write_components.subtitle" = "Изменить общие константы и компоненты";
 "telegram.tool.loom_revert_components.title" = "Отменить изменения отступов";
 "telegram.tool.loom_revert_components.subtitle" = "Вернуть отступы Telegram";
+"telegram.tool.loom_current_screen.title" = "Текущий экран";
+"telegram.tool.loom_current_screen.subtitle" = "Экран, который видит пользователь";
+"telegram.tool.loom_history.title" = "История интерфейса";
+"telegram.tool.loom_history.subtitle" = "Версии изменённого экрана";
+"telegram.tool.loom_undo.title" = "Отменить изменение интерфейса";
+"telegram.tool.loom_undo.subtitle" = "На одну версию назад";
+"telegram.tool.loom_redo.title" = "Повторить изменение интерфейса";
+"telegram.tool.loom_redo.subtitle" = "На одну версию вперёд";
+"telegram.tool.loom_goto.title" = "Перейти к версии интерфейса";
+"telegram.tool.loom_goto.subtitle" = "Показать одну версию экрана";
 "telegram.tool.loom_demo.title" = "Показать экран";
 "telegram.tool.loom_demo.subtitle" = "Открыть живой предпросмотр для пользователя";
 "telegram.tool.addon_capabilities.title" = "Что можно создать";
@@ -2239,6 +2249,8 @@
 "telegram.tool.addon_remove.subtitle" = "Удаляет дополнение и его данные";
 "telegram.tool.addon_request_permission.title" = "Запросить разрешение";
 "telegram.tool.addon_request_permission.subtitle" = "Пользователь отвечает в Telegram";
+"telegram.tool.addon_edit_installed.title" = "Изменить установленный плагин";
+"telegram.tool.addon_edit_installed.subtitle" = "Редактируемая копия в Loom Developer";
 "golden.boot" = "Настройка компьютера";
 "golden.check" = "Ищем готовый компьютер";
 "golden.download" = "Загрузка готового компьютера";

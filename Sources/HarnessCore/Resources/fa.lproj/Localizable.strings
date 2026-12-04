@@ -2207,6 +2207,16 @@
 "telegram.tool.loom_write_components.subtitle" = "تغییر ثابت‌ها و اجزای مشترک";
 "telegram.tool.loom_revert_components.title" = "لغو تغییرات فاصله‌گذاری";
 "telegram.tool.loom_revert_components.subtitle" = "بازگرداندن فاصله‌گذاری تلگرام";
+"telegram.tool.loom_current_screen.title" = "صفحهٔ کنونی";
+"telegram.tool.loom_current_screen.subtitle" = "صفحه‌ای که کاربر می‌بیند";
+"telegram.tool.loom_history.title" = "تاریخچهٔ رابط";
+"telegram.tool.loom_history.subtitle" = "نسخه‌های یک صفحهٔ تغییریافته";
+"telegram.tool.loom_undo.title" = "برگرداندن یک تغییر رابط";
+"telegram.tool.loom_undo.subtitle" = "یک نسخه به عقب";
+"telegram.tool.loom_redo.title" = "انجام دوبارهٔ یک تغییر رابط";
+"telegram.tool.loom_redo.subtitle" = "یک نسخه به جلو";
+"telegram.tool.loom_goto.title" = "رفتن به یک نسخهٔ رابط";
+"telegram.tool.loom_goto.subtitle" = "نمایش یک نسخه از صفحه";
 "telegram.tool.loom_demo.title" = "نمایش یک صفحه";
 "telegram.tool.loom_demo.subtitle" = "باز کردن پیش‌نمایش زنده برای کاربر";
 "telegram.tool.addon_capabilities.title" = "چه چیزهایی می‌توان ساخت";
@@ -2239,6 +2249,8 @@
 "telegram.tool.addon_remove.subtitle" = "آن را همراه با داده‌هایش پاک می‌کند";
 "telegram.tool.addon_request_permission.title" = "درخواست مجوز";
 "telegram.tool.addon_request_permission.subtitle" = "کاربر در Telegram پاسخ می‌دهد";
+"telegram.tool.addon_edit_installed.title" = "ویرایش افزونهٔ نصب‌شده";
+"telegram.tool.addon_edit_installed.subtitle" = "یک رونوشت ویرایش‌پذیر در Loom Developer";
 "golden.boot" = "راه‌اندازی رایانه";
 "golden.check" = "در جست‌وجوی رایانهٔ آماده";
 "golden.download" = "بارگیری رایانهٔ آماده";

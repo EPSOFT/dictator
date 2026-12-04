@@ -2207,6 +2207,16 @@
 "telegram.tool.loom_write_components.subtitle" = "Cambiar constantes y componentes compartidos";
 "telegram.tool.loom_revert_components.title" = "Deshacer cambios de espaciado";
 "telegram.tool.loom_revert_components.subtitle" = "Recuperar el espaciado de Telegram";
+"telegram.tool.loom_current_screen.title" = "Pantalla actual";
+"telegram.tool.loom_current_screen.subtitle" = "La pantalla que el usuario está viendo";
+"telegram.tool.loom_history.title" = "Historial de la interfaz";
+"telegram.tool.loom_history.subtitle" = "Versiones de una pantalla cambiada";
+"telegram.tool.loom_undo.title" = "Deshacer un cambio de la interfaz";
+"telegram.tool.loom_undo.subtitle" = "Volver una versión atrás";
+"telegram.tool.loom_redo.title" = "Rehacer un cambio de la interfaz";
+"telegram.tool.loom_redo.subtitle" = "Avanzar una versión";
+"telegram.tool.loom_goto.title" = "Ir a una versión de la interfaz";
+"telegram.tool.loom_goto.subtitle" = "Mostrar una versión de una pantalla";
 "telegram.tool.loom_demo.title" = "Mostrar una pantalla";
 "telegram.tool.loom_demo.subtitle" = "Abrir una vista previa en vivo para el usuario";
 "telegram.tool.addon_capabilities.title" = "Qué se puede crear";
@@ -2239,6 +2249,8 @@
 "telegram.tool.addon_remove.subtitle" = "Lo borra junto con sus datos";
 "telegram.tool.addon_request_permission.title" = "Pedir un permiso";
 "telegram.tool.addon_request_permission.subtitle" = "El usuario responde en Telegram";
+"telegram.tool.addon_edit_installed.title" = "Editar un plugin instalado";
+"telegram.tool.addon_edit_installed.subtitle" = "Una copia editable en Loom Developer";
 "golden.boot" = "Configurar tu ordenador";
 "golden.check" = "Buscando un ordenador ya preparado";
 "golden.download" = "Descargar el ordenador ya preparado";
