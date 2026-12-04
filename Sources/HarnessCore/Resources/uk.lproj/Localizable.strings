@@ -305,6 +305,8 @@
 "telegramBotConfirm.allow" = "Дозволити";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "Відповідайте тут або на Mac. Враховується перша відповідь.";
 "telegramBotConfirm.approved.here" = "✅ Дозволено тут.";
+"telegramBotConfirm.always.allow" = "Дозволяти завжди";
+"telegramBotConfirm.always.allowed.here" = "✅ Дозволено назавжди тут. Скасувати можна в дозволах Dictator.";
 "telegramBotConfirm.approved.on.the.mac" = "✅ Дозволено на Mac.";
 "telegramBotConfirm.cancel" = "✖️ Скасувати";
 "telegramBotConfirm.declined.here" = "✖️ Відхилено тут.";

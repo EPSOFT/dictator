@@ -250,6 +250,22 @@ public enum ClientPeer {
         return ClientPeerSigning(flags: flags.uint32Value, debuggable: entitlements[debuggableEntitlement] as? Bool == true)
     }
 
+    public static let telegramIdentity = "anchor apple generic and identifier \"ru.keepcoder.Telegram\" and \(signer)"
+
+    public static func isTelegramApp(_ pid: Int32) -> Bool {
+        if isOverridden || !isSelfTeamSigned {
+            return true
+        }
+        guard pid > 0 else {
+            return false
+        }
+        var code: SecCode?
+        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributePid: NSNumber(value: pid)] as CFDictionary, [], &code) == errSecSuccess, let code else {
+            return false
+        }
+        return satisfies(code, telegramIdentity)
+    }
+
     public static func pid(_ fd: Int32) -> Int32 {
         var pid: pid_t = 0
         var length = socklen_t(MemoryLayout<pid_t>.size)

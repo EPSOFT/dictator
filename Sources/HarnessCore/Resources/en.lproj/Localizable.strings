@@ -314,6 +314,8 @@
 "telegramBotConfirm.allow" = "Allow";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "Answer here or on the Mac; the first answer counts.";
 "telegramBotConfirm.approved.here" = "✅ Approved here.";
+"telegramBotConfirm.always.allow" = "Always allow";
+"telegramBotConfirm.always.allowed.here" = "✅ Always allowed here. You can turn it back in Dictator's permissions.";
 "telegramBotConfirm.approved.on.the.mac" = "✅ Approved on the Mac.";
 "telegramBotConfirm.cancel" = "✖️ Cancel";
 "telegramBotConfirm.declined.here" = "✖️ Declined here.";

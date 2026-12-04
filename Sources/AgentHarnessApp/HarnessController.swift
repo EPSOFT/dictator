@@ -336,6 +336,9 @@ final class HarnessController {
         harness?.rememberedAnswers.onChange = { [weak self] in
             Task { @MainActor in self?.refreshRememberedAnswers() }
         }
+        harness?.onTelegramPermissionsChanged = { [weak self] in
+            Task { @MainActor in self?.reloadSettings() }
+        }
         harness?.integrations.onChange = { [weak self] in
             Task { @MainActor in
                 self?.refreshIntegrations()
@@ -1827,10 +1830,17 @@ final class HarnessController {
             })
         }
         if let bot, !first.isSettled {
-            let request = TelegramBotAsk(kind: confirmation.botWebsite ? TelegramBotConfirm.website : confirmation.script, title: confirmation.title, text: confirmation.text, action: confirmation.botWebsite ? CoreL10n.tr("telegramBotConfirm.allow") : L10n.tr("harnessController.allow.once"))
-            let handle = allowsRemote && (confirmation.botWebsite || request.kind != TelegramBotConfirm.website) ? bot.ask(request) { approved in
+            let request = TelegramBotAsk(kind: confirmation.botWebsite ? TelegramBotConfirm.website : confirmation.script, title: confirmation.title, text: confirmation.text, action: confirmation.botWebsite ? CoreL10n.tr("telegramBotConfirm.allow") : L10n.tr("harnessController.allow.once"), always: offerAlways ? CoreL10n.tr("telegramBotConfirm.always.allow") : nil)
+            let handle = allowsRemote && (confirmation.botWebsite || request.kind != TelegramBotConfirm.website) ? bot.ask(request) { answer in
                 guard first.claim() else { return false }
-                prompt.set(approved ? .once : .deny)
+                switch answer {
+                case .approve:
+                    prompt.set(.once)
+                case .always:
+                    prompt.set(offerAlways ? .always : .once)
+                case .decline:
+                    prompt.set(.deny)
+                }
                 done.signal()
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { panel.get()?.dismiss() }

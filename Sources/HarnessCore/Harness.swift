@@ -85,6 +85,7 @@ public final class Harness {
     public let integrity = IntegrityWatch()
     public let guardianRunner: ActionBroker
     public var onCredentialsChanged: (() -> Void)?
+    public var onTelegramPermissionsChanged: (() -> Void)?
     public var onPhaseChange: (() -> Void)?
     public var onPluginInstallProgress: ((PluginInstallProgress?) -> Void)?
     public var onPairingChanged: (() -> Void)?
@@ -1166,6 +1167,7 @@ public final class Harness {
             PermissionFiles(telegram: paths.telegramPermissions, telegramMirror: paths.sandboxedTelegramPermissions, mac: paths.macPermissions)
         }
         hooks.confirm = { [weak self] confirmation in self?.confirmMacScript(confirmation) ?? false }
+        hooks.permissionsChanged = { [weak self] in self?.onTelegramPermissionsChanged?() }
         let server = ClientServer(socketURL: paths.agentSocket, hooks: hooks, journal: journal, broker: broker, uploads: uploads, tasks: tasks, automations: automations, agents: agents, integrations: integrations, memory: memory, deepMemory: deepMemory, appUsage: appUsage, groups: groups)
         server.transfer = broker.transfer
         server.appHooks = appHooks

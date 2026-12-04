@@ -305,6 +305,8 @@
 "telegramBotConfirm.allow" = "اجازه دادن";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "اینجا یا روی Mac پاسخ دهید؛ نخستین پاسخ حساب می‌شود.";
 "telegramBotConfirm.approved.here" = "✅ اینجا تأیید شد.";
+"telegramBotConfirm.always.allow" = "همیشه اجازه بده";
+"telegramBotConfirm.always.allowed.here" = "✅ اینجا برای همیشه اجازه داده شد. می‌توانید آن را در مجوزهای Dictator برگردانید.";
 "telegramBotConfirm.approved.on.the.mac" = "✅ روی Mac تأیید شد.";
 "telegramBotConfirm.cancel" = "✖️ لغو";
 "telegramBotConfirm.declined.here" = "✖️ اینجا رد شد.";

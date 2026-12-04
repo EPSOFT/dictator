@@ -1051,6 +1051,12 @@
 "settingsWindow.at.most" = "Не більше %1$@";
 "settingsWindow.block" = "Заблокувати";
 "settingsWindow.blocked.chats" = "Заблоковані чати";
+"settingsWindow.saved.messages" = "Збережене";
+"settingsWindow.saved.messages.read" = "Читати Збережене";
+"settingsWindow.saved.messages.subtitle" = "Читання, пошук його повідомлень і пересилання з нього. Зберігати в нього можна, як раніше.";
+"settingsWindow.always.allowed" = "Дозволено завжди";
+"settingsWindow.always.allowed.everywhere" = "У всіх чатах";
+"settingsWindow.always.allowed.note" = "Для цього ви вибрали «Дозволяти завжди» в Telegram, тож агент робить це без питань. Забудьте правило, щоб вас знову питали. У режимі Lockdown, після зовнішнього вмісту і для всього, що витрачає гроші, питання лишається.";
 "settingsWindow.bot.token" = "Токен бота";
 "settingsWindow.bot.token.from.botfather" = "Токен бота від @BotFather";
 "settingsWindow.connected.as" = "Підключено як %1$@";

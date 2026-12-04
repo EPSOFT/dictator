@@ -152,7 +152,7 @@ public final class TelegramBotRunner {
         let ask: TelegramBotAsk
         let owner: TelegramBotOwner
         let expires: Date
-        let onAnswer: (Bool) -> Bool
+        let onAnswer: (TelegramBotConfirm.Answer) -> Bool
         let onUnposted: () -> Void
         var message: Int64?
         var outcome: TelegramBotConfirm.Outcome?
@@ -481,7 +481,7 @@ public final class TelegramBotRunner {
         }
     }
 
-    public func ask(_ ask: TelegramBotAsk, timeout: TimeInterval = TelegramBotConfirm.timeout, onAnswer: @escaping (Bool) -> Bool, onUnposted: @escaping () -> Void = {}) -> TelegramBotRemoteAsk? {
+    public func ask(_ ask: TelegramBotAsk, timeout: TimeInterval = TelegramBotConfirm.timeout, onAnswer: @escaping (TelegramBotConfirm.Answer) -> Bool, onUnposted: @escaping () -> Void = {}) -> TelegramBotRemoteAsk? {
         condition.lock()
         let eligible = ask.kind == TelegramBotConfirm.website || (turnRunning && !(activeChat.map(TelegramBotRunner.isSingleUse) ?? false))
         guard TelegramBotConfirm.allowsRemote(ask.kind), eligible, machine.isRunning, let target = owner, let token else {
@@ -566,7 +566,7 @@ public final class TelegramBotRunner {
             return
         }
         condition.unlock()
-        let retry = pending.ask.kind == TelegramBotConfirm.website && (outcome == .approvedHere || outcome == .approvedOnMac)
+        let retry = pending.ask.kind == TelegramBotConfirm.website && (outcome == .approvedHere || outcome == .alwaysHere || outcome == .approvedOnMac)
         let last = retry ? outcome.line + " " + CoreL10n.tr("telegramBotConfirm.retry.lookup") : outcome.line
         if case let .failure(error) = api.editMessageText(chat: pending.owner.chatId, message: message, formatted: TelegramBotConfirm.body(pending.ask, last: last), markup: ["inline_keyboard": [[Any]]()]) {
             journal.log("telegram-bot", "couldn't update the question in the bot: \(error.description)")
@@ -602,14 +602,22 @@ public final class TelegramBotRunner {
             api.answerCallbackQuery(callback.id, text: TelegramBotConfirm.expiredAnswer)
             return
         }
+        let answer: TelegramBotConfirm.Answer = parsed.answer == .always && pending.ask.always == nil ? .approve : parsed.answer
         asks[parsed.token]?.answering = true
         condition.unlock()
-        let counted = pending.onAnswer(parsed.approve)
+        let counted = pending.onAnswer(answer)
         condition.lock()
         asks[parsed.token]?.answering = false
         let shows = counted && asks[parsed.token] != nil && asks[parsed.token]?.outcome == nil
         if shows {
-            asks[parsed.token]?.outcome = parsed.approve ? .approvedHere : .declinedHere
+            switch answer {
+            case .approve:
+                asks[parsed.token]?.outcome = .approvedHere
+            case .always:
+                asks[parsed.token]?.outcome = .alwaysHere
+            case .decline:
+                asks[parsed.token]?.outcome = .declinedHere
+            }
         }
         condition.unlock()
         guard counted else {
@@ -617,7 +625,7 @@ public final class TelegramBotRunner {
             api.answerCallbackQuery(callback.id, text: TelegramBotConfirm.expiredAnswer)
             return
         }
-        journal.log("telegram-bot", "the owner \(parsed.approve ? "approved" : "declined") \(pending.ask.kind) in the bot")
+        journal.log("telegram-bot", "the owner \(answer == .always ? "always allowed" : answer.approved ? "approved" : "declined") \(pending.ask.kind) in the bot")
         api.answerCallbackQuery(callback.id, text: nil)
         if shows {
             outbox.async { [weak self] in

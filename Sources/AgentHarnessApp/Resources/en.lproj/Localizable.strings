@@ -1051,6 +1051,12 @@
 "settingsWindow.at.most" = "%1$@ at most";
 "settingsWindow.block" = "Block";
 "settingsWindow.blocked.chats" = "Blocked chats";
+"settingsWindow.saved.messages" = "Saved Messages";
+"settingsWindow.saved.messages.read" = "Read Saved Messages";
+"settingsWindow.saved.messages.subtitle" = "Reading it, finding its messages in search and forwarding out of it. Saving into it isn't affected.";
+"settingsWindow.always.allowed" = "Always allowed";
+"settingsWindow.always.allowed.everywhere" = "In every chat";
+"settingsWindow.always.allowed.note" = "You chose Always allow for these in Telegram, so the agent does them without asking. Forget one to be asked again. Lockdown Mode, requests that follow outside content and anything that moves money still ask.";
 "settingsWindow.bot.token" = "Bot token";
 "settingsWindow.bot.token.from.botfather" = "Bot token from @BotFather";
 "settingsWindow.connected.as" = "Connected as %1$@";

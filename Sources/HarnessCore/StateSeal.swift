@@ -344,6 +344,8 @@ extension TelegramPermissions: SealableState {
         }
         blockedChats = object["blockedChats"] as? [String] ?? []
         maxMessages = object["maxMessages"] as? Int ?? 30
+        savedMessages = TelegramPermissions.rule(object["savedMessages"] as? String) ?? "confirm"
+        alwaysAllow = TelegramPermissions.alwaysRules(object["alwaysAllow"])
     }
 
     public func meet(_ other: TelegramPermissions) -> TelegramPermissions {
@@ -356,6 +358,8 @@ extension TelegramPermissions: SealableState {
         let blocked = Set(blockedChats.map { $0.lowercased() })
         result.blockedChats = blockedChats + other.blockedChats.filter { !blocked.contains($0.lowercased()) }
         result.maxMessages = min(maxMessages, other.maxMessages)
+        result.savedMessages = HarnessToolHandler.stricter(savedMessages, other.savedMessages)
+        result.alwaysAllow = alwaysAllow.filter { rule in other.alwaysAllow.contains { $0.sameScope(rule) } }
         return result
     }
 
@@ -366,6 +370,8 @@ extension TelegramPermissions: SealableState {
             result.actions[action] = HarnessToolHandler.stricter(rule, "confirm")
         }
         result.maxMessages = min(maxMessages, TelegramPermissions().maxMessages)
+        result.savedMessages = HarnessToolHandler.stricter(savedMessages, "confirm")
+        result.alwaysAllow = []
         return result
     }
 }

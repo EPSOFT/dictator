@@ -174,18 +174,22 @@ public final class ActionBroker {
 
     public enum ApprovalAnswer: Equatable {
         case allowed
+        case alwaysAllowed
         case declined
         case unanswered
         case unavailable
     }
 
-    public func approve(title: String, text: String, account: String?, botWebsite: Bool = false) -> ApprovalAnswer {
+    public func approve(title: String, text: String, account: String?, botWebsite: Bool = false, always: String? = nil) -> ApprovalAnswer {
         guard isAppConnected else {
             return .unavailable
         }
         var params: [String: Any] = ["title": title, "text": text, "_host": true]
         if botWebsite {
             params["bot_website"] = true
+        }
+        if let always {
+            params["always"] = always
         }
         if let account {
             params[ActionBroker.accountParameter] = account
@@ -198,7 +202,7 @@ public final class ActionBroker {
             let reply = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
             switch reply?["approved"] as? Bool {
             case true?:
-                return .allowed
+                return always != nil && reply?["always"] as? Bool == true ? .alwaysAllowed : .allowed
             case false?:
                 return reply?["answered"] as? Bool == false ? .unanswered : .declined
             case nil:

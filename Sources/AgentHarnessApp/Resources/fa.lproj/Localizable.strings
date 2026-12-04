@@ -1051,6 +1051,12 @@
 "settingsWindow.at.most" = "حداکثر %1$@";
 "settingsWindow.block" = "مسدود کردن";
 "settingsWindow.blocked.chats" = "گفتگوهای مسدود";
+"settingsWindow.saved.messages" = "پیام‌های ذخیره‌شده";
+"settingsWindow.saved.messages.read" = "خواندن پیام‌های ذخیره‌شده";
+"settingsWindow.saved.messages.subtitle" = "خواندن آن، یافتن پیام‌هایش در جستجو و هدایت از آن. ذخیره کردن در آن تغییری نمی‌کند.";
+"settingsWindow.always.allowed" = "همیشه مجاز";
+"settingsWindow.always.allowed.everywhere" = "در همه گفتگوها";
+"settingsWindow.always.allowed.note" = "برای این موارد در تلگرام «همیشه اجازه بده» را انتخاب کرده‌اید، پس عامل بدون پرسیدن انجامشان می‌دهد. یک قانون را فراموش کنید تا دوباره پرسیده شود. حالت Lockdown، درخواست‌هایی که پس از محتوای بیرونی می‌آیند و هر چیزی که پول جابه‌جا می‌کند همچنان پرسیده می‌شوند.";
 "settingsWindow.bot.token" = "توکن ربات";
 "settingsWindow.bot.token.from.botfather" = "توکن ربات از @BotFather";
 "settingsWindow.connected.as" = "متصل با %1$@";

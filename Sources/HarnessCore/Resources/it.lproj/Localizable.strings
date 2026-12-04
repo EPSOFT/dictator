@@ -305,6 +305,8 @@
 "telegramBotConfirm.allow" = "Consenti";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "Rispondi qui o sul Mac; conta la prima risposta.";
 "telegramBotConfirm.approved.here" = "✅ Approvato qui.";
+"telegramBotConfirm.always.allow" = "Consenti sempre";
+"telegramBotConfirm.always.allowed.here" = "✅ Consentito sempre qui. Puoi annullarlo nei permessi di Dictator.";
 "telegramBotConfirm.approved.on.the.mac" = "✅ Approvato sul Mac.";
 "telegramBotConfirm.cancel" = "✖️ Annulla";
 "telegramBotConfirm.declined.here" = "✖️ Rifiutato qui.";

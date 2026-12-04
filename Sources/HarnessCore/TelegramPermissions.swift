@@ -1,6 +1,60 @@
 import CryptoKit
 import Foundation
 
+public struct TelegramAlwaysRule: Equatable {
+    public static let limit = 200
+
+    public let action: String
+    public let chat: String?
+    public let title: String?
+
+    public init?(action: String, chat: String?, title: String?) {
+        guard TelegramPermissions.defaultActions[action] != nil else {
+            return nil
+        }
+        if let chat {
+            let digits = chat.hasPrefix("-") ? chat.dropFirst() : Substring(chat)
+            guard (1 ... 24).contains(digits.count), digits.unicodeScalars.allSatisfy({ ("0" ... "9").contains($0) }) else {
+                return nil
+            }
+        }
+        self.action = action
+        self.chat = chat
+        let shown = title.map { String($0.components(separatedBy: .newlines).joined(separator: " ").trimmingCharacters(in: .whitespaces).prefix(128)) }
+        self.title = shown?.isEmpty == false ? shown : nil
+    }
+
+    public init?(_ object: [String: Any]) {
+        guard let action = object["action"] as? String else {
+            return nil
+        }
+        self.init(action: action, chat: object["chat"] as? String, title: object["title"] as? String)
+    }
+
+    public var json: [String: String] {
+        var object = ["action": action]
+        if let chat {
+            object["chat"] = chat
+        }
+        if let title {
+            object["title"] = title
+        }
+        return object
+    }
+
+    public func sameScope(_ other: TelegramAlwaysRule) -> Bool {
+        return action == other.action && chat == other.chat
+    }
+
+    public var label: String {
+        let name = action.replacingOccurrences(of: "_", with: " ")
+        guard let chat else {
+            return name
+        }
+        return name + " · " + (title ?? chat)
+    }
+}
+
 public struct TelegramPermissions: Equatable {
     public static let rules: Set<String> = ["allow", "confirm", "deny"]
     public static let defaultActions: [String: String] = TelegramCatalog.defaultRules
@@ -11,8 +65,41 @@ public struct TelegramPermissions: Equatable {
     public var actions = TelegramPermissions.defaultActions
     public var blockedChats: [String] = []
     public var maxMessages = 30
+    public var savedMessages = "confirm"
+    public var alwaysAllow: [TelegramAlwaysRule] = []
 
     public init() {
+    }
+
+    public static func rule(_ value: String?) -> String? {
+        switch value {
+        case nil:
+            return nil
+        case "ask"?:
+            return "confirm"
+        case "never"?:
+            return "deny"
+        case let value?:
+            return rules.contains(value) ? value : "deny"
+        }
+    }
+
+    public static func alwaysRules(_ value: Any?) -> [TelegramAlwaysRule] {
+        var result: [TelegramAlwaysRule] = []
+        for rule in (value as? [[String: Any]] ?? []).compactMap(TelegramAlwaysRule.init) where !result.contains(where: { $0.sameScope(rule) }) {
+            result.append(rule)
+        }
+        return Array(result.suffix(TelegramAlwaysRule.limit))
+    }
+
+    public mutating func rememberAlways(_ rule: TelegramAlwaysRule) {
+        alwaysAllow.removeAll { $0.sameScope(rule) }
+        alwaysAllow.append(rule)
+        alwaysAllow = Array(alwaysAllow.suffix(TelegramAlwaysRule.limit))
+    }
+
+    public mutating func forgetAlways(action: String, chat: String?) {
+        alwaysAllow.removeAll { $0.action == action && $0.chat == chat }
     }
 
     public static func load(from url: URL) throws -> TelegramPermissions {
@@ -38,11 +125,13 @@ public struct TelegramPermissions: Equatable {
         }
         permissions.blockedChats = object["blockedChats"] as? [String] ?? []
         permissions.maxMessages = object["maxMessages"] as? Int ?? 30
+        permissions.savedMessages = rule(object["savedMessages"] as? String) ?? "confirm"
+        permissions.alwaysAllow = alwaysRules(object["alwaysAllow"])
         return permissions
     }
 
     public var json: [String: Any] {
-        ["version": TelegramPermissions.version, "enabled": enabled, "fullAccess": fullAccess, "actions": actions, "blockedChats": blockedChats, "maxMessages": maxMessages]
+        ["version": TelegramPermissions.version, "enabled": enabled, "fullAccess": fullAccess, "actions": actions, "blockedChats": blockedChats, "maxMessages": maxMessages, "savedMessages": savedMessages, "alwaysAllow": alwaysAllow.map(\.json)]
     }
 
     public static func policyVersion(from url: URL) -> String {
@@ -133,10 +222,20 @@ public struct TelegramPermissions: Equatable {
                 throw HarnessError.invalidArgument("usage: permissions max-messages <1-100>")
             }
             maxMessages = value
+        case "saved-messages":
+            guard arguments.count == 2, ["allow", "confirm", "deny", "ask", "never"].contains(arguments[1]), let value = TelegramPermissions.rule(arguments[1]) else {
+                throw HarnessError.invalidArgument("usage: permissions saved-messages <allow|confirm|deny>")
+            }
+            savedMessages = value
+        case "forget":
+            guard (2 ... 3).contains(arguments.count) else {
+                throw HarnessError.invalidArgument("usage: permissions forget <action> [chat id]")
+            }
+            forgetAlways(action: arguments[1], chat: arguments.count == 3 ? arguments[2] : nil)
         case "reset":
             self = TelegramPermissions()
         default:
-            throw HarnessError.invalidArgument("usage: permissions show|set|full-access|block|unblock|enable|disable|max-messages|reset")
+            throw HarnessError.invalidArgument("usage: permissions show|set|full-access|block|unblock|enable|disable|max-messages|saved-messages|forget|reset")
         }
     }
 
@@ -149,6 +248,8 @@ public struct TelegramPermissions: Equatable {
             lines.append("  \(action.padding(toLength: 17, withPad: " ", startingAt: 0)) \(actions[action] ?? "deny")")
         }
         lines.append("Blocked chats: \(blockedChats.isEmpty ? "none" : blockedChats.joined(separator: ", "))")
+        lines.append("Saved Messages (read, search, forward out): \(savedMessages)")
+        lines.append("Always allowed: \(alwaysAllow.isEmpty ? "none" : alwaysAllow.map(\.label).joined(separator: ", "))")
         lines.append("Always protected: secret chats, Telegram service notifications (777000)")
         lines.append("Max messages per read: \(maxMessages)")
         return lines.joined(separator: "\n")

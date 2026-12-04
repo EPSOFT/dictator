@@ -19,6 +19,12 @@ extension TelegramPermissions {
         if new.maxMessages > maxMessages {
             changes.append("read up to \(new.maxMessages) messages at a time")
         }
+        if HarnessToolHandler.loosens(from: savedMessages, to: new.savedMessages) {
+            changes.append("Saved Messages: \(savedMessages) → \(new.savedMessages)")
+        }
+        for rule in new.alwaysAllow where !alwaysAllow.contains(where: { $0.sameScope(rule) }) {
+            changes.append("always allow \(rule.label)")
+        }
         return changes
     }
 }
@@ -126,8 +132,74 @@ public enum PermissionsCommandLine {
     }
 }
 
+public enum AlwaysAllowRequest {
+    public static let path = "/v1/permissions/always"
+
+    public enum Change: Equatable {
+        case rule(TelegramAlwaysRule)
+        case savedMessages
+    }
+
+    public static func parse(_ object: [String: Any]) -> Change? {
+        if object["savedMessages"] as? String == "allow" {
+            return .savedMessages
+        }
+        guard let action = object["action"] as? String, let rule = TelegramAlwaysRule(action: action, chat: object["chat"] as? String, title: object["title"] as? String) else {
+            return nil
+        }
+        return .rule(rule)
+    }
+
+    public static func apply(_ change: Change, to permissions: inout TelegramPermissions) {
+        switch change {
+        case let .rule(rule):
+            permissions.rememberAlways(rule)
+        case .savedMessages:
+            if permissions.savedMessages == "confirm" {
+                permissions.savedMessages = "allow"
+            }
+        }
+    }
+
+    public static func handle(_ object: [String: Any], fromTelegram: Bool, lockdown: Bool, files: PermissionFiles?, journal: Journal?) -> (Int, [String: Any]) {
+        guard fromTelegram else {
+            return (403, ["error": "only Telegram stores an Always allow the user chose"])
+        }
+        guard !lockdown else {
+            return (409, ["error": "Lockdown Mode is on, so Dictator keeps asking"])
+        }
+        guard let change = parse(object) else {
+            return (400, ["error": "expected {\"action\", \"chat\"?, \"title\"?} or {\"savedMessages\": \"allow\"}"])
+        }
+        guard let files else {
+            return (404, ["error": "permissions can't be changed in this mode"])
+        }
+        do {
+            try TelegramPermissions.change(at: files.telegram, mirror: files.telegramMirror) { apply(change, to: &$0) }
+        } catch {
+            return (500, ["error": "\(error)"])
+        }
+        switch change {
+        case let .rule(rule):
+            journal?.log("permissions", "Telegram: the user chose Always allow for \(rule.action)\(rule.chat.map { " in \($0)" } ?? "")")
+        case .savedMessages:
+            journal?.log("permissions", "Telegram: the user chose Always allow for reading Saved Messages")
+        }
+        return (200, ["ok": true, "permissions": TelegramPermissions.policy(from: files.telegram), "version": TelegramPermissions.policyVersion(from: files.telegram)])
+    }
+}
+
 extension ClientServer {
     func handlePermissionChange(_ request: HTTPRequest, writer: SocketWriter) -> Bool {
+        if request.method == "POST", request.path == AlwaysAllowRequest.path {
+            let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any] ?? [:]
+            let (status, body) = AlwaysAllowRequest.handle(object, fromTelegram: hooks.isTelegramApp(writer.peer), lockdown: hooks.lockdown(), files: hooks.permissionFiles(), journal: journal)
+            writer.respondJSON(status: status, body)
+            if status == 200 {
+                hooks.permissionsChanged()
+            }
+            return true
+        }
         guard request.method == "POST", request.path == PermissionsCommandLine.path else {
             return false
         }

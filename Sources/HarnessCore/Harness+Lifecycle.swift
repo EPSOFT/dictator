@@ -539,9 +539,14 @@ extension Harness {
                     return handled
                 }
                 let botWebsite = approval.botWebsite && !self.isLockdown
-                switch self.broker.approve(title: approval.title, text: approval.text, account: approval.chat, botWebsite: botWebsite) {
+                let always = approval.confirmation.memoryKey != nil && !self.isLockdown ? CoreL10n.tr("telegramBotConfirm.always.allow") : nil
+                switch self.broker.approve(title: approval.title, text: approval.text, account: approval.chat, botWebsite: botWebsite, always: always) {
                 case .allowed:
                     return !botWebsite || !self.isLockdown
+                case .alwaysAllowed:
+                    guard !self.isLockdown else { return !botWebsite }
+                    self.rememberedAnswers.remember(approval.confirmation, allowed: true)
+                    return true
                 case .declined:
                     return false
                 case .unanswered:

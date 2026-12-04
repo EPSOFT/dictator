@@ -48,6 +48,8 @@ public struct ClientHooks {
     public var setLockdown: (Bool) -> Result<Bool, HarnessFailure> = { _ in .failure(HarnessFailure("Lockdown Mode can't be changed in this mode")) }
     public var permissionFiles: () -> PermissionFiles? = { nil }
     public var confirm: (MacConfirmation) -> Bool = { _ in false }
+    public var isTelegramApp: (Int32) -> Bool = { ClientPeer.isTelegramApp($0) }
+    public var permissionsChanged: () -> Void = {}
 
     public init(
         link: @escaping () -> AgentLink?,

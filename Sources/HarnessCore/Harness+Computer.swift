@@ -91,8 +91,11 @@ extension Harness {
         if let remembered = rememberedAnswer(confirmation) {
             return remembered
         }
-        switch broker.approve(title: confirmation.title, text: text, account: chat) {
+        switch broker.approve(title: confirmation.title, text: text, account: chat, always: confirmation.memoryKey != nil && !isLockdown ? CoreL10n.tr("telegramBotConfirm.always.allow") : nil) {
         case .allowed:
+            return true
+        case .alwaysAllowed:
+            rememberedAnswers.remember(confirmation, allowed: true)
             return true
         case .declined:
             return false
@@ -138,7 +141,7 @@ extension Harness {
             return nil
         }
         switch broker.approve(title: CoreL10n.tr("injectionGuard.integrity.keep"), text: text, account: chat) {
-        case .allowed:
+        case .allowed, .alwaysAllowed:
             return true
         case .declined, .unanswered:
             return false

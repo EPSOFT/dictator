@@ -1051,6 +1051,12 @@
 "settingsWindow.at.most" = "%1$@ como máximo";
 "settingsWindow.block" = "Bloquear";
 "settingsWindow.blocked.chats" = "Chats bloqueados";
+"settingsWindow.saved.messages" = "Mensajes guardados";
+"settingsWindow.saved.messages.read" = "Leer Mensajes guardados";
+"settingsWindow.saved.messages.subtitle" = "Leerlos, encontrar sus mensajes al buscar y reenviar desde ellos. Guardar en ellos no cambia.";
+"settingsWindow.always.allowed" = "Permitido siempre";
+"settingsWindow.always.allowed.everywhere" = "En todos los chats";
+"settingsWindow.always.allowed.note" = "Elegiste Permitir siempre para esto en Telegram, así que el agente lo hace sin preguntar. Olvida una regla para que vuelva a preguntar. El modo Lockdown, las peticiones que siguen a contenido externo y todo lo que mueve dinero siguen preguntando.";
 "settingsWindow.bot.token" = "Token del bot";
 "settingsWindow.bot.token.from.botfather" = "Token de @BotFather";
 "settingsWindow.connected.as" = "Conectado como %1$@";

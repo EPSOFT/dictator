@@ -1051,6 +1051,12 @@
 "settingsWindow.at.most" = "Не более %1$@";
 "settingsWindow.block" = "Заблокировать";
 "settingsWindow.blocked.chats" = "Заблокированные чаты";
+"settingsWindow.saved.messages" = "Избранное";
+"settingsWindow.saved.messages.read" = "Читать Избранное";
+"settingsWindow.saved.messages.subtitle" = "Чтение, поиск по его сообщениям и пересылка из него. Сохранять в Избранное можно, как раньше.";
+"settingsWindow.always.allowed" = "Разрешено всегда";
+"settingsWindow.always.allowed.everywhere" = "Во всех чатах";
+"settingsWindow.always.allowed.note" = "Для этого вы выбрали «Разрешать всегда» в Telegram, и агент делает это без вопросов. Забудьте правило, чтобы вас снова спрашивали. В режиме Lockdown, после внешнего контента и для всего, что тратит деньги, вопрос остаётся.";
 "settingsWindow.bot.token" = "Токен бота";
 "settingsWindow.bot.token.from.botfather" = "Токен бота от @BotFather";
 "settingsWindow.connected.as" = "Подключён как %1$@";

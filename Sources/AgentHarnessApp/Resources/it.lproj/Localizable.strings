@@ -1051,6 +1051,12 @@
 "settingsWindow.at.most" = "Al massimo %1$@";
 "settingsWindow.block" = "Blocca";
 "settingsWindow.blocked.chats" = "Chat bloccate";
+"settingsWindow.saved.messages" = "Messaggi salvati";
+"settingsWindow.saved.messages.read" = "Leggere i Messaggi salvati";
+"settingsWindow.saved.messages.subtitle" = "Leggerli, trovarne i messaggi nella ricerca e inoltrarli altrove. Salvare al loro interno non cambia.";
+"settingsWindow.always.allowed" = "Consentito sempre";
+"settingsWindow.always.allowed.everywhere" = "In tutte le chat";
+"settingsWindow.always.allowed.note" = "Hai scelto Consenti sempre per queste azioni in Telegram, quindi l'agente le fa senza chiedere. Dimentica una regola per tornare a ricevere la domanda. La modalità Lockdown, le richieste che seguono contenuti esterni e tutto ciò che muove denaro chiedono ancora.";
 "settingsWindow.bot.token" = "Token del bot";
 "settingsWindow.bot.token.from.botfather" = "Token da @BotFather";
 "settingsWindow.connected.as" = "Connesso come %1$@";

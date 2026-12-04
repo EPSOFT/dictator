@@ -2372,6 +2372,12 @@ enum TelegramSettingsPage {
             controller.changeTelegram { $0.maxMessages = value }
         }), position: .of(count - 1, in: count))
 
+        entries.caption("savedCaption", L10n.tr("settingsWindow.saved.messages"))
+        let saved = telegram.savedMessages
+        entries.row("savedMessages", [saved, telegram.enabled] as [AnyHashable], icon: ("bookmark.fill", SettingsColors.accent), title: L10n.tr("settingsWindow.saved.messages.read"), subtitle: L10n.tr("settingsWindow.saved.messages.subtitle"), accessory: .choice(ruleTitles, selected: rules.firstIndex(of: saved) ?? 1, { choice in
+            controller.changeTelegram { $0.savedMessages = rules[choice] }
+        }), position: .single)
+
         entries.caption("blockedCaption", L10n.tr("settingsWindow.blocked.chats"))
         let blocked = telegram.blockedChats
         for (index, chat) in blocked.enumerated() {
@@ -2385,5 +2391,16 @@ enum TelegramSettingsPage {
             controller.changeTelegram { try? $0.apply(["block", chat]) }
             return true
         }]), position: .of(blocked.count, in: blocked.count + 1))
+
+        let always = telegram.alwaysAllow
+        guard !always.isEmpty else { return }
+        entries.caption("alwaysCaption", L10n.tr("settingsWindow.always.allowed"))
+        for (index, rule) in always.enumerated() {
+            let place = rule.chat.map { rule.title ?? $0 } ?? L10n.tr("settingsWindow.always.allowed.everywhere")
+            entries.row("always.\(rule.action).\(rule.chat ?? "")", [rule.action, rule.chat ?? "", rule.title ?? ""] as [AnyHashable], icon: ("checkmark.circle.fill", SettingsColors.mint), title: titles[rule.action]?.0 ?? rule.action, subtitle: place, accessory: .button(L10n.tr("permissionPages.forget"), destructive: false, enabled: true, {
+                controller.changeTelegram { $0.forgetAlways(action: rule.action, chat: rule.chat) }
+            }), position: .of(index, in: always.count))
+        }
+        entries.note("alwaysNote", L10n.tr("settingsWindow.always.allowed.note"))
     }
 }

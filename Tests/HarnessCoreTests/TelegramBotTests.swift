@@ -2037,6 +2037,11 @@ final class TelegramBotConfirmationTests: XCTestCase {
         return true
     }
 
+    @discardableResult
+    func record(_ answer: TelegramBotConfirm.Answer) -> Bool {
+        return record(answer.approved)
+    }
+
     func edits() -> [String] {
         return transport.snapshot().filter { $0.method == "editMessageText" }.map { $0.parameters["text"] as? String ?? "" }
     }

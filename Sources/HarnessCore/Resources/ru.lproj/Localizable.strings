@@ -305,6 +305,8 @@
 "telegramBotConfirm.allow" = "Разрешить";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "Ответьте здесь или на Mac. Учитывается первый ответ.";
 "telegramBotConfirm.approved.here" = "✅ Разрешено здесь.";
+"telegramBotConfirm.always.allow" = "Разрешать всегда";
+"telegramBotConfirm.always.allowed.here" = "✅ Разрешено навсегда здесь. Отменить можно в разрешениях Dictator.";
 "telegramBotConfirm.approved.on.the.mac" = "✅ Разрешено на Mac.";
 "telegramBotConfirm.cancel" = "✖️ Отмена";
 "telegramBotConfirm.declined.here" = "✖️ Отклонено здесь.";
