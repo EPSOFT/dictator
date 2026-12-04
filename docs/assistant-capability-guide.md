@@ -533,7 +533,7 @@ App broker for the current plugin.
 | `plugin.openPage(entry, payload?)` | action | user | Push a declared page into the main navigation in place of the chat area on a direct click or key activation, optionally passing a bounded payload. |
 | `plugin.openModal(entry, payload?)` | action | user | Present a declared plugin window on a direct click or key activation. One plugin window can be open at a time. |
 | `plugin.openChat(peerId, messageId?)` | async | user | Navigate the active Telegram window to a visible chat and optional message. |
-| `plugin.openURL(url)` | async | user | Confirm opening a public HTTP or HTTPS URL or resolving a Telegram username. |
+| `plugin.openURL(url)` | async | user | Confirm opening a public HTTP or HTTPS URL or a Telegram link (tg:// or t.me). |
 | `plugin.copyText(text)` | action | user | Copy up to 16 KiB of text on a direct foreground click or key activation. |
 | `plugin.notify(text)` | action | user | Show a non-modal plugin notification. |
 | `plugin.notify(text)` | async | user | Show a non-modal plugin notification and report whether it was delivered. |
