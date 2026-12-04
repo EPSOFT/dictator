@@ -44,7 +44,36 @@ public struct MacMCPServer: Codable, Equatable {
         if let url, !url.isEmpty {
             return url
         }
-        return ([command] + args).map { $0.contains(" ") ? "\"\($0)\"" : $0 }.joined(separator: " ")
+        return ([command] + args).map(MacCommandLine.argument).joined(separator: " ")
+    }
+
+    public var environmentIssue: HarnessFailure? {
+        MacMCPEnvironment.issue(env: env, secrets: secrets)
+    }
+
+    public var launchDescription: String {
+        var lines = [commandLine]
+        if !env.isEmpty {
+            lines.append(CoreL10n.tr("mcp.environment.heading"))
+            for (name, value) in env.sorted(by: { $0.key < $1.key }) {
+                let preview = value.count > 120 ? String(value.prefix(120)) + "…" : value
+                lines.append("\(name)=\(MacCommandLine.displayValue(preview))")
+            }
+        }
+        let requested = Set(secrets)
+        let injected = isRemote ? [] : requested.subtracting(SecretVault.macOnly)
+        if !injected.isEmpty {
+            lines.append(CoreL10n.tr("mcp.environment.secrets", injected.sorted().joined(separator: ", ")))
+        }
+        let excluded = requested.subtracting(injected)
+        if !excluded.isEmpty {
+            lines.append(CoreL10n.tr("mcp.environment.excludedSecrets", excluded.sorted().joined(separator: ", ")))
+        }
+        return lines.joined(separator: "\n")
+    }
+
+    func hasSameLaunch(as other: MacMCPServer) -> Bool {
+        command == other.command && args == other.args && url == other.url && env == other.env && secrets == other.secrets
     }
 }
 
@@ -73,6 +102,7 @@ public final class MCPStdioClient: MCPConnection {
     public static let protocolVersion = "2024-11-05"
 
     let process = Process()
+    private let command: String
     private let input = Pipe()
     private let output = Pipe()
     private let errors = Pipe()
@@ -96,18 +126,18 @@ public final class MCPStdioClient: MCPConnection {
     }
 
     public init(command: String, args: [String], environment: [String: String]) {
-        if command == MacControl.selfCommand, let executable = Bundle.main.executableURL {
+        self.command = command
+        let directory = FileManager.default.homeDirectoryForCurrentUser
+        let executable = command == MacControl.selfCommand ? Bundle.main.executableURL : MacRuntimes.executable(command, path: environment["PATH"] ?? "/usr/bin:/bin", directory: directory)
+        if let executable {
             process.executableURL = executable
-            process.arguments = args
-        } else {
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
-            process.arguments = [command] + args
         }
+        process.arguments = args
         process.environment = environment
         process.standardInput = input
         process.standardOutput = output
         process.standardError = errors
-        process.currentDirectoryURL = FileManager.default.homeDirectoryForCurrentUser
+        process.currentDirectoryURL = directory
     }
 
     deinit {
@@ -115,6 +145,7 @@ public final class MCPStdioClient: MCPConnection {
     }
 
     public func start(timeout: TimeInterval = 60) throws {
+        guard process.executableURL != nil else { throw HarnessFailure(Self.installHint(command)) }
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             if data.isEmpty {
@@ -355,12 +386,20 @@ public final class MacMCPServers {
 
     @discardableResult
     public func connectInBackground(_ server: MacMCPServer) -> Result<MacMCPServer, HarnessFailure> {
+        let existing = all.first { $0.id == server.id }
+        if let existing, !existing.hasSameLaunch(as: server) {
+            return .failure(HarnessFailure(CoreL10n.message("mcp.approveReplacement")))
+        }
+        return connectInBackground(server, replacing: existing)
+    }
+
+    func connectInBackground(_ server: MacMCPServer, replacing existing: MacMCPServer?) -> Result<MacMCPServer, HarnessFailure> {
         var server = server
-        if let existing = find(server.id) {
+        if let existing {
             server.rules = existing.rules
             server.enabled = true
         }
-        return save(server).map { saved in
+        return save(server, ifCurrent: { $0 == existing }).map { saved in
             DispatchQueue.global(qos: .userInitiated).async { [weak self] in
                 _ = self?.connect(saved.id)
             }
@@ -463,6 +502,11 @@ public final class MacMCPServers {
     }
 
     public func save(_ server: MacMCPServer) -> Result<MacMCPServer, HarnessFailure> {
+        save(server, ifCurrent: { _ in true })
+    }
+
+    func save(_ server: MacMCPServer, ifCurrent matches: (MacMCPServer?) -> Bool) -> Result<MacMCPServer, HarnessFailure> {
+        if let issue = server.environmentIssue { return .failure(issue) }
         var server = server
         server.name = server.name.trimmingCharacters(in: .whitespacesAndNewlines)
         server.command = server.command.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -485,11 +529,16 @@ public final class MacMCPServers {
             return .failure(HarnessFailure("rules must be allow, confirm or deny"))
         }
         lock.lock()
+        let index = stored.servers.firstIndex { $0.id == server.id }
+        guard matches(index.map { stored.servers[$0] }) else {
+            lock.unlock()
+            return .failure(HarnessFailure(CoreL10n.message("mcp.configurationChanged")))
+        }
         var movedAddress = false
-        if let index = stored.servers.firstIndex(where: { $0.id == server.id }) {
+        if let index {
             let previous = stored.servers[index]
             stored.servers[index] = server
-            if previous.command != server.command || previous.args != server.args || previous.url != server.url || previous.env != server.env || previous.secrets != server.secrets || !server.enabled {
+            if !previous.hasSameLaunch(as: server) || !server.enabled {
                 clients.removeValue(forKey: server.id)?.stop()
                 startFailures.removeValue(forKey: server.id)
                 toolCache[server.id] = nil
@@ -588,19 +637,18 @@ public final class MacMCPServers {
         ChildProcesses.finish(processes + claudeCode.processes, grace: grace)
     }
 
-    static func environment(for server: MacMCPServer, secrets: [String: String]) -> [String: String] {
+    static func environment(for server: MacMCPServer, secrets: [String: String]) throws -> [String: String] {
+        let injected = secrets.filter { server.secrets.contains($0.key) && !SecretVault.macOnly.contains($0.key) }
+        if let issue = MacMCPEnvironment.issue(env: server.env, secrets: server.secrets, secretValues: injected) {
+            throw issue
+        }
         var environment = ProcessInfo.processInfo.environment
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let extra = ["/opt/homebrew/bin", "/usr/local/bin", "\(home)/.local/bin", "\(home)/.cargo/bin"] + MacRuntimes.shared.binDirectories
-        environment["PATH"] = (extra + [environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]).joined(separator: ":")
-        for (name, value) in server.env {
-            environment[name] = value
-        }
-        for name in server.secrets where !SecretVault.macOnly.contains(name) {
-            if let value = secrets[name] {
-                environment[name] = value
-            }
-        }
+        let path = (extra + [environment["PATH"] ?? "/usr/bin:/bin:/usr/sbin:/sbin"]).joined(separator: ":")
+        environment.merge(server.env) { _, configured in configured }
+        environment.merge(injected) { _, secret in secret }
+        environment["PATH"] = path
         return environment
     }
 
@@ -634,11 +682,21 @@ public final class MacMCPServers {
         lock.unlock()
         let client: MCPConnection
         if server.isRemote, let link = server.url.flatMap(URL.init(string:)) {
+            if let issue = server.environmentIssue {
+                journal.log("mcp", "\(server.id) refused to start: \(issue.message)")
+                throw issue
+            }
             client = MCPHTTPClient(url: link) { [weak self] refresh, rejected in
                 try self?.accessToken(server.id, refresh: refresh, rejected: rejected)
             }
         } else {
-            let environment = MacMCPServers.environment(for: server, secrets: secrets())
+            let environment: [String: String]
+            do {
+                environment = try MacMCPServers.environment(for: server, secrets: secrets())
+            } catch {
+                journal.log("mcp", "\(server.id) refused to start: \(error)")
+                throw error
+            }
             try MacRuntimes.shared.ensure(server.command, path: environment["PATH"] ?? "", journal: journal)
             client = MCPStdioClient(command: server.command, args: MacMCPServers.expand(server.args), environment: environment)
         }
@@ -902,6 +960,10 @@ public final class MacMCPServers {
         guard server.enabled else {
             return .failure(HarnessFailure("\(server.name) is turned off in Dictator"))
         }
+        if let issue = server.environmentIssue {
+            journal.log("mcp", "\(server.id) refused to start: \(issue.message)")
+            return .failure(issue)
+        }
         let rule = server.rule(for: tool)
         if rule == "deny" {
             journal.log("mcp", "\(server.id).\(tool) denied by the user's rule")
@@ -919,8 +981,7 @@ public final class MacMCPServers {
         }
         let summary = (try? JSONSerialization.data(withJSONObject: arguments, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
         if rule == "confirm" {
-            let text = summary.count > 600 ? String(summary.prefix(600)) + "…" : summary
-            guard confirm(MacConfirmation(script: "mcp:\(server.id).\(tool)", title: "\(server.name): \(tool)", text: text)) else {
+            guard confirm(MacConfirmation(script: "mcp:\(server.id).\(tool)", title: "\(server.name): \(tool)", text: summary)) else {
                 journal.log("mcp", "\(server.id).\(tool) declined")
                 return .failure(HarnessFailure("the user declined \(server.name) → \(tool)"))
             }
@@ -1008,9 +1069,10 @@ public final class MacMCPServers {
             return false
         }
         let tool = String(target[target.index(after: dot)...])
+        let previous = server
         server.rules[tool] = "allow"
         journal.log("mcp", "\(server.id).\(tool) always allowed by the user")
-        return (try? save(server).get()) != nil
+        return (try? save(server, ifCurrent: { $0 == previous }).get()) != nil
     }
 
     public func fetchFile(_ path: String) -> Result<[String: Any], HarnessFailure> {

@@ -366,12 +366,12 @@ final class TelegramBotServerlessProxyTests: XCTestCase {
         session.invalidateAndCancel()
     }
 
-    func testTheTokenStaysOnTheMac() {
+    func testTheTokenStaysOnTheMac() throws {
         let env = SecretVault.exported(["TGCLOUD_TOKEN": cloudToken, "GITHUB_TOKEN": "ghp_x", "OTHER": "it's"])
         XCTAssertFalse(env.contains("TGCLOUD_TOKEN") || env.contains("SeCrEt"), env)
         XCTAssertTrue(env.contains("export GITHUB_TOKEN='ghp_x'"))
         let server = MacMCPServer(id: "notes", name: "Notes", command: "notes-mcp", args: [], secrets: ["TGCLOUD_TOKEN", "NOTION_TOKEN"])
-        let environment = MacMCPServers.environment(for: server, secrets: ["TGCLOUD_TOKEN": cloudToken, "NOTION_TOKEN": "secret_n"])
+        let environment = try MacMCPServers.environment(for: server, secrets: ["TGCLOUD_TOKEN": cloudToken, "NOTION_TOKEN": "secret_n"])
         XCTAssertNil(environment["TGCLOUD_TOKEN"], "a Mac MCP server never gets the Serverless token")
         XCTAssertEqual(environment["NOTION_TOKEN"], "secret_n")
         for host in ["cloud.telegram.org", "CLOUD.telegram.org.", "app123456.tgcloud.ai", "tgcloud.ai", "x.y.tgcloud.ai"] {

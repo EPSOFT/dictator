@@ -2351,3 +2351,14 @@
 "notes.attachments" = "Questa nota ha degli allegati, quindi Dictator non la riscriverà. Crea una nuova nota o aggiungi tu il testo in Note.";
 "macApp.notes_create" = "Creare questa nota?";
 "macApp.notes_append" = "Aggiungere questo testo alla fine della nota?";
+"mcp.environment.heading" = "Variabili d’ambiente";
+"mcp.environment.secrets" = "Riceve i tuoi segreti: %1$@";
+"mcp.environment.reserved" = "Dictator blocca %1$@. Rimuovila dall’ambiente del server e dall’elenco dei segreti, poi riconnetti il server.";
+"mcp.environment.invalidName" = "Il nome della variabile %1$@ non è valido. Usa da 1 a 64 lettere ASCII, cifre o trattini bassi. Inizia con una lettera o un trattino basso.";
+"mcp.environment.invalidValue" = "Il valore di %1$@ non è valido. Usa una sola riga di testo fino a 4096 byte senza caratteri NUL, poi riconnetti il server.";
+"mcp.environment.expectedPairs" = "Inserisci l’ambiente come oggetto JSON con i nomi e i valori delle variabili.";
+"mcp.configurationChanged" = "Il server è cambiato durante la richiesta. Controlla le impostazioni attuali e riprova.";
+"macRender.utf8" = "Salva lo script di Blender in UTF-8 per poterlo controllare prima di eseguirlo.";
+"mcp.approveReplacement" = "Usa add_mac_server per approvare le modifiche al server sul Mac.";
+"mcp.environment.expectedAssignment" = "Usa NOME=valore dopo l’opzione per le variabili d’ambiente.";
+"mcp.environment.excludedSecrets" = "Segreti richiesti che questo server non riceverà: %1$@";

@@ -1952,7 +1952,19 @@ final class ConfirmationPrompt: NSObject {
         super.init()
         let access = confirmation.script == "accessibility"
         alert.messageText = confirmation.script == "claude-code" || access ? confirmation.title : L10n.tr("harnessController.the.agent.wants.to", L10n.argument(confirmation.title))
-        alert.informativeText = confirmation.text
+        if confirmation.text.utf8.count > 500 || confirmation.text.filter({ $0.isNewline }).count > 6 {
+            let scroll = NSTextView.scrollableTextView()
+            scroll.frame.size = NSSize(width: 480, height: 220)
+            if let text = scroll.documentView as? NSTextView {
+                text.isEditable = false
+                text.font = .systemFont(ofSize: NSFont.systemFontSize)
+                text.string = confirmation.text
+                text.scrollRangeToVisible(NSRange(location: 0, length: 0))
+            }
+            alert.accessoryView = scroll
+        } else {
+            alert.informativeText = confirmation.text
+        }
         alert.alertStyle = .warning
         let allow = alert.addButton(withTitle: access ? L10n.tr("harnessController.open.settings") : L10n.tr("dictationOnboardingView.allow"))
         allow.target = self

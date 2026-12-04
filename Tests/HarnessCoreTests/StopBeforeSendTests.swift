@@ -513,6 +513,24 @@ final class UnreadableMCPTokensTests: XCTestCase {
 }
 
 final class ClaudeCodeStreamTests: XCTestCase {
+    func testClaudeApprovalIncludesTheFullTaskAndConfiguredArguments() throws {
+        let folder = FileManager.default.temporaryDirectory
+        let runner = ClaudeCodeRunner(url: nil, journal: Journal(url: nil))
+        runner.binaryPath = { "/usr/bin/false" }
+        var settings = runner.settings
+        settings.model = "sample"
+        runner.save(settings)
+        var question: MacConfirmation?
+        runner.confirm = { question = $0; return false }
+        let task = String(repeating: "x", count: 705) + " end"
+        let session = UUID().uuidString
+        XCTAssertThrowsError(try runner.start(task: task, folder: folder.path, session: session).get())
+        let text = try XCTUnwrap(question).text
+        for detail in [task, folder.path, "--model sample", "--resume " + session, "--allowedTools Bash"] {
+            XCTAssertTrue(text.contains(detail), detail)
+        }
+    }
+
     func testAJobTurnsClaudesStreamIntoStepsASummaryAndAResumableSession() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("claude-stream-\(UUID().uuidString)")
         let project = root.appendingPathComponent("App")

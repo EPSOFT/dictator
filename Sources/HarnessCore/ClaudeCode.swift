@@ -211,9 +211,20 @@ public final class ClaudeCodeRunner {
         if let busy = running.first(where: { $0.folder == folder }) {
             return .failure(HarnessFailure("Claude Code is already working in this folder (job \(busy.id)); wait for it with claude_code_status or stop it"))
         }
+        var arguments = ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"]
+        arguments += settings.allowShell ? ["--allowedTools", "Bash"] : ["--disallowedTools", "Bash"]
+        if !settings.model.isEmpty {
+            arguments += ["--model", settings.model]
+        }
+        if let session, session.range(of: "^[0-9a-fA-F-]{8,64}$", options: .regularExpression) != nil {
+            arguments += ["--resume", session]
+        }
+        arguments += ["--append-system-prompt", "You are run by Dictator for the user's Telegram assistant, without a person watching. Stay inside \(folder). When you are done, end with a short plain summary: what you changed (files), and the build or test result if you ran one."]
+        arguments += ["--", task]
+
         let known = settings.folders.contains(folder)
         if settings.askEachTask || !known {
-            let text = CoreL10n.tr("claudeCode.in", CoreL10n.argument(folder)) + (task.count > 700 ? String(task.prefix(700)) + "…" : task)
+            let text = CoreL10n.tr("claudeCode.in", CoreL10n.argument(folder)) + ([binary] + arguments).map(MacCommandLine.argument).joined(separator: " ")
             guard confirm(MacConfirmation(script: "claude-code", title: CoreL10n.tr("claudeCode.run.claude.code.on.this.mac"), text: text)) else {
                 journal.log("claude", "task declined by the user")
                 return .failure(HarnessFailure("the user declined running Claude Code"))
@@ -224,16 +235,6 @@ public final class ClaudeCodeRunner {
                 save(updated)
             }
         }
-
-        var arguments = ["-p", task, "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"]
-        arguments += settings.allowShell ? ["--allowedTools", "Bash"] : ["--disallowedTools", "Bash"]
-        if !settings.model.isEmpty {
-            arguments += ["--model", settings.model]
-        }
-        if let session, session.range(of: "^[0-9a-fA-F-]{8,64}$", options: .regularExpression) != nil {
-            arguments += ["--resume", session]
-        }
-        arguments += ["--append-system-prompt", "You are run by Dictator for the user's Telegram assistant, without a person watching. Stay inside \(folder). When you are done, end with a short plain summary: what you changed (files), and the build or test result if you ran one."]
 
         let process = Process()
         process.executableURL = URL(fileURLWithPath: binary)

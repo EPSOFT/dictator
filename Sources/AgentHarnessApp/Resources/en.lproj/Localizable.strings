@@ -740,14 +740,13 @@
 "pluginsPage.remove" = "Remove %1$@?";
 "pluginsPage.run.builds.and.commands" = "Run builds and commands";
 "pluginsPage.runs.on.this.mac" = "Runs on this Mac";
-"pluginsPage.runs.on.this.mac.as.you.outside.the" = "Runs on this Mac as you, outside the VM: %1$@.%2$@";
+"pluginsPage.runs.on.this.mac.as.you.outside.the" = "This server runs on your Mac with your permissions, outside the VM. Only connect servers you trust.\n%1$@";
 "pluginsPage.search.apps.services.and.add.ons" = "Search apps, services and add-ons";
 "pluginsPage.services" = "Services · %1$@";
 "pluginsPage.services.707" = "Services";
 "pluginsPage.services.run.inside.the.vm.with.an.api" = "Services run in the VM and read their API keys from its environment. Encoded copies can reach the model. Apps with a browser sign-in are on the Apps tab.";
 "pluginsPage.set.all" = "Set All";
 "pluginsPage.set.up.the.vm.first" = "Set up the VM first";
-"pluginsPage.sets.add.only.servers.you.trust" = " Sets %1$@. Add only servers you trust.";
 "pluginsPage.show.all.apps" = "Show All %1$@ Apps";
 "pluginsPage.show.log" = "Show Log";
 "pluginsPage.sign.in" = "Sign In…";

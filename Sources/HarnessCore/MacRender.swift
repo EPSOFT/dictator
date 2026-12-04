@@ -206,8 +206,12 @@ print("HARNESS_DONE", flush=True)
             let approved = approvedScripts.contains(digest)
             condition.unlock()
             if !approved {
-                let preview = String(decoding: data.prefix(500), as: UTF8.self)
-                guard confirm(MacConfirmation(script: "macrender", title: CoreL10n.tr("macRender.run.a.blender.script.on.your.mac"), text: CoreL10n.tr("macRender.the.agent.wants.blender.on.this.mac.to", CoreL10n.argument(name), CoreL10n.argument(options.summary), CoreL10n.argument(preview)))) else {
+                guard let source = String(data: data, encoding: .utf8) else {
+                    return .failure(HarnessFailure(CoreL10n.message("macRender.utf8")))
+                }
+                let settings = try? JSONSerialization.data(withJSONObject: options.json, options: [.sortedKeys])
+                let details = settings.map { String(decoding: $0, as: UTF8.self) } ?? options.summary
+                guard confirm(MacConfirmation(script: "macrender", title: CoreL10n.tr("macRender.run.a.blender.script.on.your.mac"), text: CoreL10n.tr("macRender.the.agent.wants.blender.on.this.mac.to", CoreL10n.argument(name), CoreL10n.argument(details), CoreL10n.argument(source)), remembers: false)) else {
                     journal.log("render", "\(name) declined by the user")
                     return .failure(HarnessFailure("the user declined running \(name) on the Mac"))
                 }

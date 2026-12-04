@@ -17,6 +17,11 @@ final class PluginsPageState {
     var address = ""
     var name = ""
     var secrets = ""
+
+    var secretNames: [String] {
+        secrets.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.filter { !$0.isEmpty }
+    }
+
     var showAllApps = false
     var expandedApps: Set<String> = []
     var expandedServices: Set<String> = []
@@ -248,7 +253,7 @@ enum PluginsSettingsPage {
         let suggested = preset?.localizedName ?? value?.suggestedName ?? ""
         let typed = state.name.trimmingCharacters(in: .whitespaces)
         let name = typed.isEmpty ? suggested : typed
-        let canConnect = value.map { $0.presetId == nil || preset != nil } ?? false
+        var canConnect = value.map { $0.presetId == nil || preset != nil } ?? false
 
         let interpretation: (String, (String, NSColor))
         switch parsed {
@@ -259,15 +264,20 @@ enum PluginsSettingsPage {
         case let .success(result)?:
             if result.presetId != nil {
                 if let preset {
-                    interpretation = (L10n.tr("pluginsPage.connects.the.preset", L10n.argument(preset.localizedName), L10n.argument(preset.commandLine)), ("puzzlepiece.extension", SettingsColors.accent))
+                    interpretation = (L10n.tr("pluginsPage.connects.the.preset", L10n.argument(preset.localizedName), L10n.argument(preset.launchDescription)), ("puzzlepiece.extension", SettingsColors.accent))
                 } else {
                     interpretation = (L10n.tr("pluginsPage.there.s.no.preset.paste.the.command.that", L10n.argument(result.presetId ?? "")), ("exclamationmark.triangle", SettingsColors.amber))
                 }
             } else if result.isRemote {
                 interpretation = (L10n.tr("pluginsPage.online.server.if.it.needs.a.sign.in", L10n.argument(result.commandLine)), ("globe", SettingsColors.accent))
             } else {
-                let env = result.env.isEmpty ? "" : L10n.tr("pluginsPage.sets.add.only.servers.you.trust", L10n.argument(result.env.keys.sorted().joined(separator: ", ")))
-                interpretation = (L10n.tr("pluginsPage.runs.on.this.mac.as.you.outside.the", L10n.argument(result.commandLine), L10n.argument(env)), ("exclamationmark.shield", SettingsColors.amber))
+                let server = result.server(id: "", name: name, secrets: state.secretNames)
+                if let issue = server.environmentIssue {
+                    canConnect = false
+                    interpretation = (issue.localizedMessage, ("exclamationmark.triangle", SettingsColors.amber))
+                } else {
+                    interpretation = (L10n.tr("pluginsPage.runs.on.this.mac.as.you.outside.the", L10n.argument(server.launchDescription)), ("exclamationmark.shield", SettingsColors.amber))
+                }
             }
         }
 
@@ -286,6 +296,7 @@ enum PluginsSettingsPage {
         if local {
             rows.append(SettingsRowSpec("customSecrets", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("pluginsPage.keychain.secrets.it.needs.comma.separated.optional.e"), text: state.secrets, change: { text in
                 state.secrets = text
+                invalidate()
             })], [])))
         }
         rows.append(SettingsRowSpec("customActions", canConnect && !name.isEmpty, title: "", accessory: .primary(L10n.tr("homePage.connect"), enabled: canConnect && !name.isEmpty, {
@@ -308,8 +319,7 @@ enum PluginsSettingsPage {
             server = preset
         } else {
             let id = identifier(name, taken: (controller.mcpServers + controller.mcpPresets).map(\.id))
-            let secrets = state.secrets.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces).uppercased() }.filter { !$0.isEmpty }
-            server = value.server(id: id, name: name, secrets: value.isRemote ? [] : secrets)
+            server = value.server(id: id, name: name, secrets: value.isRemote ? [] : state.secretNames)
         }
         guard controller.connectApp(server) else { return }
         state.expandedApps.insert(server.id)
@@ -379,7 +389,7 @@ enum PluginsSettingsPage {
         let signingIn = controller.mcpSigningIn.contains(server.id)
         let busy = controller.mcpLoading.contains(server.id) || signingIn
         let signedIn = controller.mcpSignedIn.contains(server.id)
-        let error = controller.mcpErrors[server.id]
+        let error = server.environmentIssue?.localizedMessage ?? controller.mcpErrors[server.id]
         let needsSignIn = server.isRemote && !server.isInLocalApp && !signedIn && tools == nil && error == nil
         let reconnects = server.isRemote && tools == nil && error != nil && server.enabled
         let accessibilityServer = MacMCPServers.accessibilityServers.contains(server.id)
@@ -484,8 +494,11 @@ enum PluginsSettingsPage {
         let style = AppStyle.of(server.id)
         let busy = controller.mcpLoading.contains(server.id)
         let signingIn = controller.mcpSigningIn.contains(server.id)
-        let error = controller.mcpErrors[server.id]
-        let subtitle = [server.isInLocalApp ? L10n.tr("pluginsPage.in.the.app.on.this.mac") : server.isRemote ? L10n.tr("pluginsPage.sign.in.with.browser") : L10n.tr("pluginsPage.runs.on.this.mac"), server.localizedSetupHint].filter { !$0.isEmpty }.joined(separator: " · ") + (error.map { "\n\($0)" } ?? "")
+        let error = server.environmentIssue?.localizedMessage ?? controller.mcpErrors[server.id]
+        var subtitle = [server.isInLocalApp ? L10n.tr("pluginsPage.in.the.app.on.this.mac") : server.isRemote ? L10n.tr("pluginsPage.sign.in.with.browser") : L10n.tr("pluginsPage.runs.on.this.mac"), server.localizedSetupHint].filter { !$0.isEmpty }.joined(separator: " · ") + (error.map { "\n\($0)" } ?? "")
+        if !server.isRemote {
+            subtitle += "\n" + server.launchDescription
+        }
         let accessory: SettingsAccessory
         if signingIn {
             accessory = .group([.spinner, .text(L10n.tr("pluginsPage.finish.in.your.browser")), .button(L10n.tr("hUDLabView.cancel"), destructive: false, enabled: true, { controller.cancelSignIn(server.id) })])

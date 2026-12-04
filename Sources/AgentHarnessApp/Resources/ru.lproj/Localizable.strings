@@ -740,14 +740,13 @@
 "pluginsPage.remove" = "Удалить %1$@?";
 "pluginsPage.run.builds.and.commands" = "Выполнять сборки и команды";
 "pluginsPage.runs.on.this.mac" = "Работает на этом Mac";
-"pluginsPage.runs.on.this.mac.as.you.outside.the" = "Работает на Mac от вашего имени, вне ВМ: %1$@.%2$@";
+"pluginsPage.runs.on.this.mac.as.you.outside.the" = "Сервер запускается на вашем Mac с вашими правами вне ВМ. Подключайте только доверенные серверы.\n%1$@";
 "pluginsPage.search.apps.services.and.add.ons" = "Поиск приложений, сервисов и дополнений";
 "pluginsPage.services" = "Сервисы · %1$@";
 "pluginsPage.services.707" = "Сервисы";
 "pluginsPage.services.run.inside.the.vm.with.an.api" = "Сервисы работают в ВМ и читают ключи API из переменных окружения. Закодированная копия ключа может попасть к модели. Приложения со входом через браузер находятся на вкладке «Приложения».";
 "pluginsPage.set.all" = "Для всех";
 "pluginsPage.set.up.the.vm.first" = "Сначала настройте ВМ";
-"pluginsPage.sets.add.only.servers.you.trust" = " Задаёт %1$@. Добавляйте только доверенные серверы.";
 "pluginsPage.show.all.apps" = "Показать все приложения (%1$@)";
 "pluginsPage.show.log" = "Показать журнал";
 "pluginsPage.sign.in" = "Войти…";

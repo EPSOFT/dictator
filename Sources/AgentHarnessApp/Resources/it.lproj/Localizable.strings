@@ -740,14 +740,13 @@
 "pluginsPage.remove" = "Rimuovere %1$@?";
 "pluginsPage.run.builds.and.commands" = "Esegui compilazioni e comandi";
 "pluginsPage.runs.on.this.mac" = "Gira su questo Mac";
-"pluginsPage.runs.on.this.mac.as.you.outside.the" = "Gira su questo Mac come te, fuori dalla VM: %1$@.%2$@";
+"pluginsPage.runs.on.this.mac.as.you.outside.the" = "Questo server viene eseguito sul Mac con i tuoi permessi, fuori dalla VM. Connetti solo server attendibili.\n%1$@";
 "pluginsPage.search.apps.services.and.add.ons" = "Cerca app, servizi e componenti";
 "pluginsPage.services" = "Servizi · %1$@";
 "pluginsPage.services.707" = "Servizi";
 "pluginsPage.services.run.inside.the.vm.with.an.api" = "I servizi vengono eseguiti nella macchina virtuale e leggono le chiavi API dalle variabili d’ambiente. Le copie codificate possono raggiungere il modello. Le app con accesso via browser si trovano nella scheda App.";
 "pluginsPage.set.all" = "Imposta tutti";
 "pluginsPage.set.up.the.vm.first" = "Configura prima la VM";
-"pluginsPage.sets.add.only.servers.you.trust" = " Imposta %1$@. Aggiungi solo server attendibili.";
 "pluginsPage.show.all.apps" = "Mostra tutte le %1$@ app";
 "pluginsPage.show.log" = "Mostra registro";
 "pluginsPage.sign.in" = "Accedi…";

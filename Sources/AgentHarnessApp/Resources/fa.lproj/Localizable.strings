@@ -740,14 +740,13 @@
 "pluginsPage.remove" = "%1$@ حذف شود؟";
 "pluginsPage.run.builds.and.commands" = "اجرای ساخت‌ها و فرمان‌ها";
 "pluginsPage.runs.on.this.mac" = "روی این Mac اجرا می‌شود";
-"pluginsPage.runs.on.this.mac.as.you.outside.the" = "روی این Mac به‌عنوان شما و خارج از ماشین مجازی اجرا می‌شود: %1$@.%2$@";
+"pluginsPage.runs.on.this.mac.as.you.outside.the" = "این سرور خارج از ماشین مجازی با مجوزهای شما روی Mac اجرا می‌شود. فقط به سرورهای مورد اعتماد متصل شوید.\n%1$@";
 "pluginsPage.search.apps.services.and.add.ons" = "جستجوی برنامه‌ها، سرویس‌ها و افزونه‌ها";
 "pluginsPage.services" = "سرویس‌ها · %1$@";
 "pluginsPage.services.707" = "سرویس‌ها";
 "pluginsPage.services.run.inside.the.vm.with.an.api" = "سرویس‌ها در ماشین مجازی اجرا می‌شوند و کلیدهای API خود را از متغیرهای محیطی می‌خوانند. نسخه‌های کدگذاری‌شده ممکن است به مدل برسند. برنامه‌هایی که از طریق مرورگر وارد حساب می‌شوند در زبانهٔ برنامه‌ها هستند.";
 "pluginsPage.set.all" = "تنظیم همه";
 "pluginsPage.set.up.the.vm.first" = "ابتدا ماشین مجازی را تنظیم کنید";
-"pluginsPage.sets.add.only.servers.you.trust" = " %1$@ را تنظیم می‌کند. فقط سرورهای مورداعتماد را اضافه کنید.";
 "pluginsPage.show.all.apps" = "نمایش هر %1$@ برنامه";
 "pluginsPage.show.log" = "نمایش سابقه";
 "pluginsPage.sign.in" = "ورود…";

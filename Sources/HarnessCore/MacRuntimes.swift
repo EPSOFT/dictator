@@ -42,10 +42,22 @@ public final class MacRuntimes {
     }
 
     public static func resolves(_ program: String, path: String) -> Bool {
-        if program.contains("/") {
-            return FileManager.default.isExecutableFile(atPath: program)
+        executable(program, path: path, directory: FileManager.default.homeDirectoryForCurrentUser) != nil
+    }
+
+    static func executable(_ program: String, path: String, directory: URL) -> URL? {
+        let candidates = program.contains("/") ? [program] : path.components(separatedBy: ":").map {
+            $0.isEmpty ? program : "\($0)/\(program)"
         }
-        return path.split(separator: ":").contains { FileManager.default.isExecutableFile(atPath: "\($0)/\(program)") }
+        for candidate in candidates {
+            let url = URL(fileURLWithPath: candidate, relativeTo: directory).absoluteURL
+            var isDirectory: ObjCBool = false
+            if FileManager.default.fileExists(atPath: url.path, isDirectory: &isDirectory), !isDirectory.boolValue,
+               FileManager.default.isExecutableFile(atPath: url.path) {
+                return url
+            }
+        }
+        return nil
     }
 
     public func ensure(_ program: String, path: String, journal: Journal?) throws {

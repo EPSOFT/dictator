@@ -2,6 +2,20 @@ import XCTest
 @testable import HarnessCore
 
 final class MacRenderStagingTests: XCTestCase {
+    func testScriptApprovalIncludesTheEntireSourceAndRenderOptions() throws {
+        let renderer = MacRenderer(journal: Journal(url: nil), blender: { "/usr/bin/false" })
+        var question: MacConfirmation?
+        renderer.confirm = { question = $0; return false }
+        let source = String(repeating: "\n", count: 510) + "pass"
+        let options = try MacRenderOptions.parse(ToolArguments(["format": "exr", "camera": "Cam"])).get()
+        XCTAssertThrowsError(try renderer.start(name: "test.py", data: Data(source.utf8), options: options).get())
+        let approval = try XCTUnwrap(question)
+        XCTAssertNil(approval.memoryKey)
+        XCTAssertTrue(approval.text.contains(source))
+        XCTAssertTrue(approval.text.contains("exr"))
+        XCTAssertTrue(approval.text.contains("Cam"))
+    }
+
     private func render(_ command: String) throws -> (MacRenderer, MacRenderer.Job, URL, URL) {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)

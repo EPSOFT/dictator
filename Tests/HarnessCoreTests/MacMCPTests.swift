@@ -54,9 +54,10 @@ for line in sys.stdin:
         XCTAssertEqual(try store.call(server: "test", tool: "secret", arguments: [:]).get(), "s3cret")
         XCTAssertEqual(confirmations.first?.title, "Test: secret")
         approve = false
-        XCTAssertThrowsError(try store.call(server: "Test", tool: "secret", arguments: [:]).get())
+        XCTAssertThrowsError(try store.call(server: "Test", tool: "secret", arguments: ["value": String(repeating: "x", count: 610) + "end-of-input"]).get())
         XCTAssertThrowsError(try store.call(server: "test", tool: "wipe", arguments: [:]).get())
         XCTAssertEqual(confirmations.count, 2)
+        XCTAssertTrue(confirmations[1].text.contains("end-of-input"))
 
         let catalog = store.catalog()
         let listed = (catalog.first?["tools"] as? [[String: Any]])?.compactMap { $0["name"] as? String }

@@ -740,14 +740,13 @@
 "pluginsPage.remove" = "¿Eliminar %1$@?";
 "pluginsPage.run.builds.and.commands" = "Ejecutar compilaciones y comandos";
 "pluginsPage.runs.on.this.mac" = "Se ejecuta en este Mac";
-"pluginsPage.runs.on.this.mac.as.you.outside.the" = "Se ejecuta en este Mac como tú, fuera de la MV: %1$@.%2$@";
+"pluginsPage.runs.on.this.mac.as.you.outside.the" = "Este servidor se ejecuta en tu Mac con tus permisos, fuera de la MV. Conecta solo servidores de confianza.\n%1$@";
 "pluginsPage.search.apps.services.and.add.ons" = "Buscar apps, servicios y complementos";
 "pluginsPage.services" = "Servicios · %1$@";
 "pluginsPage.services.707" = "Servicios";
 "pluginsPage.services.run.inside.the.vm.with.an.api" = "Los servicios se ejecutan en la máquina virtual y leen sus claves de API del entorno. Las copias codificadas pueden llegar al modelo. Las apps que usan el navegador para iniciar sesión están en la pestaña Apps.";
 "pluginsPage.set.all" = "Aplicar a todas";
 "pluginsPage.set.up.the.vm.first" = "Configura primero la MV";
-"pluginsPage.sets.add.only.servers.you.trust" = " Define %1$@. Añade solo servidores de confianza.";
 "pluginsPage.show.all.apps" = "Mostrar las %1$@ apps";
 "pluginsPage.show.log" = "Mostrar registro";
 "pluginsPage.sign.in" = "Iniciar sesión…";

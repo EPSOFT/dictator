@@ -318,6 +318,29 @@ final class SettingsPagesTests: XCTestCase {
         }
     }
 
+    func testMacServerPasteReviewAndBlockedLegacyRow() throws {
+        let controller = HarnessController.preview(SettingsPagesTests.states[2].1)
+        let state = PluginsPageState()
+        state.adding = true
+        state.address = #"{"command":"sample","args":["--list"],"env":{"REGION":"west","LIMIT":"2"}}"#
+        state.secrets = "GITHUB_TOKEN"
+        func row(_ id: String) throws -> SettingsRowItem {
+            var entries = SettingsEntries()
+            PluginsSettingsPage.build(&entries, controller, state, { _ in }, {})
+            let entry = try XCTUnwrap(entries.list.first { $0.stableId == AnyHashable(id) })
+            return try XCTUnwrap(entry.make(NSSize(width: 640, height: 500)) as? SettingsRowItem)
+        }
+        let review = try row("customHint").title.attributedString.string
+        XCTAssertTrue(review.contains("sample --list"))
+        XCTAssertTrue(review.contains("LIMIT=2\nREGION=west"))
+        XCTAssertTrue(review.contains("GITHUB_TOKEN"))
+        state.adding = false
+        let legacy = MacMCPServer(id: "legacy", name: "Legacy", command: "sample", args: [], env: ["NODE_OPTIONS": "fixture"])
+        controller.mcpServers = [legacy]
+        let subtitle = try XCTUnwrap(row("app.legacy").subtitle?.attributedString.string)
+        XCTAssertTrue(subtitle.contains(try XCTUnwrap(legacy.environmentIssue).localizedMessage))
+    }
+
     func testComputerCardsCollapseToTheirHeaderRow() {
         let controller = HarnessController.preview(SettingsPagesTests.states[2].1)
         controller.computerTab = .overview

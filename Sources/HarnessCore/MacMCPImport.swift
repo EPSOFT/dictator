@@ -25,7 +25,7 @@ public struct MacMCPImport: Equatable {
         if let url, !url.isEmpty {
             return url
         }
-        return ([command] + args).map { $0.contains(" ") ? "\"\($0)\"" : $0 }.joined(separator: " ")
+        return ([command] + args).map(MacCommandLine.argument).joined(separator: " ")
     }
 
     public var suggestedName: String {
@@ -51,6 +51,7 @@ public struct MacMCPImport: Equatable {
 
     public static func parse(_ text: String) -> Result<MacMCPImport, HarnessFailure> {
         return parseInput(text).flatMap { parsed in
+            if let issue = MacMCPEnvironment.issue(env: parsed.env) { return .failure(issue) }
             if let address = parsed.url, !MacMCPServers.validAddress(address) {
                 return .failure(HarnessFailure(MacMCPServers.addressHint))
             }
@@ -72,7 +73,7 @@ public struct MacMCPImport: Equatable {
         if line.hasPrefix("{") || line.range(of: #"^"[^"]+"\s*:"#, options: .regularExpression) != nil {
             return json(line)
         }
-        line = line.replacingOccurrences(of: "\\\n", with: " ").replacingOccurrences(of: "\n", with: " ")
+        line = line.replacingOccurrences(of: "\\\n", with: " ")
         let lower = line.lowercased()
         if lower.hasPrefix("http://") || lower.hasPrefix("https://") {
             return .success(MacMCPImport(source: .url, url: line))
@@ -132,10 +133,10 @@ public struct MacMCPImport: Equatable {
     private static func command(_ tokens: [String], source: Source) -> Result<MacMCPImport, HarnessFailure> {
         var result = MacMCPImport(source: source)
         var rest = tokens[...]
-        if rest.first == "env" {
+        if rest.first == "env" || rest.first == "/usr/bin/env" {
             rest = rest.dropFirst()
         }
-        while let token = rest.first, let assignment = environmentAssignment(token) {
+        while let token = rest.first, let assignment = environmentAssignment(token), !assignment.key.contains("/") {
             result.env[assignment.key] = assignment.value
             rest = rest.dropFirst()
         }
@@ -213,9 +214,10 @@ public struct MacMCPImport: Equatable {
                 if let value {
                     switch flag {
                     case "-e", "--env":
-                        if let assignment = environmentAssignment(value) {
-                            env[assignment.key] = assignment.value
+                        guard let assignment = environmentAssignment(value) else {
+                            return .failure(HarnessFailure(CoreL10n.message("mcp.environment.expectedAssignment")))
                         }
+                        env[assignment.key] = assignment.value
                     case "--url":
                         url = value
                     default:
@@ -257,8 +259,16 @@ public struct MacMCPImport: Equatable {
         }
         let entry = found.1
         var result = MacMCPImport(source: .json, name: found.0)
-        result.env = (entry["env"] as? [String: Any] ?? [:]).compactMapValues { value in
-            (value as? String) ?? (value as? NSNumber)?.stringValue
+        if let raw = entry["env"] {
+            guard let entries = raw as? [String: Any] else {
+                return .failure(HarnessFailure(CoreL10n.message("mcp.environment.expectedPairs")))
+            }
+            for (name, value) in entries {
+                guard let string = (value as? String) ?? (value as? NSNumber)?.stringValue else {
+                    return .failure(HarnessFailure(CoreL10n.message("mcp.environment.invalidValue", MacCommandLine.argument(name))))
+                }
+                result.env[name] = string
+            }
         }
         if let url = ["url", "serverUrl", "httpUrl", "uri"].lazy.compactMap({ entry[$0] as? String }).first(where: { !$0.isEmpty }) {
             result.url = url
@@ -268,17 +278,21 @@ public struct MacMCPImport: Equatable {
             return .failure(HarnessFailure("the server has no command or url"))
         }
         let args = (entry["args"] as? [Any] ?? []).compactMap { ($0 as? String) ?? ($0 as? NSNumber)?.stringValue }
+        let tokens: [String]
         if entry["args"] == nil, command.contains(" "), !FileManager.default.isExecutableFile(atPath: command) {
             guard let parts = try? commandWords(command), let program = parts.first, !program.isEmpty else {
                 return .failure(HarnessFailure(CoreL10n.message("mcp.incompleteCommand")))
             }
-            result.command = program
-            result.args = Array(parts.dropFirst())
+            tokens = parts
         } else {
-            result.command = command
-            result.args = args
+            tokens = [command] + args
         }
-        return .success(result)
+        return Self.command(tokens, source: .json).map { parsed in
+            var parsed = parsed
+            parsed.name = result.name
+            parsed.env.merge(result.env) { assignment, _ in assignment }
+            return parsed
+        }
     }
 
     private static func serverEntry(_ object: [String: Any]) -> (String?, [String: Any])? {
@@ -307,9 +321,6 @@ public struct MacMCPImport: Equatable {
             return nil
         }
         let key = String(token[..<equals])
-        guard let first = key.first, first.isLetter || first == "_", key.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "_" }) else {
-            return nil
-        }
         return (key, String(token[token.index(after: equals)...]))
     }
 

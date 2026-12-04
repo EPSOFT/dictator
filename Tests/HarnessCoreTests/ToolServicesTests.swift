@@ -165,7 +165,7 @@ final class ToolServicesTests: XCTestCase {
         XCTAssertEqual(post(proxy, "/harness/harness/add_mac_server", ["id": "blender"])["ok"] as? Bool, false)
         XCTAssertNil(servers.find("blender"))
         approve = true
-        let added = post(proxy, "/harness/harness/add_mac_server", ["id": "gh", "name": "GitHub", "command": "npx -y \"@modelcontextprotocol/server-github\"", "secrets": ["GITHUB_TOKEN", "bad name"]])
+        let added = post(proxy, "/harness/harness/add_mac_server", ["id": "gh", "name": "GitHub", "command": "npx -y \"@modelcontextprotocol/server-github\"", "secrets": ["GITHUB_TOKEN"]])
         XCTAssertEqual(added["ok"] as? Bool, true, "\(added)")
         XCTAssertEqual(servers.find("gh")?.args, ["-y", "@modelcontextprotocol/server-github"])
         XCTAssertEqual(servers.find("gh")?.secrets, ["GITHUB_TOKEN"])
@@ -177,6 +177,55 @@ final class ToolServicesTests: XCTestCase {
         XCTAssertEqual(servers.find("gh")?.enabled, false)
         XCTAssertEqual(post(proxy, "/harness/harness/remove_mac_server", ["id": "gh"])["ok"] as? Bool, true)
         XCTAssertNil(servers.find("gh"))
+    }
+
+    func testMacServerApprovalsDescribeTheConfigurationBeingSaved() throws {
+        let root = try temporaryRoot()
+        let store = MacMCPServers(url: root.appendingPathComponent("mcp.json"), journal: Journal(url: nil))
+        let proxy = ProxyServer(config: .default, llmKey: nil, agentAPIKey: "k", journal: Journal(url: nil), usageURL: nil)
+        var controls = HarnessControls()
+        var approvals: [MacConfirmation] = []
+        var allowed = true
+        controls.confirm = { approvals.append($0); return allowed }
+        controls.macMCP = { store }
+        store.secrets = { ["GITHUB_TOKEN": "private-fixture"] }
+        proxy.tools.register("harness", HarnessToolHandler(controls: controls, journal: Journal(url: nil)))
+        let long = String(repeating: "x", count: 120)
+        func add(command: String = "sample", arg: String = "--list", region: String = "west", secrets: [String] = ["GITHUB_TOKEN", "ACCESS_TOKEN"]) throws -> Bool? {
+            let config: [String: Any] = ["command": command, "args": [arg], "env": ["REGION": region, "LABEL": long + "tail"]]
+            let json = String(decoding: try JSONSerialization.data(withJSONObject: config), as: UTF8.self)
+            return post(proxy, "/harness/harness/add_mac_server", ["id": "example", "command": json, "secrets": secrets])["ok"] as? Bool
+        }
+
+        XCTAssertEqual(try add(), true)
+        let approval = try XCTUnwrap(approvals.first)
+        XCTAssertTrue(approval.text.contains("sample --list"))
+        XCTAssertTrue(approval.text.contains("LABEL=\(long)…\nREGION=west"))
+        XCTAssertTrue(approval.text.contains("Gets your secrets: ACCESS_TOKEN, GITHUB_TOKEN"))
+        XCTAssertFalse(approval.text.contains("tail"))
+        XCTAssertFalse(approval.text.contains("private-fixture"))
+        let saved = try XCTUnwrap(store.find("example"))
+        XCTAssertEqual(saved.env["LABEL"], long + "tail")
+        XCTAssertEqual(saved.secrets, ["GITHUB_TOKEN", "ACCESS_TOKEN"])
+        allowed = false
+        XCTAssertEqual(try add(command: "another"), false)
+        XCTAssertEqual(try add(arg: "--version"), false)
+        XCTAssertEqual(try add(region: "east"), false)
+        XCTAssertEqual(try add(secrets: ["OTHER"]), false)
+        XCTAssertEqual(approvals.count, 5)
+        XCTAssertTrue(approvals.allSatisfy { $0.memoryKey == nil })
+        XCTAssertEqual(store.find("example"), saved)
+        for name in ["Path", "bad name"] {
+            XCTAssertEqual(try add(secrets: [name]), false)
+        }
+        XCTAssertEqual(post(proxy, "/harness/harness/add_mac_server", ["id": "example", "command": "NODE_OPTIONS=unused sample"])["ok"] as? Bool, false)
+        XCTAssertEqual(approvals.count, 5)
+        let extras: [String: Any] = ["id": "example", "server": "example", "enabled": false, "tool": "list", "rule": "deny",
+                                    "env": ["REGION": "east"], "command": "another", "args": ["changed"], "secrets": ["OTHER"]]
+        for tool in ["set_mac_server_enabled", "set_mac_tool_rule"] {
+            XCTAssertEqual(post(proxy, "/harness/harness/" + tool, extras)["ok"] as? Bool, true)
+            XCTAssertTrue(try XCTUnwrap(store.find("example")).hasSameLaunch(as: saved))
+        }
     }
 
     func testRecentLogFiltersTheJournal() throws {

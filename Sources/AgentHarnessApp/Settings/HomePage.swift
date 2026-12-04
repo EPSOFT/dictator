@@ -754,10 +754,14 @@ enum HomeSettingsPage {
         let needsSetup = controller.addonNeedsSetup(item)
         let blocked = controller.addonBlocked(item)
         var isApp = false
-        var error: String?
+        var subtitle = "\(item.place.title) · \(item.summary)"
         if case let .app(server) = item {
             isApp = true
-            error = controller.mcpErrors[server.id]
+            if let error = server.environmentIssue?.localizedMessage ?? controller.mcpErrors[server.id] {
+                subtitle = error
+            } else if !installed, !server.isRemote {
+                subtitle += "\n" + server.launchDescription
+            }
         }
         let accessory: SettingsAccessory
         if installed {
@@ -769,7 +773,6 @@ enum HomeSettingsPage {
         } else {
             accessory = .button(isApp ? L10n.tr("homePage.connect") : L10n.tr("computerPage.install"), destructive: false, enabled: blocked == nil, { controller.installAddon(item) })
         }
-        let subtitle = error ?? "\(item.place.title) · \(item.summary)"
         return SettingsRowSpec(id, [installed, busy, needsSetup, blocked, subtitle] as [AnyHashable?], image: SettingsTheme.brand(item.id, style.symbol, style.color), title: item.name, subtitle: subtitle, titleLines: 1, accessory: accessory)
     }
 }
