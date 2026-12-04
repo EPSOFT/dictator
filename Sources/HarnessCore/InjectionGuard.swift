@@ -10,10 +10,11 @@ public struct GuardApproval: Equatable {
     public var chat: String?
     public var detail = ""
     public var alone = false
+    var botWebsite = false
 
     public var confirmation: MacConfirmation {
         let subject = kind == "web" || kind == "network" ? key : nil
-        return MacConfirmation(script: "guard-\(kind)", title: title, text: text, subject: subject, remembers: kind != "combined")
+        return MacConfirmation(script: "guard-\(kind)", title: title, text: text, subject: subject, remembers: kind != "combined", botWebsite: botWebsite)
     }
 }
 
@@ -1537,7 +1538,7 @@ public final class InjectionGuard: @unchecked Sendable {
         return shortened(text, 80)
     }
 
-    public func check(session: String?, chat: String?, service: String, tool: String, body: Data) -> ToolReply? {
+    public func check(session: String?, chat: String?, service: String, tool: String, body: Data, botWebsite: Bool = false) -> ToolReply? {
         if service == "telegram", tool == "batch",
            let calls = ToolSchemas.lenient(ToolArguments(body).object, tool: tool)["calls"] as? [Any],
            calls.contains(where: { call in
@@ -1576,7 +1577,7 @@ public final class InjectionGuard: @unchecked Sendable {
             guard let url = WebToolHandler.url(address), let host = InjectionGuard.host(url.absoluteString) else {
                 return .fail("Web tools open only public http(s) addresses without a user name or password in them.")
             }
-            return openWeb(session: session, chat: chat, url: url, host: host)
+            return openWeb(session: session, chat: chat, url: url, host: host, botWebsite: botWebsite)
         }
         if let tools = InjectionGuard.persistingTools[service], tools.contains(tool) {
             let detail = InjectionGuard.describe(service: service, tool: tool, arguments: arguments)
@@ -1630,7 +1631,7 @@ public final class InjectionGuard: @unchecked Sendable {
         return false
     }
 
-    private func openWeb(session: String, chat: String?, url: URL, host: String) -> ToolReply? {
+    private func openWeb(session: String, chat: String?, url: URL, host: String, botWebsite: Bool) -> ToolReply? {
         let known = exposure(session)
         let exact = InjectionGuard.strict(url.absoluteString)
         let restricted = isRestricted(session)
@@ -1648,12 +1649,14 @@ public final class InjectionGuard: @unchecked Sendable {
         if !restricted, indexed(session: session, url: url, exact: exact) {
             return nil
         }
-        let approval: GuardApproval
+        var approval: GuardApproval
         if perAddress {
             approval = GuardApproval(kind: "web", key: exact, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(host)), text: CoreL10n.tr("injectionGuard.confirm.web.exact", CoreL10n.argument(url.absoluteString)), session: session, chat: chat, alone: true)
         } else {
             approval = GuardApproval(kind: "web", key: "host:" + host, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(InjectionGuard.shown(url))), text: CoreL10n.tr("injectionGuard.confirm.web.host", CoreL10n.argument(host)), session: session, chat: chat, detail: InjectionGuard.shown(url))
         }
+        approval.botWebsite = botWebsite
+        approval.alone = approval.alone || approval.botWebsite
         switch answer(approval) {
         case true:
             if session != InjectionGuard.unattributed {
@@ -1676,7 +1679,7 @@ public final class InjectionGuard: @unchecked Sendable {
         return .fail("The user didn't allow opening \(host) from this conversation. Don't try another address for the same thing; tell the user what you wanted to open and why.")
     }
 
-    public func redirect(session: String, chat: String?, tool: String, from origin: URL?, to target: URL) -> Bool {
+    public func redirect(session: String, chat: String?, tool: String, from origin: URL?, to target: URL, botWebsite: Bool = false) -> Bool {
         guard let host = InjectionGuard.host(target.absoluteString) else {
             return false
         }
@@ -1691,7 +1694,7 @@ public final class InjectionGuard: @unchecked Sendable {
         if let known, known.hosts.contains(host) || known.grantedHosts.contains(host) || known.network.contains(where: { InjectionGuard.covers($0, host) }) || known.granted.contains(exact) || known.trusted.contains(exact) {
             return true
         }
-        let approval = GuardApproval(kind: "web", key: "host:" + host, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(InjectionGuard.shown(target))), text: CoreL10n.tr("injectionGuard.confirm.web.redirect", CoreL10n.argument(host)), session: session, chat: chat)
+        let approval = GuardApproval(kind: "web", key: "host:" + host, title: CoreL10n.tr("injectionGuard.let.the.agent.open", CoreL10n.argument(InjectionGuard.shown(target))), text: CoreL10n.tr("injectionGuard.confirm.web.redirect", CoreL10n.argument(host)), session: session, chat: chat, alone: botWebsite, botWebsite: botWebsite)
         guard answer(approval) == true else {
             log("\(session): a page sent the agent on to \(host); the user didn't allow it")
             return false
@@ -1851,7 +1854,9 @@ public final class InjectionGuard: @unchecked Sendable {
         }
         let suffix = port == 443 || port == 80 || dns ? "" : ":\(port)"
         let reason = program.map { (InjectionGuard.isHermesProcess($0) ? CoreL10n.tr("injectionGuard.confirm.network.hermes") + "\n\n" : "") + CoreL10n.tr("injectionGuard.confirm.network.program", CoreL10n.argument(host), CoreL10n.argument(suffix), CoreL10n.argument($0)) } ?? (session == InjectionGuard.unattributed ? CoreL10n.tr(running.isEmpty ? "injectionGuard.confirm.network.detached" : "injectionGuard.confirm.network.recent", CoreL10n.argument(host), CoreL10n.argument(suffix)) : guest ? CoreL10n.tr("injectionGuard.confirm.network.guest", CoreL10n.argument(host), CoreL10n.argument(suffix)) : CoreL10n.tr("injectionGuard.confirm.network.description", CoreL10n.argument(host), CoreL10n.argument(suffix)))
-        let approval = GuardApproval(kind: "network", key: host, title: CoreL10n.tr("injectionGuard.let.the.agent.s.computer.connect.to", CoreL10n.argument(host)), text: reason, session: shown, chat: shown, alone: true)
+        let attributed = process.map { $0.known && !$0.window.isEmpty && $0.window != InjectionGuard.ambiguousWindow && $0.window == window?.id } ?? false
+        let paired = session == TelegramBotRunner.chat && (attributed || (process?.window != InjectionGuard.ambiguousWindow && Set(running) == [session]))
+        let approval = GuardApproval(kind: "network", key: host, title: CoreL10n.tr("injectionGuard.let.the.agent.s.computer.connect.to", CoreL10n.argument(host)), text: reason, session: shown, chat: shown, alone: true, botWebsite: paired)
         if dns {
             let key = shown + "|" + host
             lock.lock()

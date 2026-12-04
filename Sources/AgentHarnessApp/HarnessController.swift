@@ -1800,7 +1800,8 @@ final class HarnessController {
             })
         }
         if let bot, !first.isSettled {
-            let handle = allowsRemote ? bot.ask(TelegramBotAsk(kind: confirmation.script, title: confirmation.title, text: confirmation.text, action: L10n.tr("harnessController.allow.once"))) { approved in
+            let request = TelegramBotAsk(kind: confirmation.botWebsite ? TelegramBotConfirm.website : confirmation.script, title: confirmation.title, text: confirmation.text, action: confirmation.botWebsite ? CoreL10n.tr("telegramBotConfirm.allow") : L10n.tr("harnessController.allow.once"))
+            let handle = allowsRemote && (confirmation.botWebsite || request.kind != TelegramBotConfirm.website) ? bot.ask(request) { approved in
                 guard first.claim() else { return false }
                 prompt.set(approved ? .once : .deny)
                 done.signal()

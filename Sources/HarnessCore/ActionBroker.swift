@@ -175,11 +175,14 @@ public final class ActionBroker {
         case unavailable
     }
 
-    public func approve(title: String, text: String, account: String?) -> ApprovalAnswer {
+    public func approve(title: String, text: String, account: String?, botWebsite: Bool = false) -> ApprovalAnswer {
         guard isAppConnected else {
             return .unavailable
         }
         var params: [String: Any] = ["title": title, "text": text, "_host": true]
+        if botWebsite {
+            params["bot_website"] = true
+        }
         if let account {
             params[ActionBroker.accountParameter] = account
         }
@@ -195,13 +198,13 @@ public final class ActionBroker {
             case false?:
                 return reply?["answered"] as? Bool == false ? .unanswered : .declined
             case nil:
-                return .unavailable
+                return botWebsite ? .unanswered : .unavailable
             }
         case let .failure(message):
             if message.lowercased().contains("declin") {
                 return .declined
             }
-            return message == ActionBrokerError.timedOut.description ? .unanswered : .unavailable
+            return botWebsite || message == ActionBrokerError.timedOut.description ? .unanswered : .unavailable
         }
     }
 

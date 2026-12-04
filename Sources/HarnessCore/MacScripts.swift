@@ -357,8 +357,10 @@ public struct MacConfirmation: Equatable, Sendable {
     public let text: String
     public var subject: String?
     public var remembers: Bool
+    public let botWebsite: Bool
 
-    public init(script: String, title: String, text: String, subject: String? = nil, remembers: Bool = true) {
+    public init(script: String, title: String, text: String, subject: String? = nil, remembers: Bool = true, botWebsite: Bool = false) {
+        self.botWebsite = botWebsite
         self.script = script
         self.title = title
         self.text = text

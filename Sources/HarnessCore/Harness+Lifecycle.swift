@@ -527,15 +527,16 @@ extension Harness {
                 if let session = approval.session, let handled = self.telegramBot?.askInPlace(session: session, title: approval.title, text: approval.text) {
                     return handled
                 }
-                switch self.broker.approve(title: approval.title, text: approval.text, account: approval.chat) {
+                let botWebsite = approval.botWebsite && !self.isLockdown
+                switch self.broker.approve(title: approval.title, text: approval.text, account: approval.chat, botWebsite: botWebsite) {
                 case .allowed:
-                    return true
+                    return !botWebsite || !self.isLockdown
                 case .declined:
                     return false
                 case .unanswered:
                     return nil
                 case .unavailable:
-                    return self.confirmMacScript(approval.confirmation)
+                    return self.confirmMacScript(approval.confirmation) && (!botWebsite || !self.isLockdown)
                 }
             }
             guardian.maintenanceHosts = { [weak self] in

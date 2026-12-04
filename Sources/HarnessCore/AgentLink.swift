@@ -41,6 +41,10 @@ public struct ActiveCaller: Equatable {
         self.ambiguous = ambiguous
         self.exact = exact
     }
+
+    func ownsBotRequest(running: [String]) -> Bool {
+        return !ambiguous && chat == TelegramBotRunner.chat && session == chat && (exact || Set(running) == [TelegramBotRunner.chat])
+    }
 }
 
 public struct AgentReply: Equatable {

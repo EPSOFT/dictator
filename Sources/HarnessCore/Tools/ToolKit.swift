@@ -230,7 +230,8 @@ public final class ToolRouter {
         let busy = running()
         guardian.noteActive(busy)
         let session = guardian.session(for: caller, running: busy, deliver: deliver)
-        if let refusal = guardian.check(session: session, chat: caller.chat, service: service, tool: tool, body: body) {
+        let botWebsite = service == "web" && caller.ownsBotRequest(running: busy)
+        if let refusal = guardian.check(session: session, chat: caller.chat, service: service, tool: tool, body: body, botWebsite: botWebsite) {
             onCall?(service, tool, Date().timeIntervalSince(started), refusal)
             return refusal
         }
@@ -244,7 +245,7 @@ public final class ToolRouter {
         if service == "web", tool == "web_fetch" || tool == "web_download", session == InjectionGuard.unattributed || guardian.isTainted(session) {
             let chat = caller.chat
             let gate = RedirectGates.shared.register { [weak guardian] origin, url in
-                guardian?.redirect(session: session, chat: chat, tool: tool, from: origin, to: url) ?? false
+                guardian?.redirect(session: session, chat: chat, tool: tool, from: origin, to: url, botWebsite: botWebsite) ?? false
             }
             extra[RedirectGates.parameter] = gate
             redirectGate = gate

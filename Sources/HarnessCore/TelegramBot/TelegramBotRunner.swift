@@ -480,7 +480,8 @@ public final class TelegramBotRunner {
 
     public func ask(_ ask: TelegramBotAsk, timeout: TimeInterval = TelegramBotConfirm.timeout, onAnswer: @escaping (Bool) -> Bool, onUnposted: @escaping () -> Void = {}) -> TelegramBotRemoteAsk? {
         condition.lock()
-        guard TelegramBotConfirm.allowsRemote(ask.kind), turnRunning, !(activeChat.map(TelegramBotRunner.isSingleUse) ?? false), machine.isRunning, let target = owner, let token else {
+        let eligible = ask.kind == TelegramBotConfirm.website || (turnRunning && !(activeChat.map(TelegramBotRunner.isSingleUse) ?? false))
+        guard TelegramBotConfirm.allowsRemote(ask.kind), eligible, machine.isRunning, let target = owner, let token else {
             condition.unlock()
             return nil
         }
@@ -562,7 +563,9 @@ public final class TelegramBotRunner {
             return
         }
         condition.unlock()
-        if case let .failure(error) = api.editMessageText(chat: pending.owner.chatId, message: message, formatted: TelegramBotConfirm.body(pending.ask, last: outcome.line), markup: ["inline_keyboard": [[Any]]()]) {
+        let retry = pending.ask.kind == TelegramBotConfirm.website && (outcome == .approvedHere || outcome == .approvedOnMac)
+        let last = retry ? outcome.line + " " + CoreL10n.tr("telegramBotConfirm.retry.lookup") : outcome.line
+        if case let .failure(error) = api.editMessageText(chat: pending.owner.chatId, message: message, formatted: TelegramBotConfirm.body(pending.ask, last: last), markup: ["inline_keyboard": [[Any]]()]) {
             journal.log("telegram-bot", "couldn't update the question in the bot: \(error.description)")
             return
         }

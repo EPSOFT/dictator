@@ -2085,6 +2085,39 @@ final class TelegramBotConfirmationTests: XCTestCase {
         XCTAssertFalse(log.contains(String(yes.dropFirst(2))), "the token never reaches the journal")
     }
 
+    func testDetachedWebsiteAskChecksOwnerMessageAndExpiry() throws {
+        runner.setEnabled(true)
+        XCTAssertTrue(transport.wait { $0.contains { $0.method == "getUpdates" } })
+        let website = TelegramBotAsk(kind: TelegramBotConfirm.website, title: "Connect to example.org?", text: "example.org", action: "Allow")
+        _ = try XCTUnwrap(runner.ask(website) { self.record($0) })
+        XCTAssertTrue(waitFor { self.question() != nil })
+        let call = try XCTUnwrap(question())
+        XCTAssertEqual(call.parameters["chat_id"] as? Int64, 42)
+        XCTAssertTrue((call.parameters["text"] as? String)?.contains("example.org") == true)
+        XCTAssertEqual(buttons(call).compactMap { $0["text"] as? String }, ["✅ Allow", CoreL10n.tr("telegramBot.guest.button.deny")])
+        let yes = try XCTUnwrap(buttons(call).first?["callback_data"] as? String)
+        let message = try XCTUnwrap(questionId())
+        press(yes, from: 7, message: message, update: 50)
+        press(yes, chat: 123, message: message, update: 51)
+        press(yes, message: message + 1, update: 52)
+        XCTAssertTrue(waitFor { self.callbackAnswers().count == 2 })
+        XCTAssertTrue(recorded.isEmpty)
+        press(yes, message: message, update: 53)
+        XCTAssertTrue(waitFor { self.recorded == [true] })
+        XCTAssertTrue(waitFor { self.edits().contains { $0.contains(CoreL10n.tr("telegramBotConfirm.retry.lookup")) } })
+        let expired = try XCTUnwrap(runner.ask(website, timeout: 0.2) { self.record($0) })
+        XCTAssertTrue(waitFor { self.questionId(1) != nil })
+        let second = try XCTUnwrap(questionId(1))
+        let other = try XCTUnwrap(transport.snapshot().last { $0.method == "sendMessage" && $0.parameters["reply_markup"] != nil })
+        let late = try XCTUnwrap(buttons(other).first?["callback_data"] as? String)
+        XCTAssertNotEqual(late, yes)
+        Thread.sleep(forTimeInterval: 0.3)
+        press(late, message: second, update: 54)
+        XCTAssertTrue(waitFor { self.callbackAnswers().last == TelegramBotConfirm.expiredAnswer })
+        expired.expired()
+        XCTAssertEqual(recorded, [true])
+    }
+
     func testOnlyTheOwnerInTheOwnersChatCanAnswer() throws {
         startTurn()
         _ = runner.ask(sendAsk) { self.record($0) }

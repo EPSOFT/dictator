@@ -44,7 +44,8 @@ public enum TelegramBotConfirm {
     public static let longest: TimeInterval = 12 * 60 * 60
     public static let keep: TimeInterval = 600
     public static let earlyLimit = 256
-    public static let remoteKinds: Set<String> = ["send_message", "edit_message", "send_file", "gmail-send", "macfile"]
+    public static let website = "website"
+    public static let remoteKinds: Set<String> = ["send_message", "edit_message", "send_file", "gmail-send", "macfile", website]
     public static let footer = CoreL10n.tr("telegramBotConfirm.answer.here.or.on.the.mac.the.first")
     public static let cancel = CoreL10n.tr("telegramBotConfirm.cancel")
     public static let expiredAnswer = CoreL10n.tr("telegramBotConfirm.this.request.isn.t.waiting.any.more")
@@ -118,7 +119,7 @@ public enum TelegramBotConfirm {
         let action = ask.action.trimmingCharacters(in: .whitespacesAndNewlines)
         return ["inline_keyboard": [[
             ["text": "✅ " + String((action.isEmpty ? CoreL10n.tr("telegramBotConfirm.allow") : action).prefix(40)), "callback_data": "y:" + token, "style": "success"],
-            ["text": cancel, "callback_data": "n:" + token, "style": "danger"],
+            ["text": ask.kind == website ? CoreL10n.tr("telegramBot.guest.button.deny") : cancel, "callback_data": "n:" + token, "style": "danger"],
         ]]]
     }
 }
@@ -168,13 +169,29 @@ public final class TelegramBotRemoteAsk {
 
 public final class TelegramBotConfirmDesk {
     final class Waiting {
-        let first = TelegramBotFirstAnswer()
+        private let lock = NSLock()
+        private var decision: String?
         let done = DispatchSemaphore(value: 0)
         var handle: TelegramBotRemoteAsk?
         var mac: TelegramBotConfirm.Outcome?
-        var answer = "expired"
         var until: Date?
         var polling = true
+
+        var answer: String {
+            lock.lock()
+            defer { lock.unlock() }
+            return decision ?? "expired"
+        }
+
+        @discardableResult
+        func decide(_ answer: String) -> Bool {
+            lock.lock()
+            defer { lock.unlock() }
+            guard decision == nil else { return false }
+            decision = answer
+            done.signal()
+            return true
+        }
     }
 
     private let ask: (TelegramBotAsk, @escaping (Bool) -> Bool, @escaping () -> Void) -> TelegramBotRemoteAsk?
@@ -207,11 +224,10 @@ public final class TelegramBotConfirmDesk {
                 continue
             }
             waiting.removeValue(forKey: id)
-            guard entry.first.claim() else {
+            guard entry.decide("expired") else {
                 finished[id] = (entry.handle, moment, entry.answer)
                 continue
             }
-            entry.answer = "expired"
             finished[id] = (entry.handle, moment, "expired")
             if let handle = entry.handle {
                 lapsed.append(handle)
@@ -251,7 +267,7 @@ public final class TelegramBotConfirmDesk {
                 return (200, ["answer": "waiting"])
             }
             lock.unlock()
-            if entry.first.claim() {
+            if entry.decide("expired") {
                 entry.handle?.expired()
                 settle(id, entry, answer: "expired")
                 return (200, ["answer": "expired"])
@@ -318,14 +334,9 @@ public final class TelegramBotConfirmDesk {
             return (200, ["answer": "mac"])
         }
         let handle = ask(request, { approved in
-            guard entry.first.claim() else { return false }
-            entry.answer = approved ? "approved" : "declined"
-            entry.done.signal()
-            return true
+            return entry.decide(approved ? "approved" : "declined")
         }, {
-            guard entry.first.claim() else { return }
-            entry.answer = "none"
-            entry.done.signal()
+            entry.decide("none")
         })
         lock.lock()
         entry.handle = handle
@@ -355,12 +366,8 @@ public final class TelegramBotConfirmDesk {
             let polling = entry.polling
             lock.unlock()
             handle?.report(report)
-            if entry.first.claim() {
-                entry.answer = "mac"
-                entry.done.signal()
-                if !polling {
-                    settle(id, entry, answer: "mac")
-                }
+            if entry.decide("mac"), !polling {
+                settle(id, entry, answer: "mac")
             }
             return (200, ["ok": true])
         }

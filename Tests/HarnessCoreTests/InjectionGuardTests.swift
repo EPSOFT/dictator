@@ -197,6 +197,36 @@ final class InjectionGuardTests: XCTestCase {
         XCTAssertFalse(InjectionGuard.covers("github.com", "evilgithub.com"))
     }
 
+    func testWebsiteApprovalUsesOnlyThePrivateBotOriginAndResumesAllowedConnections() {
+        let bot = TelegramBotRunner.chat
+        let (guardian, asked) = makeGuard { _ in true }
+        for chat in [bot, "local"] {
+            guardian.noteOutside(chat, privateData: true, because: "telegram/read_messages")
+        }
+        XCTAssertTrue(guardian.egress(host: "first.example", port: 443, dns: false, running: [bot]))
+        XCTAssertEqual(asked().last?.botWebsite, true)
+        XCTAssertTrue(guardian.egress(host: "second.example", port: 443, dns: false, running: ["local", bot]))
+        XCTAssertEqual(asked().last?.botWebsite, false)
+        guardian.openWindow(bot)
+        let ambiguous = EgressProcess(window: InjectionGuard.ambiguousWindow, live: true)
+        XCTAssertTrue(guardian.egress(host: "ambiguous.example", port: 443, dns: false, running: ["local", bot], process: ambiguous))
+        XCTAssertEqual(asked().last?.botWebsite, false)
+        let request = body(["url": "https://third.example/page", "bot_website": true])
+        XCTAssertNil(guardian.check(session: "local", chat: bot, service: "web", tool: "web_fetch", body: request))
+        XCTAssertEqual(asked().last?.botWebsite, false)
+        let caller = ActiveCaller(session: bot, chat: bot)
+        XCTAssertFalse(caller.ownsBotRequest(running: [bot, "other"]))
+        XCTAssertFalse(ActiveCaller(session: bot, chat: bot, ambiguous: true).ownsBotRequest(running: [bot]))
+        XCTAssertTrue(ActiveCaller(session: bot, chat: bot, exact: true).ownsBotRequest(running: [bot, "other"]))
+        XCTAssertNil(guardian.check(session: bot, chat: bot, service: "web", tool: "web_fetch", body: request, botWebsite: caller.ownsBotRequest(running: [bot])))
+        XCTAssertEqual(asked().last?.botWebsite, true)
+        let allowed = expectation(description: "DNS grant recorded")
+        guardian.log = { if $0.contains("allowed") && $0.contains("dns.example") { allowed.fulfill() } }
+        XCTAssertFalse(guardian.egress(host: "dns.example", port: 53, dns: true, running: [bot]))
+        wait(for: [allowed], timeout: 3)
+        XCTAssertTrue(guardian.egress(host: "dns.example", port: 53, dns: true, running: [bot]))
+    }
+
     func testTheVMBlocksHermesModelCatalogWithoutAskingInEverySession() {
         let sessions = ["chat", "custom-agent-2-99", "hook-3-12345", "custom-agent-2-99-hook-3-12345"]
         let (guardian, asked) = makeGuard { _ in true }

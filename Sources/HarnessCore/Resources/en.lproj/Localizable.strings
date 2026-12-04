@@ -310,6 +310,7 @@
 "telegramBotAPI.telegram.s.servers.answered" = "Telegram's servers answered %1$@.";
 "telegramBotAPI.telegram.sent.an.answer.dictator.couldn.t.read" = "Telegram sent an answer Dictator couldn't read.";
 "telegramBotAPI.the.file.is.bigger.than.a.bot.can" = "The file is bigger than a bot can download or send.";
+"telegramBotConfirm.retry.lookup" = "If the connection already failed, retry the request or reload the page.";
 "telegramBotConfirm.allow" = "Allow";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "Answer here or on the Mac; the first answer counts.";
 "telegramBotConfirm.approved.here" = "✅ Approved here.";
