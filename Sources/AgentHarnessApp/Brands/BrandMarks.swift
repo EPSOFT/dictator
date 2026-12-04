@@ -1,5 +1,6 @@
 import CoreGraphics
 import Foundation
+import HarnessCore
 
 struct BrandLogo {
     let title: String
@@ -52,10 +53,10 @@ enum BrandMarks {
         "youtube": "youtube"
     ]
 
-    static let fallbacks: Set<String> = [
+    static let fallbacks = Set([
         "monday", "granola", "canva", "slack", "playwright", "files", "mac-apps", "weather", "pdf", "calendar",
         "toolbox", "memory", "whisper", "tinyasr", "speech", "devkit", "browser", "search", "desktop", "telegram-miniapp"
-    ]
+    ] + MacAppPlugin.allCases.map(\.rawValue))
 
     static func logo(for id: String) -> BrandLogo? {
         slugs[id].flatMap { BrandLogos.all[$0] }

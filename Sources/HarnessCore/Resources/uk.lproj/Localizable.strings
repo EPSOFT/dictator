@@ -2323,3 +2323,15 @@
 "telegramBotDesign.done.undo" = "Крок назад.";
 "telegramBotDesign.done.redo" = "Крок уперед.";
 "telegramBotDesign.done.original" = "Початковий вигляд відновлено.";
+"service.macreminders.name" = "Нагадування";
+"service.macreminders.summary" = "Знаходьте нагадування й керуйте завданнями з терміном на цьому Mac.";
+"macApp.connect" = "Відкрийте Dictator → Плагіни → %1$@ → Під’єднати.";
+"macApp.disconnect" = "Від’єднайте %1$@ у розділі «Плагіни» Dictator.";
+"macApp.denied" = "Дозвольте Dictator доступ до %1$@ у розділі «Приватність і безпека».";
+"macApp.connected" = "Під’єднано до %1$@ на цьому Mac.";
+"macApp.invalid" = "Перевірте значення %1$@ за схемою інструмента й повторіть спробу.";
+"macApp.changed" = "Об’єкт змінився. Прочитайте його ще раз перед запитом на зміну.";
+"macApp.unavailable" = "Об’єкт недоступний.";
+"macApp.reminders_create" = "Створити це нагадування?";
+"macApp.reminders_update" = "Змінити це нагадування?";
+"macApp.reminders_delete" = "Видалити це нагадування?";

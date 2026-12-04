@@ -31,6 +31,8 @@ final class HarnessController {
     private(set) var isLocalModel = false
     private(set) var usesChatGPTPlan = false
     private(set) var chatGPTAccount: String?
+    private(set) var macAppStatuses: [MacAppPlugin: MacAppStatus] = [:]
+    private(set) var pendingMacApps: Set<MacAppPlugin> = []
     private(set) var macCalendarStatus: MacCalendarStatus = .disconnected
     private(set) var macCalendarPending = false
     private(set) var preferGoogleCalendar = false
@@ -1422,12 +1424,37 @@ final class HarnessController {
     func refreshMacCalendar() {
         guard let harness else { return }
         macCalendarQueue.async {
+            let apps = Dictionary(uniqueKeysWithValues: MacAppPlugin.allCases.map { ($0, harness.macAppStatus($0)) })
             let status = harness.macCalendar.status
             let preferred = harness.integrations.preferGoogleCalendar
             DispatchQueue.main.async {
+                self.update(\.macAppStatuses, apps)
                 self.update(\.macCalendarStatus, status)
                 self.update(\.preferGoogleCalendar, preferred)
             }
+        }
+    }
+
+    func connectMacApp(_ app: MacAppPlugin) {
+        guard let harness, pendingMacApps.insert(app).inserted else { return }
+        harness.connectMacApp(app) { error in
+            DispatchQueue.main.async {
+                self.pendingMacApps.remove(app)
+                if let error { self.message = error.localizedDescription }
+                self.refreshMacCalendar()
+            }
+        }
+    }
+
+    func disconnectMacApp(_ app: MacAppPlugin) {
+        harness?.integrations.setMacAppEnabled(app, false)
+        refreshMacCalendar()
+    }
+
+    func openMacAppPrivacy(_ app: MacAppPlugin) {
+        harness?.integrations.setMacAppEnabled(app, true)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_\(app.privacyPane)") {
+            NSWorkspace.shared.open(url)
         }
     }
 

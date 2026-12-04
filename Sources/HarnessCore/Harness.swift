@@ -100,6 +100,16 @@ public final class Harness {
     public lazy var chatGPTSignIn = ChatGPTSignIn(account: chatGPT) { url in Harness.open(url) }
     public let gmail: GoogleAccount
     public lazy var gmailSignIn = GoogleSignIn(account: gmail) { url in Harness.open(url) }
+    private(set) var macApps: [MacAppPlugin: MacAppTools] = [:]
+
+    public func macAppStatus(_ plugin: MacAppPlugin) -> MacAppStatus { macApps[plugin]?.status ?? .disconnected }
+
+    public func connectMacApp(_ plugin: MacAppPlugin, completion: @escaping (Error?) -> Void) {
+        guard let service = macApps[plugin]?.service else { completion(HarnessFailure(plugin.connectMessage)); return }
+        integrations.setMacAppEnabled(plugin, true)
+        if service.permission.access == .granted { completion(nil) } else { service.permission.requestAccess(completion) }
+    }
+
     public private(set) var macCalendar: MacCalendarTools!
     public let googleCalendar: GoogleAccount
     public let calendarSignIn: GoogleSignIn
@@ -278,8 +288,12 @@ public final class Harness {
         deepMemory.redact = { [vault] text in
             String(decoding: vault.redact(Data(text.utf8)), as: UTF8.self)
         }
+        let nativeServices: [MacAppService] = [MacReminderTools(store: EventKitReminderStore())]
         let calendarStore = EventKitCalendarStore()
-        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
+        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macAppAuthorized: { plugin in nativeServices.first { $0.plugin == plugin }?.permission.access == .granted }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
+        for service in nativeServices {
+            macApps[service.plugin] = MacAppTools(service: service, connection: { [weak self] in self?.integrations.macAppConnection(service.plugin) }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
+        }
         macCalendar = MacCalendarTools(store: calendarStore, enabledAt: { [weak self] in self?.integrations.macCalendarConnection }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
         macMCP = MacMCPServers(url: paths.root.appendingPathComponent("mcp.json"), journal: journal, tokens: MCPTokenStore(secrets: secrets))
         macMCP.addBuiltIns()
@@ -1234,6 +1248,9 @@ public final class Harness {
     public func installIntegration(id: String) -> Result<Void, HarnessFailure> {
         guard let plugin = integrations.find(id) else {
             return .failure(HarnessFailure("no plugin \(id)"))
+        }
+        if let app = MacAppPlugin(rawValue: plugin.id) {
+            return macAppStatus(app) == .connected ? .success(()) : .failure(HarnessFailure(app.connectMessage))
         }
         if plugin.id == "maccalendar" {
             return macCalendar.connected ? .success(()) : .failure(HarnessFailure("Open Dictator → Plugins → Calendar → Connect."))

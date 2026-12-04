@@ -7,7 +7,7 @@ extension HarnessController {
         guard let store = harness?.integrations else { return }
         integrations = store.all
         installedIntegrations = Dictionary(uniqueKeysWithValues: integrations.compactMap { plugin in
-            guard !["maccalendar", "googlecalendar"].contains(plugin.id) else { return nil }
+            guard MacAppPlugin(rawValue: plugin.id) == nil, !["maccalendar", "googlecalendar"].contains(plugin.id) else { return nil }
             return store.installedAt(plugin.id).map { (plugin.id, $0) }
         })
     }

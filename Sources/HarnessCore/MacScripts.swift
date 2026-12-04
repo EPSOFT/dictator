@@ -61,7 +61,6 @@ public struct MacScript {
         switch name {
         case "show_notification": return CoreL10n.tr("macScript.show_notification.description")
         case "set_volume": return CoreL10n.tr("macScript.set_volume.description")
-        case "add_reminder": return CoreL10n.tr("macScript.add_reminder.description")
         case "create_note": return CoreL10n.tr("macScript.create_note.description")
         case "today_events": return CoreL10n.tr("macScript.today_events.description")
         case "open_link": return CoreL10n.tr("macScript.open_link.description")
@@ -150,24 +149,6 @@ public enum MacScripts {
             on run argv
                 set volume output volume ((item 1 of argv) as integer)
                 return "volume " & (item 1 of argv)
-            end run
-            """
-        ),
-        MacScript(
-            name: "add_reminder",
-            title: CoreL10n.tr("macScripts.add.a.reminder"),
-            description: "Add a reminder to the user's default list in Reminders.",
-            parameters: [
-                MacScriptParameter(name: "title", description: "What to remember.", kind: .text(maxLength: 200), required: true),
-                MacScriptParameter(name: "notes", description: "Optional details.", kind: .text(maxLength: 1000), required: false)
-            ],
-            defaultRule: "confirm",
-            source: """
-            on run argv
-                tell application "Reminders"
-                    make new reminder with properties {name:(item 1 of argv), body:(item 2 of argv)}
-                end tell
-                return "added"
             end run
             """
         ),

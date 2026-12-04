@@ -2323,3 +2323,15 @@
 "telegramBotDesign.done.undo" = "Un paso atrás.";
 "telegramBotDesign.done.redo" = "Un paso adelante.";
 "telegramBotDesign.done.original" = "De vuelta al original.";
+"service.macreminders.name" = "Recordatorios";
+"service.macreminders.summary" = "Busca y gestiona recordatorios y tareas con fecha en este Mac.";
+"macApp.connect" = "Abre Dictator → Plugins → %1$@ → Conectar.";
+"macApp.disconnect" = "Desconecta %1$@ en Dictator → Plugins.";
+"macApp.denied" = "Permite que Dictator acceda a %1$@ en Privacidad y seguridad.";
+"macApp.connected" = "Conectado a %1$@ en este Mac.";
+"macApp.invalid" = "Revisa el valor de %1$@ según el esquema de la herramienta e inténtalo de nuevo.";
+"macApp.changed" = "El elemento ha cambiado. Vuelve a leerlo antes de solicitar el cambio.";
+"macApp.unavailable" = "El elemento no está disponible.";
+"macApp.reminders_create" = "¿Crear este recordatorio?";
+"macApp.reminders_update" = "¿Modificar este recordatorio?";
+"macApp.reminders_delete" = "¿Eliminar este recordatorio?";

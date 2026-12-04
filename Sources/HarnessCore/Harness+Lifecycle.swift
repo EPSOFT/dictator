@@ -499,6 +499,7 @@ extension Harness {
             proxy.tools.register("phone", PhoneToolHandler(calls: phoneCalls) { [weak self] confirmation in
                 self?.confirmMacScript(confirmation) ?? false
             })
+            proxy.macApps = macApps
             proxy.macCalendar = macCalendar
             proxy.calendarTools = GoogleCalendarTools(api: GoogleCalendarAPI(account: googleCalendar), signIn: { [weak self] in
                 self?.connectGoogleCalendar() ?? .failure(HarnessFailure("Dictator is shutting down"))

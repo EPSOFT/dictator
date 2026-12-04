@@ -242,7 +242,7 @@ final class PluginToolHandler: ToolHandler {
         self.openURL = openURL
     }
 
-    static let aliases: [String: String] = ["google mail": "gmail", "email": "gmail", "mail": "gmail", "inbox": "gmail", "git hub": "github", "repo": "github", "repos": "github", "fly": "fly", "flyio": "fly", "fly io": "fly", "browser": "playwright", "chrome": "playwright", "chromium": "playwright", "web": "playwright", "files": "files", "folder": "files", "blender 3d": "blender", "3d": "blender", "pdf": "pdf", "google calendar": "googlecalendar", "gcal": "googlecalendar", "calendar": "maccalendar", "schedule": "maccalendar", "agenda": "maccalendar", "meetings": "maccalendar", "ical": "calendar", "ics": "calendar", "todo": "todoist", "todos": "todoist", "tasks": "todoist", "to do": "todoist", "forecast": "weather", "issues": "linear", "notes": "notion", "wiki": "notion", "twitter": "x", "tweets": "x", "x twitter": "x", "bsky": "bluesky", "blue sky": "bluesky", "masto": "mastodon", "fediverse": "mastodon", "subreddit": "reddit", "hn": "hackernews", "hacker news": "hackernews", "yt": "youtube", "you tube": "youtube"]
+    static let aliases: [String: String] = ["reminders": "macreminders", "google mail": "gmail", "email": "gmail", "mail": "gmail", "inbox": "gmail", "git hub": "github", "repo": "github", "repos": "github", "fly": "fly", "flyio": "fly", "fly io": "fly", "browser": "playwright", "chrome": "playwright", "chromium": "playwright", "web": "playwright", "files": "files", "folder": "files", "blender 3d": "blender", "3d": "blender", "pdf": "pdf", "google calendar": "googlecalendar", "gcal": "googlecalendar", "calendar": "maccalendar", "schedule": "maccalendar", "agenda": "maccalendar", "meetings": "maccalendar", "ical": "calendar", "ics": "calendar", "todo": "todoist", "todos": "todoist", "tasks": "todoist", "to do": "todoist", "forecast": "weather", "issues": "linear", "notes": "notion", "wiki": "notion", "twitter": "x", "tweets": "x", "x twitter": "x", "bsky": "bluesky", "blue sky": "bluesky", "masto": "mastodon", "fediverse": "mastodon", "subreddit": "reddit", "hn": "hackernews", "hacker news": "hackernews", "yt": "youtube", "you tube": "youtube"]
 
     static let stopWords: Set<String> = ["my", "the", "a", "an", "to", "connect", "use", "with", "account", "app", "please", "hook", "up", "set", "setup", "plugin", "integration", "and"]
 
@@ -321,6 +321,7 @@ final class PluginToolHandler: ToolHandler {
                 ["id": saved.id, "kind": "app", "name": saved.name, "next": "The \(saved.name) sign-in page opened in the user's browser on the Mac. Tell them in one line to approve access there. Then call mcp__macmcp__list_mac_tools: its tools appear under server \(saved.id). No keys are needed."]
             }
         }
+        if let app = MacAppPlugin(rawValue: id) { return connectApp(app) }
         if id == "googlecalendar" || id == "maccalendar" {
             return connectCalendar(id)
         }
@@ -364,6 +365,11 @@ final class PluginToolHandler: ToolHandler {
         return .ok(result)
     }
 
+    private func connectApp(_ app: MacAppPlugin) -> ToolReply {
+        let connected = integrations.installedAt(app.rawValue) != nil
+        return .ok(["id": app.rawValue, "kind": "mac", "name": app.name, "connected": connected, "next": connected ? "Use mcp__macmcp__list_mac_tools and call_mac_tool." : app.connectMessage])
+    }
+
     private func connectCalendar(_ id: String) -> ToolReply {
         if id == "maccalendar" {
             let connected = integrations.installedAt(id) != nil
@@ -383,7 +389,7 @@ final class PluginToolHandler: ToolHandler {
         case "list_plugins":
             let plugins = integrations.all.map { plugin in
                 var entry = plugin.json(installed: integrations.installedAt(plugin.id), storedSecrets: stored)
-                if plugin.id == "maccalendar" { entry["kind"] = "mac" }
+                if plugin.id == "maccalendar" || MacAppPlugin(rawValue: plugin.id) != nil { entry["kind"] = "mac" }
                 if plugin.id == "googlecalendar" {
                     entry["kind"] = "google"
                     entry["installed"] = calendar()?.api.account.isSignedIn ?? false
@@ -396,6 +402,7 @@ final class PluginToolHandler: ToolHandler {
             }
             return .ok(result)
         case "install_plugin":
+            if let app = MacAppPlugin(rawValue: id) { return connectApp(app) }
             if id == "googlecalendar" || id == "maccalendar" { return connectCalendar(id) }
             guard let plugin = integrations.find(id) else {
                 if let server = macMCP()?.availablePresets.first(where: { $0.id == id }) {
@@ -409,6 +416,7 @@ final class PluginToolHandler: ToolHandler {
             journal.log("integrations", "installing \(plugin.id) in the VM")
             return .ok(result)
         case "plugin_installed":
+            if let app = MacAppPlugin(rawValue: id) { return .fail(app.connectMessage) }
             guard id != "maccalendar" else { return .fail("Open Dictator → Plugins → Calendar → Connect.") }
             guard id != "googlecalendar" else { return .fail("Only Google sign-in can connect Google Calendar.") }
             guard integrations.find(id) != nil else {
@@ -437,6 +445,7 @@ final class PluginToolHandler: ToolHandler {
             }
             return .fail("no plugin \(id); call list_plugins")
         case "remove_plugin":
+            if let app = MacAppPlugin(rawValue: id) { return .fail(CoreL10n.tr("macApp.disconnect", app.name)) }
             if id == "maccalendar" { return .fail("Disconnect Calendar in Dictator → Plugins.") }
             if id == "googlecalendar" { return .fail("Disconnect Google Calendar in Dictator → Plugins.") }
             let removed = integrations.remove(id)
@@ -467,8 +476,11 @@ final class MacMCPToolHandler: ToolHandler {
 
     private let calendar: () -> CalendarToolBackend?
 
-    init(servers: MacMCPServers, calendar: @escaping () -> CalendarToolBackend? = { nil }) {
+    private let apps: () -> [MacAppPlugin: MacAppTools]
+
+    init(servers: MacMCPServers, apps: @escaping () -> [MacAppPlugin: MacAppTools] = { [:] }, calendar: @escaping () -> CalendarToolBackend? = { nil }) {
         self.servers = servers
+        self.apps = apps
         self.calendar = calendar
     }
 
@@ -493,6 +505,8 @@ final class MacMCPToolHandler: ToolHandler {
         switch tool {
         case "list_mac_tools":
             var catalog = servers.catalog()
+            let native = apps()
+            catalog += MacAppPlugin.allCases.compactMap { native[$0]?.catalogEntry }
             if let entry = calendar()?.catalogEntry {
                 catalog.append(entry)
             }
@@ -508,6 +522,10 @@ final class MacMCPToolHandler: ToolHandler {
                 return .fail("expected {server, tool, arguments}")
             }
             let input = arguments["arguments"] as? [String: Any] ?? [:]
+            if let app = MacAppPlugin(rawValue: server) {
+                guard arguments["arguments"] == nil || arguments["arguments"] is [String: Any] else { return .fail(MacToolField.invalid("arguments").message) }
+                return apps()[app]?.call(name, ToolArguments(input)) ?? .fail(app.connectMessage)
+            }
             if server == GoogleCalendarTools.serverID {
                 return calendar()?.call(name, ToolArguments(input)) ?? .fail("Open Dictator → Plugins → Calendar → Connect.")
             }

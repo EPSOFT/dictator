@@ -56,8 +56,14 @@ final class LocalizationTests: XCTestCase {
                 }
             }
         }
+    }
+
+    func testEveryUsageDescriptionIsLocalized() throws {
         let base = try strings(directory("AgentHarnessApp", "en").appendingPathComponent("InfoPlist.strings"))
-        XCTAssertEqual(base.count, 5)
+        let info = try XCTUnwrap(PropertyListSerialization.propertyList(from: Data(contentsOf: package.appendingPathComponent("App/Info.plist")), format: nil) as? [String: Any])
+        let descriptions = info.compactMapValues { $0 as? String }.filter { $0.key.hasSuffix("UsageDescription") }
+        XCTAssertEqual(base, descriptions)
+        XCTAssertNotNil(base["NSRemindersFullAccessUsageDescription"])
         XCTAssertNotNil(base["NSCalendarsFullAccessUsageDescription"])
         for language in languages {
             let translated = try strings(directory("AgentHarnessApp", language).appendingPathComponent("InfoPlist.strings"))

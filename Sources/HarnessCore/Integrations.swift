@@ -42,6 +42,7 @@ public final class Integrations {
         var custom: [HarnessIntegration] = []
         var installed: [String: Date] = [:]
         var declined: [String]?
+        var macAppConnections: [String: Date]?
         var macCalendarConnection: Date?
         var preferGoogleCalendar: Bool?
     }
@@ -55,11 +56,13 @@ public final class Integrations {
     private(set) var loads = 0
     public var onChange: (() -> Void)?
     private let googleConfigured: () -> Bool
+    private let macAppAuthorized: (MacAppPlugin) -> Bool
     private let macCalendarAuthorized: () -> Bool
     private let calendarConnectedAt: () -> Date?
 
-    public init(url: URL?, journal: Journal, googleConfigured: @escaping () -> Bool = { false }, macCalendarAuthorized: @escaping () -> Bool = { false }, calendarConnectedAt: @escaping () -> Date? = { nil }) {
+    public init(url: URL?, journal: Journal, googleConfigured: @escaping () -> Bool = { false }, macAppAuthorized: @escaping (MacAppPlugin) -> Bool = { _ in false }, macCalendarAuthorized: @escaping () -> Bool = { false }, calendarConnectedAt: @escaping () -> Date? = { nil }) {
         self.googleConfigured = googleConfigured
+        self.macAppAuthorized = macAppAuthorized
         self.macCalendarAuthorized = macCalendarAuthorized
         self.calendarConnectedAt = calendarConnectedAt
         self.url = url
@@ -178,10 +181,25 @@ public final class Integrations {
 
     public func installedAt(_ id: String) -> Date? {
         if id == "googlecalendar" { return googleConfigured() ? calendarConnectedAt() : nil }
+        if let plugin = MacAppPlugin(rawValue: id) { return macAppAuthorized(plugin) ? macAppConnection(plugin) : nil }
         if id == "maccalendar" { return macCalendarAuthorized() ? macCalendarConnection : nil }
         lock.lock()
         defer { lock.unlock() }
         return stored.installed[id]
+    }
+
+    func macAppConnection(_ plugin: MacAppPlugin) -> Date? {
+        lock.withLock { stored.macAppConnections?[plugin.rawValue] }
+    }
+
+    public func setMacAppEnabled(_ plugin: MacAppPlugin, _ enabled: Bool) {
+        lock.withLock {
+            var connections = stored.macAppConnections ?? [:]
+            connections[plugin.rawValue] = enabled ? connections[plugin.rawValue] ?? Date() : nil
+            stored.macAppConnections = connections
+            saveLocked()
+        }
+        onChange?()
     }
 
     var macCalendarConnection: Date? {

@@ -2323,3 +2323,15 @@
 "telegramBotDesign.done.undo" = "یک گام به عقب.";
 "telegramBotDesign.done.redo" = "یک گام به جلو.";
 "telegramBotDesign.done.original" = "به نسخهٔ اصلی برگشت.";
+"service.macreminders.name" = "یادآورها";
+"service.macreminders.summary" = "یادآورها و کارهای تاریخ‌دار را در این مک پیدا و مدیریت کنید.";
+"macApp.connect" = "در Dictator به افزونه‌ها ← %1$@ ← اتصال بروید.";
+"macApp.disconnect" = "اتصال %1$@ را در بخش افزونه‌های Dictator قطع کنید.";
+"macApp.denied" = "در حریم خصوصی و امنیت، به Dictator اجازهٔ دسترسی به %1$@ بدهید.";
+"macApp.connected" = "به %1$@ در این مک متصل است.";
+"macApp.invalid" = "مقدار %1$@ را با ساختار ابزار مطابقت دهید و دوباره تلاش کنید.";
+"macApp.changed" = "این مورد تغییر کرده است. پیش از درخواست تغییر، آن را دوباره بخوانید.";
+"macApp.unavailable" = "این مورد در دسترس نیست.";
+"macApp.reminders_create" = "این یادآور ایجاد شود؟";
+"macApp.reminders_update" = "این یادآور تغییر کند؟";
+"macApp.reminders_delete" = "این یادآور حذف شود؟";

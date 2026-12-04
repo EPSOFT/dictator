@@ -2323,3 +2323,15 @@
 "telegramBotDesign.done.undo" = "Un passo indietro.";
 "telegramBotDesign.done.redo" = "Un passo avanti.";
 "telegramBotDesign.done.original" = "Di nuovo all’originale.";
+"service.macreminders.name" = "Promemoria";
+"service.macreminders.summary" = "Trova e gestisci promemoria e attività con scadenza su questo Mac.";
+"macApp.connect" = "Apri Dictator → Plugin → %1$@ → Collega.";
+"macApp.disconnect" = "Scollega %1$@ in Dictator → Plugin.";
+"macApp.denied" = "Consenti a Dictator di accedere a %1$@ in Privacy e sicurezza.";
+"macApp.connected" = "Collegato a %1$@ su questo Mac.";
+"macApp.invalid" = "Verifica il valore di %1$@ nello schema dello strumento e riprova.";
+"macApp.changed" = "L’elemento è cambiato. Rileggilo prima di richiedere la modifica.";
+"macApp.unavailable" = "L’elemento non è disponibile.";
+"macApp.reminders_create" = "Creare questo promemoria?";
+"macApp.reminders_update" = "Modificare questo promemoria?";
+"macApp.reminders_delete" = "Eliminare questo promemoria?";

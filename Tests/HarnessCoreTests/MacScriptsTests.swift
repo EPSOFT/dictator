@@ -40,8 +40,7 @@ final class MacScriptsTests: XCTestCase {
         let notification = MacScripts.script(named: "show_notification")!
         XCTAssertEqual(notification.arguments(from: ["title": String(repeating: "a", count: 81), "text": "x"]), .failure(.invalid("title is longer than 80 characters")))
         XCTAssertEqual(notification.arguments(from: ["title": 5, "text": "x"]), .failure(.invalid("title must be text")))
-        let reminder = MacScripts.script(named: "add_reminder")!
-        XCTAssertEqual(reminder.arguments(from: ["title": "Buy milk"]), .success(["Buy milk", ""]))
+        XCTAssertNil(MacScripts.script(named: "add_reminder"))
     }
 
     func testAllowedScriptRunsWithoutAsking() {
@@ -53,14 +52,14 @@ final class MacScriptsTests: XCTestCase {
 
     func testConfirmedScriptAsksWithTheExactValues() {
         let (declining, executor, asked) = broker(MacPermissions())
-        XCTAssertEqual(declining.perform(name: "add_reminder", paramsJSON: params(["title": "Call mom", "notes": "Sunday"])), .failure(.declined))
+        let input = params(["url": "https://telegram.org/faq"])
+        XCTAssertEqual(declining.perform(name: "open_link", paramsJSON: input), .failure(.declined))
         XCTAssertTrue(executor.calls.isEmpty)
-        XCTAssertEqual(asked().first?.title, "Add a reminder")
-        XCTAssertEqual(asked().first?.text, "Add a reminder to the user's default list in Reminders.\ntitle: Call mom\nnotes: Sunday")
+        XCTAssertTrue(asked().first?.text.contains("https://telegram.org/faq") == true)
 
         let (approving, approvedExecutor, _) = broker(MacPermissions(), approve: true)
-        XCTAssertEqual(approving.perform(name: "add_reminder", paramsJSON: params(["title": "Call mom"])), .success("done"))
-        XCTAssertEqual(approvedExecutor.calls.map(\.1), [["Call mom", ""]])
+        XCTAssertEqual(approving.perform(name: "open_link", paramsJSON: input), .success("done"))
+        XCTAssertEqual(approvedExecutor.calls.map(\.1), [["https://telegram.org/faq"]])
     }
 
     func testDeniedDisabledUnknownAndBrokenPolicyNeverRun() {

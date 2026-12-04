@@ -117,7 +117,7 @@ final class IntegrationsTests: XCTestCase {
         XCTAssertEqual((json["secrets"] as? [[String: Any]])?.first?["stored"] as? Bool, true)
         XCTAssertTrue(reloaded.remove("coda"))
         XCTAssertNil(Integrations(url: url, journal: Journal(url: nil)).find("coda"))
-        XCTAssertEqual(Set(reloaded.all.map(\.id)), ["pdf", "gmail", "github", "slack", "vercel", "render", "railway", "fly", "supabase", "tunnel", "notion", "linear", "calendar", "maccalendar", "todoist", "weather", "x", "bluesky", "mastodon", "reddit", "youtube", "discord", "hackernews", "telegram-miniapp"])
+        XCTAssertEqual(Set(reloaded.all.map(\.id)), ["pdf", "gmail", "github", "slack", "vercel", "render", "railway", "fly", "supabase", "tunnel", "notion", "linear", "calendar", "maccalendar", "macreminders", "todoist", "weather", "x", "bluesky", "mastodon", "reddit", "youtube", "discord", "hackernews", "telegram-miniapp"])
     }
 
     func testAnExistingCustomCalendarCannotDuplicateTheBuiltInConnection() throws {

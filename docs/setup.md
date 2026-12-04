@@ -150,8 +150,8 @@ and leaves other destination files intact.
    Dictator discards an unsaved provider key when you leave the Model page or close Settings.
 4. For voice messages, install Whisper in Agent Harness → Plugins. Plugins install in a maintenance boot with NAT,
    even when internet access is off.
-5. The first time an Ask me script runs, macOS asks whether Agent Harness may control that app (Reminders, Notes,
-   Calendar).
+5. Connect Calendar and Reminders individually in Dictator → Plugins. Allow full access in the macOS prompt.
+   Dictator asks before each change to an event or reminder.
 
 The app starts the agent automatically at launch once it is paired and set up.
 Choosing Stop cancels automatic recovery for the current run. Starting the agent again enables recovery for the new run.

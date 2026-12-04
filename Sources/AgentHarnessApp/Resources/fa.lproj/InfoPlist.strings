@@ -3,3 +3,4 @@
 "NSSpeechRecognitionUsageDescription" = "Dictator گفتارنویسی و گفتار فایل‌های صوتی و ویدیویی را که با دستیار به اشتراک می‌گذارید روی این Mac به متن تبدیل می‌کند.";
 "NSAccessibilityUsageDescription" = "Dictator از دسترس‌پذیری برای تشخیص میانبر گفتارنویسی در هر برنامه و جای‌گذاری واژه‌های شما استفاده می‌کند.";
 "NSCalendarsFullAccessUsageDescription" = "Dictator برای نمایش برنامه و یافتن زمان آزاد، رویدادها را می‌خواند. پیش از ایجاد، تغییر یا حذف رویداد از شما اجازه می‌گیرد.";
+"NSRemindersFullAccessUsageDescription" = "Dictator یادآورهای شما را می‌خواند و پیش از ایجاد، تغییر یا حذف آنها اجازه می‌گیرد.";
