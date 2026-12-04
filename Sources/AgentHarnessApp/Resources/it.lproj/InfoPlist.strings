@@ -4,3 +4,4 @@
 "NSAccessibilityUsageDescription" = "Dictator usa Accessibilità per rilevare l’abbreviazione di dettatura in ogni app e incollare le tue parole.";
 "NSCalendarsFullAccessUsageDescription" = "Dictator legge gli eventi per mostrare gli impegni e trovare tempo libero. Chiede conferma prima di creare, modificare o eliminare un evento.";
 "NSRemindersFullAccessUsageDescription" = "Dictator legge i tuoi promemoria e chiede conferma prima di crearli, modificarli o eliminarli.";
+"NSContactsUsageDescription" = "Dictator cerca contatti e gruppi e chiede conferma prima di creare, modificare o eliminare un contatto.";

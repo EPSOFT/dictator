@@ -2,6 +2,7 @@ import Foundation
 
 public enum MacAppPlugin: String, CaseIterable {
     case reminders = "macreminders"
+    case contacts = "maccontacts"
 
     public var name: String {
         let key = "service.\(rawValue).name"
@@ -12,6 +13,7 @@ public enum MacAppPlugin: String, CaseIterable {
     public var privacyPane: String {
         switch self {
         case .reminders: return "Reminders"
+        case .contacts: return "Contacts"
         }
     }
 }

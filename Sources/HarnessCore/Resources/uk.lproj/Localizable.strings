@@ -2337,3 +2337,8 @@
 "macApp.reminders_delete" = "Видалити це нагадування?";
 "calendar.search.google" = "Для пошуку в Google Календарі вкажіть calendar_id. Для пошуку в усіх календарях одночасно використовуйте Календар Mac.";
 "calendar.schedule.google" = "Щоб змінити сповіщення або правила повторення, використовуйте підключення до Календаря Mac.";
+"service.maccontacts.name" = "Контакти";
+"service.maccontacts.summary" = "Знаходьте людей і групи та керуйте картками контактів на цьому Mac.";
+"macApp.contacts_create" = "Створити цей контакт?";
+"macApp.contacts_update" = "Змінити цей контакт?";
+"macApp.contacts_delete" = "Видалити цей контакт?";

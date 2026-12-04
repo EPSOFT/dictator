@@ -64,6 +64,7 @@ final class LocalizationTests: XCTestCase {
         let descriptions = info.compactMapValues { $0 as? String }.filter { $0.key.hasSuffix("UsageDescription") }
         XCTAssertEqual(base, descriptions)
         XCTAssertNotNil(base["NSRemindersFullAccessUsageDescription"])
+        XCTAssertNotNil(base["NSContactsUsageDescription"])
         XCTAssertNotNil(base["NSCalendarsFullAccessUsageDescription"])
         for language in languages {
             let translated = try strings(directory("AgentHarnessApp", language).appendingPathComponent("InfoPlist.strings"))

@@ -4,3 +4,4 @@
 "NSAccessibilityUsageDescription" = "Dictator از دسترس‌پذیری برای تشخیص میانبر گفتارنویسی در هر برنامه و جای‌گذاری واژه‌های شما استفاده می‌کند.";
 "NSCalendarsFullAccessUsageDescription" = "Dictator برای نمایش برنامه و یافتن زمان آزاد، رویدادها را می‌خواند. پیش از ایجاد، تغییر یا حذف رویداد از شما اجازه می‌گیرد.";
 "NSRemindersFullAccessUsageDescription" = "Dictator یادآورهای شما را می‌خواند و پیش از ایجاد، تغییر یا حذف آنها اجازه می‌گیرد.";
+"NSContactsUsageDescription" = "Dictator مخاطبان و گروه‌ها را جست‌وجو می‌کند و پیش از ایجاد، تغییر یا حذف مخاطب اجازه می‌گیرد.";

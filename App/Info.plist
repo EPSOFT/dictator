@@ -59,6 +59,8 @@
 	<true/>
 	<key>NSRemindersFullAccessUsageDescription</key>
 	<string>Dictator reads your reminders and asks before creating, changing or deleting one.</string>
+	<key>NSContactsUsageDescription</key>
+	<string>Dictator searches contacts and groups and asks before creating, changing or deleting a contact.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Dictator reads events to show your schedule and find free time. It asks you before creating, changing, or deleting an event.</string>
 	<key>NSAppleEventsUsageDescription</key>

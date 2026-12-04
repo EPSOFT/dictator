@@ -915,6 +915,7 @@ struct ServiceStyle {
         case "weather": return ServiceStyle(symbol: "cloud.sun.fill", color: NSColor(red: 0.25, green: 0.70, blue: 0.95, alpha: 1), category: .everyday)
         case "phone": return ServiceStyle(symbol: "phone.fill", color: NSColor(red: 0.20, green: 0.78, blue: 0.35, alpha: 1), category: .everyday)
         case "pdf": return ServiceStyle(symbol: "doc.richtext.fill", color: SettingsColors.rose, category: .everyday)
+        case "maccontacts": return ServiceStyle(symbol: "person.crop.rectangle.stack", color: .systemBrown, category: .productivity)
         case "macreminders": return ServiceStyle(symbol: "checklist", color: .systemOrange, category: .productivity)
         case "calendar", "maccalendar", "googlecalendar": return ServiceStyle(symbol: "calendar", color: NSColor(red: 0.26, green: 0.52, blue: 0.96, alpha: 1), category: .productivity)
         case "gmail": return ServiceStyle(symbol: "envelope.fill", color: NSColor(red: 0.92, green: 0.30, blue: 0.24, alpha: 1), category: .productivity)

@@ -288,7 +288,7 @@ public final class Harness {
         deepMemory.redact = { [vault] text in
             String(decoding: vault.redact(Data(text.utf8)), as: UTF8.self)
         }
-        let nativeServices: [MacAppService] = [MacReminderTools(store: EventKitReminderStore())]
+        let nativeServices: [MacAppService] = [MacReminderTools(store: EventKitReminderStore()), MacContactTools(store: NativeContactStore())]
         let calendarStore = EventKitCalendarStore()
         integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macAppAuthorized: { plugin in nativeServices.first { $0.plugin == plugin }?.permission.access == .granted }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
         for service in nativeServices {

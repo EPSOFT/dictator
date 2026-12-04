@@ -4,3 +4,4 @@
 "NSAccessibilityUsageDescription" = "Dictator uses Accessibility to notice your dictation shortcut in any app and paste your words.";
 "NSCalendarsFullAccessUsageDescription" = "Dictator reads events to show your schedule and find free time. It asks you before creating, changing, or deleting an event.";
 "NSRemindersFullAccessUsageDescription" = "Dictator reads your reminders and asks before creating, changing or deleting one.";
+"NSContactsUsageDescription" = "Dictator searches contacts and groups and asks before creating, changing or deleting a contact.";

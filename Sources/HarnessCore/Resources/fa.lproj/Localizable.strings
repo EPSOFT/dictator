@@ -2337,3 +2337,8 @@
 "macApp.reminders_delete" = "این یادآور حذف شود؟";
 "calendar.search.google" = "برای جست‌وجوی متن در تقویم گوگل، calendar_id را وارد کنید. برای جست‌وجو در همهٔ تقویم‌ها از تقویم مک استفاده کنید.";
 "calendar.schedule.google" = "برای تغییر هشدارها یا قواعد تکرار از اتصال تقویم مک استفاده کنید.";
+"service.maccontacts.name" = "مخاطبان";
+"service.maccontacts.summary" = "افراد و گروه‌ها را پیدا کنید و کارت‌های مخاطبان را در این مک مدیریت کنید.";
+"macApp.contacts_create" = "این مخاطب ایجاد شود؟";
+"macApp.contacts_update" = "این مخاطب تغییر کند؟";
+"macApp.contacts_delete" = "این مخاطب حذف شود؟";
