@@ -1,11 +1,11 @@
 # Building interface from plain words (maintainers)
 
-The assistant changes Telegram's interface for the user. The user says "make me a panel that shows unread mentions from work chats", "put the chat list on the right" or "the unread widget is wrong", and the change appears live after one confirmation. The user never has to know the words Loom, plugin or manifest. There are three paths:
+The assistant changes Telegram's interface for the user. The user says "make me a panel that shows unread mentions from work chats", "put the chat list on the right" or "the unread widget is wrong", and the change appears live: a screen change at once with an Undo card, an add-on after one confirmation. The user never has to know the words Loom, plugin or manifest. There are three paths:
 
 | The user wants | Path | Runs as |
 |---|---|---|
 | Something new: a panel, side panel, message or chat menu item, chat header button, chat-list badge, widget card, tab, settings page, page or window, /command, link, confirmed action or background automation | An add-on, built with the `addon_*` tools | An untrusted, source-only Loom plugin package at `.user` trust with only the permissions the user granted |
-| A change to one of Telegram's own screens or the window layout | The screen loop with the `loom_*` tools ([Telegram's own screens](#telegrams-own-screens)) | A versioned override at app trust, minus sensitive functions |
+| A change to one of Telegram's own screens or the window layout | One `change_design` call, the fast design lane ([Telegram's own screens](#telegrams-own-screens)) | A versioned override at app trust, minus sensitive functions |
 | Something shown in the AI chat: a widget, a game, a multi-file tool | The widget tools (`widget_docs`, `send_widget`, see README "Loom widgets") or an `addon_new` bubble project | The sandboxed widget profile, no grants |
 
 Everything can be undone.
@@ -106,19 +106,23 @@ Games run in message widgets, bubble projects, add-on pages and panels.
 
 ## Telegram's own screens
 
-The agent's loop, also in `GuestFiles.screenChangeGuide`:
+The agent makes one call, `mcp__harness__change_design(request, id?)`, with the user's words (`GuestFiles.screenChangeGuide`). It reads nothing first. The tool lives in Dictator (`Sources/HarnessCore/Design`) and runs on the Mac:
 
-1. `loom_read_screen(id)` once (`loom_list_screens` when the id is unknown; the window layout is `main.split`).
-2. `loom_edit_screen(id, edits: [{old, new}], request, dry_run: true)` returns the diff or errors with line numbers; `loom_render(id, edits)` shows it. Repeat until it is clean.
-3. The same call without `dry_run`: Telegram shows the confirmation card and applies the change live. `loom_write_screen` sends the whole source, only when most of the screen changes. `loom_revert_screen` undoes.
+1. Resolve the screen: `id`, or `loom_current_screen` (the key window's top screen, or the one under the floating assistant). A locked screen stops here.
+2. Read it with `loom_read_screen` (`loom_read_components` for `id: "components"`).
+3. One model call through the proxy's `harness-design` route: the user's fast model if one is set, otherwise the provider's fastest listed sibling (`DesignModel`) or the main model, at the lowest reasoning effort the model has, with at most 2,048 output tokens and a 20 s limit. The prompt is the edit rules, a cheat sheet of the prelude's layout constants and components (built from `loom_docs` and `loom_read_components` once per Telegram version and kept in `design-cheatsheet.json`), the source with line numbers and indentation as tabs, and the request. It is at most 24 KB: logic blocks of big screens are folded to `…|A-B hidden` lines, and the model may ask for them once with `{"need": [[A, B]]}`. The answer is strict JSON edits.
+4. The edits are checked on the Mac, turned into unique replacements and sent with `loom_edit_screen` (or the whole library with `loom_write_components`), which applies at once. A compile or contract error gets one retry with the error and the lines it points at.
+5. The reply has the summary, the version, `canUndo`/`canRedo` and a short diff; the agent answers in one line.
 
-- **Spacing everywhere.** Telegram's prelude declares shared layout constants: `pageInset`, `rowInset`, `headerInset`, `sectionGap`, `listRowHeight`, `cardCornerRadius`. `loom_read_components` lists them with their values. `loom_write_components` with a line such as `let pageInset = 24` (`dry_run` first) shows the user the diff on the confirmation card, writes the signed `components.loom`, and every screen that isn't locked or sensitive recompiles with it in the background and reloads in place. It is the preferred way to change spacing; redefine a prelude component only when no constant fits. `loom_revert_components` removes the file. A screen the library breaks keeps Telegram's own version.
+Undo, redo and earlier looks are Telegram actions the agent calls directly with no model: `loom_undo`, `loom_redo`, `loom_goto` (version 0 is the original) and `loom_history`. A change made from the paired bot posts a card with Undo, Redo and Original buttons that call them. The journal has a `[design]` line for each step with its time.
+
+- **Spacing everywhere.** Telegram's prelude declares shared layout constants: `pageInset`, `rowInset`, `headerInset`, `sectionGap`, `listRowHeight`, `cardCornerRadius`. `loom_read_components` lists them with their values. `change_design` with `id: "components"` edits them through `loom_write_components`. The agent may also call `loom_write_components` itself with a line such as `let pageInset = 24` (`dry_run` first), which shows the user the diff on the confirmation card. Telegram writes the signed `components.loom`, and every screen that isn't locked or sensitive recompiles with it in the background and reloads in place. It is the preferred way to change spacing; redefine a prelude component only when no constant fits. `loom_revert_components` removes the file. A screen the library breaks keeps Telegram's own version.
 
 - **Loom Developer.** While the user has the screen open in Loom Developer (Settings → Developer → Loom → Loom Developer, Screens), `loom_write_screen` and `loom_edit_screen` without `apply` write the editor's draft instead: no card, nothing changes in the app, the result has `draft: true`, and the editor shows the change at once as "Modified, not applied". `loom_read_screen` and edits then work on that draft. The user applies it with Run; pass `apply: true` only when the user asks you to apply it, and the confirmation card shows as usual. The assistant's context in Loom Developer names the open screen, the draft's path, its diff against the applied version and its issues.
 
 - **Trust.** Overrides compile and run at app trust, so a screen keeps or adds any app library function except those declared `sensitive` in `TelegramLibraries` (signing in or out, passcode, two-step verification, sessions, deleting or resetting the account, recovery phrases and keys, every payment and Stars, TON or gift transfer). Calling one fails at compile, check, merge and run time with the function's name and the reason.
 - **Locked screens.** `LocalAgentActionDispatcher.isLockedScreen` refuses sign-in, passcode, proxy, recovery, payments, Stars purchase, wallet, privacy, security, sessions, two-step verification and app update screens.
-- **Confirmation.** `loom_write_screen` and `loom_edit_screen` always show the card when they apply, even with Full Access; a draft written while the screen is open in Loom Developer applies nothing and asks nothing. After the conversation read outside content, the card shows the diff and says so. Only an untainted redo of an already approved request skips it.
+- **Applying.** A screen that isn't locked or sensitive changes at once, and the user gets the Undo card in the chat; a draft written while the screen is open in Loom Developer applies nothing. After the conversation read outside content, Dictator asks the user before `change_design` runs and passes that mark on to Telegram. Lockdown turns off `change_design` and every screen-changing action, and conversations started by incoming messages can't use them.
 - **Versions.** Each change keeps the request (in English), the version it was made for (flavour, build, Loom revision, ABI, screen hash) and its diff. After an app update or a screen update from the channel, Telegram merges it onto the new screen (`reapplied`). When the merge fails the change waits (`pending`) with Telegram's new screen shown, and a Dictator background task redoes it from the request: `loom_pending_changes`, `loom_read_screen`, then the write, with no second confirmation. A redo that can't be done is marked `failed`, and the user can ask to retry. `loom_version` reports the flavour, build, revision, ABI and the state of every change.
 - **Updates without an app build.** Telegram checks the `loom_macos` channel every 30 minutes, and when it becomes active after 30 minutes away. Each flavour (beta, stable, App Store, alpha) has its own signed `loom-index-<flavour>.json`, so one flavour's publish never hides another's. Release builds keep the user's changes in a signed override folder that reloads live.
 - **Scrolling.** Screens, add-ons and widgets scroll with Loom's one trackpad path, the deceleration played on the render server. Documents have nothing to configure; `.loadMore` and scroll handlers work as usual.
@@ -150,7 +154,7 @@ Run them from the Telegram root. `tools/agent-harness` is the Dictator submodule
 
 `StarterTests` fails when the generated files or `telegram-tools.json` drift from the code. The running app always answers `addon_capabilities` from its own build.
 
-The soul and handbook lines in `GuestFiles` tell the assistant when to build an add-on and when to use the screen loop, to start with `addon_capabilities` and the guide, to pick defaults and ask one short question only when truly ambiguous, and never to name internals.
+The soul and handbook lines in `GuestFiles` tell the assistant when to build an add-on and when to call `change_design`, to start with `addon_capabilities` and the guide, to pick defaults and ask one short question only when truly ambiguous, and never to name internals.
 
 ## Lifecycle
 
@@ -178,7 +182,7 @@ The scenario tests drive a scripted model (`Agent`, `Script`) through the tool c
 | S01 | make me a panel that shows unread mentions from work chats | capabilities search, build, tests with mocks, day and night previews, install sheet permissions, live panel content, origin |
 | S02 | add a button to messages that translates | message menu, network host consent |
 | S03 | a widget with my Stars balance | live balance read, fixture preview and stars.read consent |
-| S04 | make the chat list denser | the add-on tools refuse Telegram's own screens; those go through the screen loop |
+| S04 | make the chat list denser | the add-on tools refuse Telegram's own screens; those go through `change_design` |
 | S05 | settings page for my work hours | settings point, typing in the preview, store writes |
 | S06 | every hour remind me about unread chats | timer automation, smoke run reads, a real notice |
 | S07 | chart of who is most active | chart from the fixture account |

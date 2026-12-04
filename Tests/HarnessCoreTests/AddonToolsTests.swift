@@ -51,27 +51,34 @@ final class AddonToolsTests: XCTestCase {
         XCTAssertTrue(soul.contains("Never click, simulate, or approve an app sheet for the user."))
     }
 
-    func testScreenChangesGoStraightToTheEditLoop() throws {
+    func testScreenChangesGoStraightToTheFastLane() throws {
         let config = HarnessConfig.default
         let guide = GuestFiles.screenChangeGuide
-        for word in ["loom_read_screen", "loom_edit_screen", "dry_run: true", "Particles(", "loom_docs(topic: \"search", "skip addon_* tools", "widget_docs", "telegram-screen skill", "move money"] {
+        for word in ["first and only call is mcp__harness__change_design(request: the user's words)", "Don't read docs, screens or skills first", "don't ask first", "Undo card", "id \"components\"", "one short line", "mcp__telegram__loom_undo(id)", "loom_redo(id)", "loom_goto(id, version: 0 for the original)", "loom_history(id)", "верни как было", "назад на шаг", "the previous version", "loom_revert_components", "telegram-screen skill", "loom_pending_changes"] {
             XCTAssertTrue(guide.contains(word), word)
+        }
+        for word in ["dry_run", "loom_read_screen(id) once", "confirms once", "loom_docs(topic"] {
+            XCTAssertFalse(guide.contains(word), word)
         }
         XCTAssertLessThan(guide.count, 1800, "the screen loop stays one short section")
         XCTAssertTrue(GuestFiles.soul(config: config).contains(guide))
         XCTAssertTrue(GuestFiles.handbook(config: config).contains("- " + guide))
-        XCTAssertFalse(GuestFiles.soul(config: config).contains("loom_check, loom_render and loom_write_screen: change as little"))
+        XCTAssertFalse(GuestFiles.soul(config: config).contains("follow the built-in screen loop"))
+        XCTAssertTrue(GuestFiles.soul(config: config).contains("is not an add-on: call mcp__harness__change_design instead"))
         let skill = try XCTUnwrap(GuestFiles.file(named: "skills/telegram-screen.md", config: config))
-        XCTAssertTrue(skill.contains("Not for changing how a screen looks"))
-        XCTAssertTrue(skill.contains("loom_edit_screen(id, edits, request, dry_run: true)"))
-        XCTAssertNotNil(GuestSkills.retired["telegram-screen"], "the shipped older copy is replaced on boot")
+        XCTAssertTrue(skill.contains("Not for changing how a screen looks; that is one call to mcp__harness__change_design"))
+        XCTAssertTrue(skill.contains("call mcp__harness__change_design(request: the user's words) once"))
+        XCTAssertFalse(skill.contains("dry_run"))
+        XCTAssertTrue(GuestSkills.retired["telegram-screen"]?.contains("cb7342020b18d2d1818cc86593e129f152190fdb0ad4033fa0019fc36ea98783") == true, "the shipped older copy is replaced on boot")
         XCTAssertFalse(guide.contains("snow"), "effects over a screen are an overlay add-on, not a screen edit")
         let effects = GuestFiles.screenEffectsGuide
-        for word in ["addon_new", "kind overlay", "screen:audio.profileplayer", "Particles(", "passes through", "never with emoji", "never tell the user to reopen"] {
+        for word in ["addon_new", "kind overlay", "screen:audio.profileplayer", "Particles(", "pass through", "never with emoji", "never tell the user to reopen"] {
             XCTAssertTrue(effects.contains(word), word)
         }
         XCTAssertTrue(GuestFiles.soul(config: config).contains(effects))
         XCTAssertTrue(GuestFiles.handbook(config: config).contains("- " + effects))
+        let change = try XCTUnwrap(ToolCatalog.harness.tools.first { $0["name"] as? String == DesignTools.changeDesign })
+        XCTAssertEqual((change["inputSchema"] as? [String: Any])?["required"] as? [String], ["request"])
         let edit = ToolCatalog.telegram.tools.first { $0["name"] as? String == "loom_edit_screen" }
         let schema = try XCTUnwrap(edit?["inputSchema"] as? [String: Any])
         XCTAssertEqual(schema["required"] as? [String], ["id", "edits"])

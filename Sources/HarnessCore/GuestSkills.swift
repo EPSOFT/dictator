@@ -49,7 +49,7 @@ enum GuestSkills {
     static let telegramScreen = """
     ---
     name: telegram-screen
-    description: Operate a Telegram screen or option that no dedicated Telegram action covers, through what VoiceOver reads (mcp__telegram__ui_snapshot, ui_press, ui_set_value, ui_scroll, ui_action, ui_focus). Use when the user asks to set or check something on screen and there is no specific action for it. Not for changing how a screen looks; that is the built-in screen loop (loom_read_screen, loom_edit_screen).
+    description: Operate a Telegram screen or option that no dedicated Telegram action covers, through what VoiceOver reads (mcp__telegram__ui_snapshot, ui_press, ui_set_value, ui_scroll, ui_action, ui_focus). Use when the user asks to set or check something on screen and there is no specific action for it. Not for changing how a screen looks; that is one call to mcp__harness__change_design.
     ---
 
     # On-screen controls
@@ -64,12 +64,12 @@ enum GuestSkills {
 
     # Changing how a screen looks
 
-    Restyling, rearranging or adding something to a screen (for example a bigger cover on the music player) is not done by pressing: loom_read_screen(id) once, loom_edit_screen(id, edits, request, dry_run: true) until the diff is right, then loom_edit_screen without dry_run. Look things up with loom_docs(topic: "search <English words>"). Snow, confetti or other effects over a screen are an overlay add-on (addon_new kind overlay), not a screen change.
+    Restyling, rearranging or adding something to a screen (for example a bigger cover on the music player) is not done by pressing and needs no reading first: call mcp__harness__change_design(request: the user's words) once. It applies at once and the user gets an Undo card; reply in one short line. Going back or forward is mcp__telegram__loom_undo, loom_redo, loom_goto (version 0 is the original) and loom_history. Snow, confetti or other effects over a screen are an overlay add-on (addon_new kind overlay), not a screen change.
     """
 
     static let retired: [String: Set<String>] = [
         "telegram-themes": ["ef5400a3051555e77bf8d10f4e5fdf78a898e2f0b4042cf2e37ffbb00483dd65"],
-        "telegram-screen": ["64baf725ded92a0e43f8ffa5574d4c9b5dca59cd76c86c312049a45b3f30472b", "99955c820f2eaadccc9ed5e9339836f89d2e00e65ec7e72b123f981943842297"],
+        "telegram-screen": ["64baf725ded92a0e43f8ffa5574d4c9b5dca59cd76c86c312049a45b3f30472b", "99955c820f2eaadccc9ed5e9339836f89d2e00e65ec7e72b123f981943842297", "cb7342020b18d2d1818cc86593e129f152190fdb0ad4033fa0019fc36ea98783"],
     ]
 
     static func file(named name: String) -> String? {
