@@ -2313,3 +2313,5 @@
 "calendar.mac.removeLocation" = "Rimuovi il luogo";
 "calendar.mac.removeDescription" = "Rimuovi la descrizione";
 "modelResponse.eventTooLarge" = "Il modello ha inviato un frammento di risposta troppo grande.";
+"injectionGuard.let.the.agent.change.a.screen" = "Consentire all’agente di cambiare l’aspetto di Telegram?";
+"injectionGuard.it.wants.to.change.a.screen" = "vuole cambiare una schermata di Telegram: %1$@";

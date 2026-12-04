@@ -203,6 +203,12 @@ public final class ModelEffortStore {
         fetchedAt[provider] = now
     }
 
+    public func listed(provider: String) -> Set<String>? {
+        lock.lock()
+        defer { lock.unlock() }
+        return byProvider[provider].map { Set($0.keys) }
+    }
+
     public func efforts(provider: String, model: String) -> ModelEfforts? {
         lock.lock()
         let listed = byProvider[provider]?[model]

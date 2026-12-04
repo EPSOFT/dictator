@@ -236,7 +236,7 @@ public final class ToolRouter {
             return refusal
         }
         var extra: [String: Any] = [:]
-        if service == "telegram" {
+        if service == "telegram" || (service == "harness" && DesignTools.names.contains(tool)) {
             extra = guardian.telegramMarks(session: session)
         } else if service == "memory" {
             extra[InjectionGuard.sourceParameter] = guardian.source(session: session)

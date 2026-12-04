@@ -23,6 +23,9 @@ final class TelegramToolHandler: ToolHandler {
     }
 
     func call(_ tool: String, body: Data) -> ToolReply {
+        guard ActionBroker.hostActions[tool] == nil || TelegramCatalog.tool(tool) != nil else {
+            return .fail(ActionBrokerError.unknownAction(tool).description)
+        }
         switch broker.call(action: tool, paramsJSON: body.isEmpty ? Data("{}".utf8) : body, fromAgent: true) {
         case let .success(data):
             return .ok((try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed])) ?? NSNull())

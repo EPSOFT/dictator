@@ -93,6 +93,9 @@ public final class Harness {
     public var onRestartRequested: (() -> Void)?
     public var keyValidator = LLMKeyValidator()
     public let modelEffortStore = ModelEffortStore()
+    public let designModels = DesignModelChoice()
+    public let designChanges = DesignChanges()
+    public lazy var designSheets = DesignCheatSheets(url: paths.root.appendingPathComponent("design-cheatsheet.json"))
     public lazy var chatGPT: ChatGPTAccount = watching(ChatGPTAccount(store: KeychainChatGPTStore(secrets: secrets), journal: journal))
     public lazy var chatGPTSignIn = ChatGPTSignIn(account: chatGPT) { url in Harness.open(url) }
     public let gmail: GoogleAccount

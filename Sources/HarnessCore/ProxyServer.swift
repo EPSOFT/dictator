@@ -59,6 +59,7 @@ public final class ProxyServer {
     public var onToolResults: (([ToolIO]) -> Void)?
     public var onCompletionRequest: ((Data) -> Void)?
     public var modelEfforts: (String, String) -> ModelEfforts? = { provider, model in ModelEffortCatalog.table(provider: provider, model: model) }
+    public var designModel: () -> String? = { nil }
     public static let memoryCallsPerHour = 240
     let memoryCalls = RateWindow(limit: ProxyServer.memoryCallsPerHour, window: 3600)
 
@@ -728,7 +729,7 @@ public final class ProxyServer {
     private func handleLLM(_ request: HTTPRequest, key: String, writer: SocketWriter) {
         let llm = self.llm
         let provider = llm.provider
-        switch llm.decide(path: request.path, method: request.method, body: request.body, efforts: { [weak self] model in self?.modelEfforts(provider, model) }) {
+        switch llm.decide(path: request.path, method: request.method, body: request.body, efforts: { [weak self] model in self?.modelEfforts(provider, model) }, design: { [weak self] in self?.designModel() }) {
         case let .reject(status, message):
             if status != 404 {
                 journal.log("llm", "rejected \(request.method) \(request.path): \(message)")

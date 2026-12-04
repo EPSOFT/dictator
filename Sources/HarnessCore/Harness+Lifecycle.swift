@@ -475,6 +475,9 @@ extension Harness {
             proxy.modelEfforts = { [weak self] provider, model in
                 self?.modelEfforts(provider: provider, model: model) ?? ModelEffortCatalog.table(provider: provider, model: model)
             }
+            proxy.designModel = { [weak self] in
+                self?.designModel()
+            }
             proxy.chatGPT = chatGPT
             proxy.webSocketsEnabled = { [weak self] in
                 (try? self?.loadConfig())??.chatGPTWebSocket ?? true

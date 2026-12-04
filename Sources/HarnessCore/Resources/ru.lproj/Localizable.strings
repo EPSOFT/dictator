@@ -2313,3 +2313,5 @@
 "calendar.mac.removeLocation" = "Удалить место";
 "calendar.mac.removeDescription" = "Удалить описание";
 "modelResponse.eventTooLarge" = "Модель прислала слишком большой фрагмент ответа.";
+"injectionGuard.let.the.agent.change.a.screen" = "Разрешить агенту изменить вид Telegram?";
+"injectionGuard.it.wants.to.change.a.screen" = "он хочет изменить экран Telegram: %1$@";

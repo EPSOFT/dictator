@@ -70,6 +70,8 @@ extension Harness {
             }
             return true
         }
+        let design = makeDesignLane()
+        controls.design = { design }
         controls.showWindow = { [weak self] section in
             guard let show = self?.onShowWindow else { return false }
             show(section)

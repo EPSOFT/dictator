@@ -54,9 +54,13 @@ public struct ActionRequest: Equatable {
 public final class ActionBroker {
     static let slow: [String: TimeInterval] = ["create_app_theme": 200, "set_app_appearance": 120]
 
+    public static let hostActions: [String: TimeInterval] = ["loom_write_components": 180]
+
     public static let actions: [String: TimeInterval] = TelegramPermissions.defaultActions.reduce(into: [:]) { result, item in
         result[item.key] = ["send_file", "download_media"].contains(item.key) ? 300 : ActionBroker.slow[item.key] ?? (item.value == "allow" ? 60 : 180)
     }
+
+    public static let timeouts: [String: TimeInterval] = actions.merging(hostActions) { listed, _ in listed }
 
     private let condition = NSCondition()
     private var queue: [ActionRequest] = []
@@ -85,7 +89,7 @@ public final class ActionBroker {
     public static let hookParameter = "_hook"
     public static let agentParameter = "_agent"
 
-    public init(journal: Journal, connectionGrace: TimeInterval = 40, reconnectWait: TimeInterval = 90, laterReconnectWait: TimeInterval = 5, restartWindow: TimeInterval = 300, timeouts: [String: TimeInterval] = ActionBroker.actions) {
+    public init(journal: Journal, connectionGrace: TimeInterval = 40, reconnectWait: TimeInterval = 90, laterReconnectWait: TimeInterval = 5, restartWindow: TimeInterval = 300, timeouts: [String: TimeInterval] = ActionBroker.timeouts) {
         self.journal = journal
         self.connectionGrace = connectionGrace
         self.reconnectWait = reconnectWait

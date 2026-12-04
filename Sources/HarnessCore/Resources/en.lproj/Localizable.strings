@@ -2335,3 +2335,5 @@
 "calendar.mac.removeLocation" = "Remove the location";
 "calendar.mac.removeDescription" = "Remove the description";
 "modelResponse.eventTooLarge" = "The model sent a response event that was too large.";
+"injectionGuard.let.the.agent.change.a.screen" = "Let the agent change how Telegram looks?";
+"injectionGuard.it.wants.to.change.a.screen" = "it wants to change a Telegram screen: %1$@";

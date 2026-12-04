@@ -58,7 +58,7 @@ public enum TelegramCatalog {
 
     public static let tools: [Tool] = {
         let shared = object["shared"] as? [String: Any] ?? [:]
-        return (object["tools"] as? [[String: Any]] ?? []).compactMap { tool in
+        return DesignTools.withFallbacks(object["tools"] as? [[String: Any]] ?? []).compactMap { tool in
             guard let name = tool["name"] as? String, !developerOnlyTools.contains(name), let rule = tool["rule"] as? String else {
                 return nil
             }

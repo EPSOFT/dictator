@@ -30,7 +30,7 @@ extension ToolCatalog {
         tool("set_mac_script_rule", "Set the rule for an approved Mac script. Loosening asks the user on the Mac.", ["script": ["type": "string"], "rule": ruleProperty], required: ["script", "rule"]),
         tool("show_window", "Bring the Dictator window forward on the user's Mac at a section, when they ask to see it (\"show my memory\", \"open the plugins page\").", ["section": ["type": "string", "enum": HarnessControls.sections]], required: ["section"]),
         tool("recent_log", "The latest lines of the Dictator journal, to debug a failure (plugin installs, Mac servers, model errors).", ["lines": ["type": "integer", "minimum": 1, "maximum": 200], "filter": ["type": "string", "description": "Only lines containing this text."]])
-    ] + MiniAppTools.tools)
+    ] + MiniAppTools.tools + DesignTools.tools)
 }
 
 public struct HarnessControls {
@@ -55,6 +55,7 @@ public struct HarnessControls {
     public var vmServers: () -> [HarnessConfig.VMServer] = { [] }
     public var saveVMServers: ([HarnessConfig.VMServer], [String]) -> Result<String, HarnessFailure> = { _, _ in .failure(HarnessFailure("VM servers can't be changed in this mode")) }
     public var miniApps = MiniAppControls()
+    public var design: () -> DesignLane? = { nil }
 
     public static let sections = ["overview", "plugins", "model", "telegram", "mac", "secrets", "memory", "activity"]
 
@@ -144,6 +145,12 @@ final class HarnessToolHandler: ToolHandler {
         let arguments = ToolArguments(body)
         if MiniAppTools.names.contains(tool) {
             return MiniAppTools.call(tool, arguments: arguments, controls: controls.miniApps, journal: journal, approve: approve)
+        }
+        if tool == DesignTools.changeDesign {
+            guard let lane = controls.design() else {
+                return .fail("Screen changes aren't available in this mode.")
+            }
+            return lane.change(request: arguments.string("request"), id: arguments.optionalString("id"), marks: DesignTools.marks(arguments))
         }
         switch tool {
         case "expand_history":

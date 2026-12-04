@@ -2313,3 +2313,5 @@
 "calendar.mac.removeLocation" = "حذف مکان";
 "calendar.mac.removeDescription" = "حذف توضیحات";
 "modelResponse.eventTooLarge" = "مدل بخشی از پاسخ را با حجمی بیش از حد مجاز فرستاد.";
+"injectionGuard.let.the.agent.change.a.screen" = "عامل اجازه داشته باشد ظاهر Telegram را تغییر دهد؟";
+"injectionGuard.it.wants.to.change.a.screen" = "می‌خواهد یک صفحهٔ Telegram را تغییر دهد: %1$@";

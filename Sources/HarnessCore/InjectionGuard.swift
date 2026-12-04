@@ -978,6 +978,9 @@ public final class InjectionGuard: @unchecked Sendable {
         if service == "telegram", tool.hasPrefix("addon_") {
             return tool == "addon_capabilities"
         }
+        if service == "telegram", LockdownPolicy.screenChanges.contains(tool) {
+            return false
+        }
         guard let allowed = othersAllowed[service] else {
             return false
         }
@@ -987,7 +990,7 @@ public final class InjectionGuard: @unchecked Sendable {
     public static let persistingTools: [String: Set<String>] = [
         "memory": ["remember", "update_memory", "forget"],
         "tasks": ["create_hook", "update_hook", "watch_chat", "schedule_task", "set_timer", "update_automation", "mission_create", "mission_update", "create_agent", "update_agent", "add_agent_to_chat", "create_group", "update_group", "start_background_task", "delegate_to_agent"],
-        "harness": ["add_vm_server", "install_packages", "set_internet", "set_model", "set_vm_resources", "remove_mac_server", "remove_vm_server", "set_mac_server_enabled", "block_chat"],
+        "harness": ["add_vm_server", "install_packages", "set_internet", "set_model", "set_vm_resources", "remove_mac_server", "remove_vm_server", "set_mac_server_enabled", "block_chat", DesignTools.changeDesign],
         "plugins": ["install_plugin", "connect", "create_plugin"],
         "telegram": ["addon_rollback", "addon_set_enabled", "addon_remove", "addon_request_permission"],
     ]
@@ -1903,6 +1906,8 @@ public final class InjectionGuard: @unchecked Sendable {
             return (CoreL10n.tr("injectionGuard.let.the.agent.set.up", CoreL10n.argument(tool.replacingOccurrences(of: "_", with: " "))), CoreL10n.tr("injectionGuard.setup.continuing", tool.replacingOccurrences(of: "_", with: " ")))
         case ("harness", "install_packages"):
             return (CoreL10n.tr("injectionGuard.let.the.agent.install.packages"), CoreL10n.tr("injectionGuard.it.wants.to.install.into.its.vm", CoreL10n.argument(shortened(arguments.string("packages"), 200))))
+        case ("harness", DesignTools.changeDesign):
+            return (CoreL10n.tr("injectionGuard.let.the.agent.change.a.screen"), CoreL10n.tr("injectionGuard.it.wants.to.change.a.screen", CoreL10n.argument(shortened(arguments.string("request"), 200))))
         case ("harness", _):
             return (CoreL10n.tr("injectionGuard.let.the.agent.add.a.server"), CoreL10n.tr("injectionGuard.it.wants.to.add.a.tool.server.to"))
         default:
