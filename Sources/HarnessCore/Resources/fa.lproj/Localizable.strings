@@ -2200,8 +2200,10 @@
 "telegram.tool.loom_pending_changes.subtitle" = "تغییرات رابط که پس از به‌روزرسانی باید دوباره انجام شوند";
 "telegram.tool.loom_read_components.title" = "اجزای رابط کاربری";
 "telegram.tool.loom_read_components.subtitle" = "اجزای مشترک صفحه‌های سفارشی";
-"telegram.tool.loom_write_components.title" = "تغییر اجزا";
-"telegram.tool.loom_write_components.subtitle" = "جایگزینی کتابخانهٔ مشترک اجزا";
+"telegram.tool.loom_write_components.title" = "تغییر فاصله‌گذاری تلگرام";
+"telegram.tool.loom_write_components.subtitle" = "تغییر ثابت‌ها و اجزای مشترک";
+"telegram.tool.loom_revert_components.title" = "لغو تغییرات فاصله‌گذاری";
+"telegram.tool.loom_revert_components.subtitle" = "بازگرداندن فاصله‌گذاری تلگرام";
 "telegram.tool.loom_demo.title" = "نمایش یک صفحه";
 "telegram.tool.loom_demo.subtitle" = "باز کردن پیش‌نمایش زنده برای کاربر";
 "telegram.tool.addon_capabilities.title" = "چه چیزهایی می‌توان ساخت";

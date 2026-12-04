@@ -10,7 +10,10 @@ final class AddonToolsTests: XCTestCase {
         let names = Set(ToolCatalog.telegram.names)
         XCTAssertTrue(["loom_check", "loom_render", "loom_write_screen", "loom_edit_screen", "loom_revert_screen"].allSatisfy { names.contains($0) })
         XCTAssertEqual(TelegramCatalog.tool("loom_edit_screen")?.rule, "confirm")
-        XCTAssertTrue(["loom_write_components", "loom_demo"].allSatisfy { !names.contains($0) })
+        XCTAssertFalse(names.contains("loom_demo"))
+        XCTAssertTrue(["loom_read_components", "loom_write_components", "loom_revert_components"].allSatisfy { names.contains($0) })
+        XCTAssertEqual(TelegramCatalog.tool("loom_write_components")?.rule, "confirm")
+        XCTAssertEqual(TelegramCatalog.tool("loom_revert_components")?.rule, "confirm")
         XCTAssertEqual(TelegramCatalog.tool("loom_write_screen")?.rule, "confirm")
         XCTAssertEqual(TelegramCatalog.tool("loom_revert_screen")?.rule, "confirm")
         for tool in Self.readTools + Self.draftTools + Self.changeTools {

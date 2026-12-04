@@ -2200,8 +2200,10 @@
 "telegram.tool.loom_pending_changes.subtitle" = "Modifiche all'interfaccia da rifare dopo un aggiornamento";
 "telegram.tool.loom_read_components.title" = "Componenti dell'interfaccia";
 "telegram.tool.loom_read_components.subtitle" = "Componenti condivisi dalle schermate personalizzate";
-"telegram.tool.loom_write_components.title" = "Modifica i componenti";
-"telegram.tool.loom_write_components.subtitle" = "Sostituisci la libreria condivisa di componenti";
+"telegram.tool.loom_write_components.title" = "Cambia la spaziatura di Telegram";
+"telegram.tool.loom_write_components.subtitle" = "Cambia costanti e componenti condivisi";
+"telegram.tool.loom_revert_components.title" = "Annulla le modifiche alla spaziatura";
+"telegram.tool.loom_revert_components.subtitle" = "Ripristina la spaziatura di Telegram";
 "telegram.tool.loom_demo.title" = "Mostra una schermata";
 "telegram.tool.loom_demo.subtitle" = "Apri un'anteprima dal vivo per l'utente";
 "telegram.tool.addon_capabilities.title" = "Cosa si può creare";

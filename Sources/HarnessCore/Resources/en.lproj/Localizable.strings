@@ -2209,8 +2209,10 @@
 "telegram.tool.loom_pending_changes.subtitle" = "Interface changes that need redoing after an update";
 "telegram.tool.loom_read_components.title" = "Interface components";
 "telegram.tool.loom_read_components.subtitle" = "Components shared by custom screens";
-"telegram.tool.loom_write_components.title" = "Change components";
-"telegram.tool.loom_write_components.subtitle" = "Replace the shared component library";
+"telegram.tool.loom_write_components.title" = "Change Telegram's spacing";
+"telegram.tool.loom_write_components.subtitle" = "Change shared constants and components";
+"telegram.tool.loom_revert_components.title" = "Undo spacing changes";
+"telegram.tool.loom_revert_components.subtitle" = "Bring back Telegram's spacing";
 "telegram.tool.loom_demo.title" = "Show a screen";
 "telegram.tool.loom_demo.subtitle" = "Open a live preview for the user";
 "telegram.tool.addon_capabilities.title" = "What can be built";

@@ -2200,8 +2200,10 @@
 "telegram.tool.loom_pending_changes.subtitle" = "Изменения интерфейса, которые нужно повторить после обновления";
 "telegram.tool.loom_read_components.title" = "Компоненты интерфейса";
 "telegram.tool.loom_read_components.subtitle" = "Общие компоненты пользовательских экранов";
-"telegram.tool.loom_write_components.title" = "Изменить компоненты";
-"telegram.tool.loom_write_components.subtitle" = "Заменить общую библиотеку компонентов";
+"telegram.tool.loom_write_components.title" = "Изменить отступы Telegram";
+"telegram.tool.loom_write_components.subtitle" = "Изменить общие константы и компоненты";
+"telegram.tool.loom_revert_components.title" = "Отменить изменения отступов";
+"telegram.tool.loom_revert_components.subtitle" = "Вернуть отступы Telegram";
 "telegram.tool.loom_demo.title" = "Показать экран";
 "telegram.tool.loom_demo.subtitle" = "Открыть живой предпросмотр для пользователя";
 "telegram.tool.addon_capabilities.title" = "Что можно создать";

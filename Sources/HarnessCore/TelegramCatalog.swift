@@ -54,7 +54,7 @@ public enum TelegramCatalog {
         return ["tools": []]
     }()
 
-    private static let developerOnlyTools: Set<String> = ["loom_write_components", "loom_demo"]
+    private static let developerOnlyTools: Set<String> = ["loom_demo"]
 
     public static let tools: [Tool] = {
         let shared = object["shared"] as? [String: Any] ?? [:]
