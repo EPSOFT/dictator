@@ -9,13 +9,14 @@ final class AddonToolsTests: XCTestCase {
     func testTheAgentGetsEveryAddonToolWithItsRule() {
         let names = Set(ToolCatalog.telegram.names)
         XCTAssertTrue(["loom_check", "loom_render", "loom_write_screen", "loom_edit_screen", "loom_revert_screen"].allSatisfy { names.contains($0) })
-        XCTAssertEqual(TelegramCatalog.tool("loom_edit_screen")?.rule, "confirm")
+        XCTAssertEqual(TelegramCatalog.tool("loom_edit_screen")?.rule, "allow")
         XCTAssertFalse(names.contains("loom_demo"))
         XCTAssertTrue(["loom_read_components", "loom_write_components", "loom_revert_components"].allSatisfy { names.contains($0) })
-        XCTAssertEqual(TelegramCatalog.tool("loom_write_components")?.rule, "confirm")
-        XCTAssertEqual(TelegramCatalog.tool("loom_revert_components")?.rule, "confirm")
-        XCTAssertEqual(TelegramCatalog.tool("loom_write_screen")?.rule, "confirm")
-        XCTAssertEqual(TelegramCatalog.tool("loom_revert_screen")?.rule, "confirm")
+        XCTAssertEqual(TelegramCatalog.tool("loom_write_components")?.rule, "allow")
+        XCTAssertEqual(TelegramCatalog.tool("loom_revert_components")?.rule, "allow")
+        XCTAssertEqual(TelegramCatalog.tool("loom_write_screen")?.rule, "allow")
+        XCTAssertEqual(TelegramCatalog.tool("loom_revert_screen")?.rule, "allow")
+        for tool in ["loom_current_screen", "loom_history", "loom_undo", "loom_redo", "loom_goto"] { XCTAssertEqual(TelegramCatalog.tool(tool)?.rule, "allow", tool) }
         for tool in Self.readTools + Self.draftTools + Self.changeTools {
             XCTAssertTrue(names.contains(tool), tool)
             XCTAssertNotNil(ActionBroker.actions[tool], tool)
