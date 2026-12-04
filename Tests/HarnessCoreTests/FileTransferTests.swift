@@ -174,13 +174,27 @@ final class FileTransferTests: XCTestCase {
         XCTAssertNotNil(UploadStore.parse([["name": "huge", "data": ref(String(repeating: "e", count: 32), bytes: 1).json.merging(["bytes": Int.max]) { $1 }]], transfer: transfer).failureText)
     }
 
+    func testMissingUploadNamesTheAttachmentAndCanBeRetriedInline() throws {
+        let written = try XCTUnwrap(transfer.write(Data([1])))
+        transfer.remove(written.name)
+        let files: [[String: Any]] = [["name": "photo.jpg", "data": written.json]]
+        for language in CoreL10n.languages {
+            let result = UploadStore.parse(files, transfer: transfer, language: language)
+            guard case let .failure(error) = result else { return XCTFail("Expected a missing file") }
+            XCTAssertTrue(error.retryable)
+            XCTAssertEqual(error.message, "“photo.jpg” — the transferred file is missing")
+            let reason = CoreL10n.string("diagnostic.fileTransfer.missing", language: language)
+            XCTAssertEqual(error.localizedMessage, CoreL10n.string("uploads.attachmentFailure", language: language, arguments: ["photo.jpg", reason]))
+        }
+    }
+
     func testOversizedBatchLeavesTransferredAttachmentsAvailableToRetry() throws {
         let data = Data(repeating: 3, count: 24 * 1_048_576)
         let first = try XCTUnwrap(transfer.write(data))
         let second = try XCTUnwrap(transfer.write(data))
         let batch = [["name": "first.bin", "data": first.json], ["name": "second.bin", "data": second.json]]
 
-        XCTAssertEqual(UploadStore.parse(batch, transfer: transfer).failureText, "Attachments are at most 40 MB per message.")
+        XCTAssertEqual(UploadStore.parse(batch, transfer: transfer).failureText, "“second.bin” — Attachments are at most 40 MB per message.")
         XCTAssertEqual(Set(files()), [first.name, second.name])
         let retry = try UploadStore.parse([batch[0]], transfer: transfer).get()
         XCTAssertTrue(retry.first?.data == data)

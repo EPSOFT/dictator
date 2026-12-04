@@ -1574,6 +1574,9 @@
 "diagnostic.fileTransfer.no.shared.folder" = "این Dictator پوشهٔ انتقال مشترک ندارد";
 "diagnostic.fileTransfer.result.not.json" = "نتیجه JSON نیست";
 "diagnostic.fileTransfer.not.placed" = "فایل منتقل‌شده در نتیجه قرار نگرفت";
+"uploads.attachmentFailure" = "«%1$@» — %2$@";
+"diagnostic.uploads.noData" = "پیوست داده‌ای ندارد";
+"diagnostic.fileTransfer.missing" = "فایل انتقال‌یافته پیدا نشد";
 "diagnostic.fileTransfer.upload.data" = "دادهٔ فایل باید base64 یا یک فایل منتقل‌شده باشد";
 "diagnostic.fileTransfer.no.files" = "%1$@ فایلی برنمی‌گرداند";
 "diagnostic.fileTransfer.list.limit" = "transfers باید فهرستی از حداکثر %1$@ فایل باشد";

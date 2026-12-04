@@ -1583,6 +1583,9 @@
 "diagnostic.fileTransfer.no.shared.folder" = "this Dictator has no shared transfer folder";
 "diagnostic.fileTransfer.result.not.json" = "the result is not JSON";
 "diagnostic.fileTransfer.not.placed" = "the transferred file couldn't be placed in the result";
+"uploads.attachmentFailure" = "“%1$@” — %2$@";
+"diagnostic.uploads.noData" = "the attachment has no data";
+"diagnostic.fileTransfer.missing" = "the transferred file is missing";
 "diagnostic.fileTransfer.upload.data" = "file data must be base64 or a transferred file";
 "diagnostic.fileTransfer.no.files" = "%1$@ doesn't return files";
 "diagnostic.fileTransfer.list.limit" = "transfers must be a list of at most %1$@ files";

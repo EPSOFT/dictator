@@ -721,7 +721,7 @@ public final class ClientServer {
         let forwarded = object["forwarded"] as? Bool == true
         let words = ClientServer.guardWords(object["own"], typed: text, transcript: transcript, forwarded: forwarded)
         var attached = false
-        switch UploadStore.parse(object["files"], transfer: transfer) {
+        switch UploadStore.parse(object["files"], transfer: transfer, language: object["ui_language"] as? String) {
         case let .success(files) where !files.isEmpty:
             attached = true
             guard let uploads else {
@@ -740,7 +740,7 @@ public final class ClientServer {
         case .success:
             break
         case let .failure(error):
-            writer.respondJSON(status: 413, ["error": error.message])
+            writer.respondJSON(status: 413, ["error": error.localizedMessage, "retry_inline": error.retryable])
             return
         }
         guard !text.isEmpty else {

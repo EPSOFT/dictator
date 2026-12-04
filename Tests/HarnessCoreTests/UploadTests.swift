@@ -50,6 +50,20 @@ final class UploadTests: XCTestCase {
         XCTAssertNotNil(UploadStore.parse("nope").failureMessage)
     }
 
+    func testErrorsIdentifyTheFileAndReasonInTheClientLanguage() throws {
+        let first = ["name": "small.png", "data": "AA=="]
+        let invalid = ["name": "/tmp/снимок.jpg", "data": "%%%"]
+        let result = UploadStore.parse([first, invalid], language: "ru")
+        guard case let .failure(error) = result else { return XCTFail("Expected invalid base64") }
+        XCTAssertEqual(error.localizedMessage, "«снимок.jpg» — " + CoreL10n.string("diagnostic.fileTransfer.expected.base64", language: "ru"))
+        XCTAssertFalse(error.retryable)
+
+        let missing = UploadStore.parse([first, [:]], language: "es")
+        guard case let .failure(error) = missing else { return XCTFail("Expected missing data") }
+        XCTAssertEqual(error.localizedMessage, "«#2» — el adjunto no contiene datos")
+        XCTAssertFalse(error.retryable)
+    }
+
     func testNoteListsIdsAndTool() {
         let upload = UploadStore().add(name: "photo.jpg", mimeType: "image/jpeg", data: Data(count: 2048))
         let note = UploadStore.note([upload])

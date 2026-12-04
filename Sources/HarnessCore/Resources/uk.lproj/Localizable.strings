@@ -1574,6 +1574,9 @@
 "diagnostic.fileTransfer.no.shared.folder" = "цей Dictator не має спільної теки для передавання";
 "diagnostic.fileTransfer.result.not.json" = "результат — не JSON";
 "diagnostic.fileTransfer.not.placed" = "не вдалося вставити переданий файл у результат";
+"uploads.attachmentFailure" = "«%1$@» — %2$@";
+"diagnostic.uploads.noData" = "у вкладенні немає даних";
+"diagnostic.fileTransfer.missing" = "переданий файл не знайдено";
 "diagnostic.fileTransfer.upload.data" = "дані файлу мають бути в base64 або переданим файлом";
 "diagnostic.fileTransfer.no.files" = "%1$@ не повертає файли";
 "diagnostic.fileTransfer.list.limit" = "transfers має бути списком щонайбільше з %1$@ файлів";

@@ -360,11 +360,15 @@ public final class FileTransfer {
         defer { close(folder) }
         let fd = openat(folder, ref.name, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard fd >= 0 else {
-            let link = errno == ELOOP
+            let cause = errno
             if consume {
                 unlinkat(folder, ref.name, 0)
             }
-            return HarnessFailure(link ? "the transferred file is not a plain file" : "the transferred file is missing")
+            switch cause {
+            case ELOOP: return HarnessFailure("the transferred file is not a plain file")
+            case ENOENT: return HarnessFailure("the transferred file is missing")
+            default: return HarnessFailure("the transferred file couldn't be read")
+            }
         }
         defer { close(fd) }
         var info = stat()

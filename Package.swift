@@ -6,6 +6,7 @@ let package = Package(
     defaultLocalization: "en",
     platforms: [.macOS(.v14)],
     products: [
+        .library(name: "HarnessCore", targets: ["HarnessCore"]),
         .executable(name: "agent-harness", targets: ["AgentHarness"]),
         .executable(name: "AgentHarnessApp", targets: ["AgentHarnessApp"]),
         .executable(name: "dictator", targets: ["DictatorTool"])

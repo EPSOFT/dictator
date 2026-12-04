@@ -1574,6 +1574,9 @@
 "diagnostic.fileTransfer.no.shared.folder" = "este Dictator no tiene carpeta de transferencia compartida";
 "diagnostic.fileTransfer.result.not.json" = "el resultado no es JSON";
 "diagnostic.fileTransfer.not.placed" = "no se pudo colocar el archivo transferido en el resultado";
+"uploads.attachmentFailure" = "«%1$@» — %2$@";
+"diagnostic.uploads.noData" = "el adjunto no contiene datos";
+"diagnostic.fileTransfer.missing" = "no se encuentra el archivo transferido";
 "diagnostic.fileTransfer.upload.data" = "los datos del archivo deben ser base64 o un archivo transferido";
 "diagnostic.fileTransfer.no.files" = "%1$@ no devuelve archivos";
 "diagnostic.fileTransfer.list.limit" = "transfers debe ser una lista de como máximo %1$@ archivos";

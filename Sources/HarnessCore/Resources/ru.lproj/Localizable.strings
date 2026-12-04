@@ -1574,6 +1574,9 @@
 "diagnostic.fileTransfer.no.shared.folder" = "у этого Dictator нет общей папки для передачи";
 "diagnostic.fileTransfer.result.not.json" = "результат — не JSON";
 "diagnostic.fileTransfer.not.placed" = "не удалось поместить переданный файл в результат";
+"uploads.attachmentFailure" = "«%1$@» — %2$@";
+"diagnostic.uploads.noData" = "во вложении нет данных";
+"diagnostic.fileTransfer.missing" = "переданный файл не найден";
 "diagnostic.fileTransfer.upload.data" = "данные файла должны быть в base64 или переданным файлом";
 "diagnostic.fileTransfer.no.files" = "%1$@ не возвращает файлы";
 "diagnostic.fileTransfer.list.limit" = "transfers должен быть списком не более чем из %1$@ файлов";
