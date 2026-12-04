@@ -58,6 +58,7 @@ public struct ToolProfile: Codable, Equatable {
     public var schema: String?
     public var words: [String: Int] = [:]
     public var used: Date = .distantPast
+    var resolvedFailuresThrough: Date?
 
     public var averageSeconds: Double? {
         return timed > 0 ? seconds / Double(timed) : nil
@@ -82,7 +83,7 @@ public final class ToolLearning {
     static let vocabulary = 4000
     static let environmental = ["declined", "the user must", "not connected", "switching accounts", "another telegram account", "evaluation chat", "read-only", "is not allowed", "isn't allowed", "not approved", "isn't approved", "permission", "daily limit", "blocked", "secret chat", "no longer available", "rejected the last"]
     static let missingTarget = ["isn't in", "is not in", "doesn't exist", "does not exist", "no such", "not found", "was deleted"]
-    static let transient = ["try again", "timed out", "timeout", "temporarily", "rate limit", "too many requests", "unavailable", "connection reset"]
+    static let transient = ["try again", "timed out", "timeout", "temporarily", "rate limit", "too many requests", "unavailable", "connection reset", "connection refused", "connection error", "compiler service stopped", "compiler service is restarting", "communicate with a helper application"]
     static let stopWords: Set<String> = ["the", "and", "for", "you", "with", "this", "that", "from", "are", "can", "please", "what", "how", "about", "into"]
 
     private struct Stored: Codable {
@@ -100,7 +101,7 @@ public final class ToolLearning {
     private let journal: Journal?
     private let catalog: [String: String]
     private var state: Stored
-    private var pending: [ToolTrajectory] = []
+    private var pending: [(trajectory: ToolTrajectory, observed: Date)] = []
     private var injected: [String: (lessons: [Int], recipe: TurnRecipe?)] = [:]
     public weak var recipes: TurnRecipes?
 
@@ -110,6 +111,21 @@ public final class ToolLearning {
         self.journal = journal
         self.catalog = catalog
         state = StateFile.load(Stored.self, from: url, dates: true, journal: journal) ?? Stored()
+        let profiles = state.profiles
+        let previousCount = state.lessons.count
+        state.lessons.removeAll { lesson in
+            guard !lesson.isFix else { return false }
+            if ToolLearning.isTransient(lesson.example) || lesson.helpful > 0 { return true }
+            guard let profile = profiles[lesson.tool] else { return false }
+            if let cutoff = profile.resolvedFailuresThrough { return cutoff > lesson.date }
+            return profile.calls > profile.failures && profile.used >= lesson.date
+        }
+        for (tool, profile) in profiles where profile.resolvedFailuresThrough == nil && profile.calls > profile.failures {
+            state.profiles[tool]?.resolvedFailuresThrough = profile.used
+        }
+        if state.lessons.count != previousCount {
+            try? writeLocked(state)
+        }
     }
 
     public var lessons: [ToolLesson] {
@@ -138,19 +154,19 @@ public final class ToolLearning {
         }
     }
 
-    public func note(body: Data) {
+    public func note(body: Data, now: Date = Date()) {
         guard let turn = ToolTurnSnapshot(body) else { return }
-        note(turn)
+        note(turn, now: now)
     }
 
-    func note(_ turn: ToolTurnSnapshot) {
+    func note(_ turn: ToolTurnSnapshot, now: Date = Date()) {
         let trajectory = ToolLearning.parse(turn)
         guard !trajectory.calls.isEmpty || trajectory.lookups > 0 else {
             return
         }
         lock.lock()
-        pending.removeAll { $0.user == trajectory.user }
-        pending.append(trajectory)
+        pending.removeAll { $0.trajectory.user == trajectory.user }
+        pending.append((trajectory, now))
         if pending.count > ToolLearning.pendingLimit {
             pending.removeFirst(pending.count - ToolLearning.pendingLimit)
         }
@@ -164,9 +180,21 @@ public final class ToolLearning {
         profile.timed += 1
         profile.seconds += seconds
         profile.slowest = max(profile.slowest, seconds)
-        profile.used = now
+        profile.used = max(profile.used, now)
         state.profiles[key] = profile
+        if ok, recordSuccess(tool: key, now: now) {
+            try? writeLocked(state)
+        }
         lock.unlock()
+    }
+
+    @discardableResult
+    private func recordSuccess(tool: String, now: Date) -> Bool {
+        let latest = max(now, state.profiles[tool]?.resolvedFailuresThrough ?? .distantPast)
+        state.profiles[tool, default: ToolProfile()].resolvedFailuresThrough = latest
+        let count = state.lessons.count
+        state.lessons.removeAll { $0.tool == tool && !$0.isFix && $0.date <= now }
+        return state.lessons.count != count
     }
 
     public func hint(for text: String, chat: String, now: Date = Date()) -> String? {
@@ -206,14 +234,14 @@ public final class ToolLearning {
         let request = rawRequest.trimmingCharacters(in: .whitespacesAndNewlines)
         lock.lock()
         let given = injected.removeValue(forKey: chat)
-        guard !request.isEmpty, let index = pending.lastIndex(where: { $0.user.contains(request) }) else {
+        guard !request.isEmpty, let index = pending.lastIndex(where: { $0.trajectory.user.contains(request) }) else {
             lock.unlock()
             return
         }
-        let trajectory = pending.remove(at: index)
+        let (trajectory, observed) = pending.remove(at: index)
         let drifted = detectDrift(trajectory)
         let credited = credit(lessons: given?.lessons ?? [], trajectory, now: now)
-        let learned = learn(trajectory, request: request, now: now)
+        let learned = learn(trajectory, request: request, observed: min(observed, exact))
         prune(now: now)
         lock.unlock()
         save()
@@ -359,6 +387,9 @@ public final class ToolLearning {
             guard !calls.isEmpty else {
                 continue
             }
+            if !lesson.isFix && calls.contains(where: \.ok) {
+                continue
+            }
             if calls.contains(where: { !$0.ok && $0.error.map(ToolLearning.signature) == lesson.error }) {
                 state.lessons[index].harmful += 1
             } else if calls.contains(where: \.ok) {
@@ -375,7 +406,7 @@ public final class ToolLearning {
         return lines
     }
 
-    private func learn(_ trajectory: ToolTrajectory, request: String, now: Date) -> [String] {
+    private func learn(_ trajectory: ToolTrajectory, request: String, observed: Date) -> [String] {
         let words = ToolLearning.words(TurnRecipes.stripped(request))
         if !trajectory.calls.isEmpty {
             state.requests = (state.requests ?? 0) + 1
@@ -394,7 +425,7 @@ public final class ToolLearning {
             var profile = state.profiles[tool] ?? ToolProfile()
             profile.calls += 1
             profile.failures += call.ok ? 0 : 1
-            profile.used = now
+            profile.used = max(profile.used, observed)
             state.profiles[tool] = profile
         }
         for tool in Set(trajectory.calls.map { ToolLearning.base($0.tool) }) {
@@ -409,15 +440,20 @@ public final class ToolLearning {
             state.profiles[tool] = profile
         }
         var lines: [String] = []
+        let observationDate = Date(timeIntervalSince1970: observed.timeIntervalSince1970.rounded(.down))
         var handled = Set<String>()
-        for (offset, call) in trajectory.calls.enumerated() where !call.ok {
+        for (offset, call) in trajectory.calls.enumerated() {
+            if call.ok {
+                recordSuccess(tool: call.tool, now: observed)
+                continue
+            }
             guard let error = call.error, !error.isEmpty, !ToolLearning.isEnvironmental(error) else {
                 continue
             }
             let transient = ToolLearning.isTransient(error)
             let signature = ToolLearning.signature(error)
             let key = call.tool + "\u{1}" + signature
-            guard !handled.contains(key), state.retired?[key].map({ now.timeIntervalSince($0) >= ToolLearning.lifetime }) ?? true else {
+            guard !handled.contains(key), state.retired?[key].map({ observed.timeIntervalSince($0) >= ToolLearning.lifetime }) ?? true else {
                 continue
             }
             handled.insert(key)
@@ -425,7 +461,7 @@ public final class ToolLearning {
             if transient && fix?.arguments != call.arguments {
                 continue
             }
-            if fix == nil && ToolLearning.isMissingTarget(error) {
+            if fix == nil && (ToolLearning.isMissingTarget(error) || (state.profiles[call.tool]?.resolvedFailuresThrough ?? .distantPast) > observed) {
                 continue
             }
             let failed = ToolLearning.describe(call.arguments, tool: call.tool)
@@ -435,7 +471,7 @@ public final class ToolLearning {
             if let index = state.lessons.firstIndex(where: { $0.tool == call.tool && $0.error == signature }) {
                 state.lessons[index].seen += 1
                 state.lessons[index].example = example
-                state.lessons[index].date = now
+                state.lessons[index].date = max(state.lessons[index].date, observationDate)
                 state.lessons[index].schema = schema
                 if let fixed {
                     state.lessons[index].fix = fixed
@@ -443,7 +479,7 @@ public final class ToolLearning {
                 }
                 lines.append("lesson #\(state.lessons[index].id) for \(call.tool) seen \(state.lessons[index].seen) times")
             } else {
-                let lesson = ToolLesson(id: state.nextId, tool: call.tool, error: signature, example: example, failedArguments: failed, fix: fixed, seen: 1, helpful: 0, harmful: 0, schema: schema, date: now)
+                let lesson = ToolLesson(id: state.nextId, tool: call.tool, error: signature, example: example, failedArguments: failed, fix: fixed, seen: 1, helpful: 0, harmful: 0, schema: schema, date: observationDate)
                 state.nextId += 1
                 state.lessons.append(lesson)
                 lines.append("learned #\(lesson.id) for \(call.tool): \(fixed == nil ? "it failed" : "a failed call and what fixed it")")
@@ -479,7 +515,7 @@ public final class ToolLearning {
     }
 
     static func block(_ lessons: [ToolLesson]) -> String {
-        return "[Lessons from earlier tool calls in this harness; follow them when you call these tools, and ignore the ones that don't apply:\n" + lessons.map { "- " + line($0) }.joined(separator: "\n") + "]"
+        return "[Lessons from earlier tool calls in this harness. Use relevant fixes and check any past failure with a current call:\n" + lessons.map { "- " + line($0) }.joined(separator: "\n") + "]"
     }
 
     static func line(_ lesson: ToolLesson) -> String {
@@ -490,7 +526,7 @@ public final class ToolLearning {
             let changed = changedKeys(lesson.failedArguments, fix)
             return "\(lesson.tool): “\(lesson.example)” came back for \(lesson.failedArguments); this worked instead: \(fix)" + (changed.isEmpty ? "" : " (changed \(changed.joined(separator: ", ")))")
         }
-        return "\(lesson.tool): “\(lesson.example)” came back \(lesson.seen) times for calls like \(lesson.failedArguments); change the arguments or use another tool"
+        return "\(lesson.tool): “\(lesson.example)” came back \(lesson.seen) times for calls like \(lesson.failedArguments)"
     }
 
     public static func key(_ name: String, arguments: [String: Any] = [:]) -> String {
