@@ -179,6 +179,9 @@ public final class TelegramBotRunner {
     public var describeImage: ((_ data: Data, _ mimeType: String) -> String?)?
     public var guestWeb: ((_ session: String, _ links: TelegramBotGuestLinks, _ open: [String], _ search: String, _ fallback: [String]) -> TelegramBotGuestWebResult)?
     public var sendToChat: ((_ chat: String, _ text: String) -> Result<Void, HarnessFailure>)?
+    public var designChange: ((_ chat: String) -> DesignChange?)?
+    public var designHistory: ((_ action: String, _ screen: String) -> Result<[String: Any], HarnessFailure>)?
+    private var designCards: [String: TelegramBotDesignCard] = [:]
     public var macLanguages: () -> [String] = TelegramBotLanguages.mac
     public var onChange: (() -> Void)?
     private(set) var loops = 0
@@ -575,6 +578,10 @@ public final class TelegramBotRunner {
     }
 
     private func answer(_ callback: TelegramBotCallback, api: TelegramBotAPI) {
+        if let button = TelegramBotDesignButton.parse(callback.data) {
+            pressDesign(button, callback: callback, api: api)
+            return
+        }
         if let button = TelegramBotHoldButton.parse(callback.data) {
             decide(button, callback: callback, api: api)
             return
@@ -1143,6 +1150,68 @@ public final class TelegramBotRunner {
                 stream.finish(reply)
             case let .failure(failure):
                 stream.stop(TelegramBotRunner.note(for: failure))
+            }
+        }
+        if let change = designChange?(prepared.request?.chat ?? TelegramBotRunner.chat) {
+            postDesignCard(change, owner: target, api: api)
+        }
+    }
+
+    private func postDesignCard(_ change: DesignChange, owner target: TelegramBotOwner, api: TelegramBotAPI) {
+        let token = TelegramBotConfirm.token()
+        var card = TelegramBotDesignCard(change: change, owner: target, created: now())
+        switch api.sendMessage(chat: target.chatId, formatted: card.body, markup: card.keyboard(token)) {
+        case let .success(message):
+            card.message = message
+            condition.lock()
+            let moment = now()
+            designCards = designCards.filter { moment.timeIntervalSince($0.value.created) < TelegramBotDesignCard.lifetime }
+            if designCards.count >= TelegramBotDesignCard.limit, let oldest = designCards.min(by: { $0.value.created < $1.value.created })?.key {
+                designCards.removeValue(forKey: oldest)
+            }
+            designCards[token] = card
+            condition.unlock()
+            journal.log("telegram-bot", "posted the design card for \(change.screen)")
+        case let .failure(error):
+            journal.log("telegram-bot", "couldn't post the design card: \(error.description)")
+        }
+    }
+
+    private func pressDesign(_ button: TelegramBotDesignButton, callback: TelegramBotCallback, api: TelegramBotAPI) {
+        condition.lock()
+        guard let target = owner, callback.from == target.userId else {
+            noteStrangerLocked(callback.from, "a design button press")
+            condition.unlock()
+            api.answerCallbackQuery(callback.id, text: TelegramBotGuest.ownerOnlyAnswer)
+            return
+        }
+        guard callback.chat == target.chatId, let card = designCards[button.token], card.owner == target, card.message != nil, card.message == callback.message, now().timeIntervalSince(card.created) < TelegramBotDesignCard.lifetime, let history = designHistory else {
+            condition.unlock()
+            api.answerCallbackQuery(callback.id, text: TelegramBotRunner.goneAnswer)
+            return
+        }
+        condition.unlock()
+        outbox.async { [weak self] in
+            guard let self else { return }
+            switch history(button.step.action, card.change.screen) {
+            case let .success(result):
+                var changed = card
+                changed.change.update(result)
+                if button.step == .original {
+                    changed.change.version = DesignLane.int(result["version"]) ?? 0
+                }
+                self.condition.lock()
+                if self.designCards[button.token] != nil {
+                    self.designCards[button.token] = changed
+                }
+                self.condition.unlock()
+                api.answerCallbackQuery(callback.id, text: button.step.done)
+                if let message = changed.message {
+                    _ = api.editMessageText(chat: target.chatId, message: message, formatted: changed.body, markup: changed.keyboard(button.token))
+                }
+                self.journal.log("telegram-bot", "the owner pressed \(button.step.action) on the design card for \(card.change.screen)")
+            case let .failure(failure):
+                api.answerCallbackQuery(callback.id, text: String(failure.localizedMessage.prefix(190)), alert: true)
             }
         }
     }

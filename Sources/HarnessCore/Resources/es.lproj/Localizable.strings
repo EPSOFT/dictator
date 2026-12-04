@@ -2315,3 +2315,11 @@
 "modelResponse.eventTooLarge" = "El modelo envió un evento de respuesta demasiado grande.";
 "injectionGuard.let.the.agent.change.a.screen" = "¿Permitir al agente cambiar el aspecto de Telegram?";
 "injectionGuard.it.wants.to.change.a.screen" = "quiere cambiar una pantalla de Telegram: %1$@";
+"telegramBotDesign.changed" = "Pantalla cambiada";
+"telegramBotDesign.version" = "versión %1$@";
+"telegramBotDesign.undo" = "Deshacer";
+"telegramBotDesign.redo" = "Rehacer";
+"telegramBotDesign.original" = "Original";
+"telegramBotDesign.done.undo" = "Un paso atrás.";
+"telegramBotDesign.done.redo" = "Un paso adelante.";
+"telegramBotDesign.done.original" = "De vuelta al original.";

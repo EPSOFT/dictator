@@ -252,6 +252,12 @@ extension Harness {
             self.stateLock.unlock()
             _ = link?.cancel(chat: key, dropQueued: true, upcoming: false)
         }
+        bot.designChange = { [weak self] chat in
+            self?.designChanges.take(chat: chat)
+        }
+        bot.designHistory = { [weak self] action, screen in
+            self?.designHistory(action, screen: screen) ?? .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down")))
+        }
         bot.sendToChat = { [weak self] chat, text in
             self?.sendFromTelegramBot(chat: chat, text: text) ?? .failure(HarnessFailure(CoreL10n.message("harness.TelegramBot.dictator.is.shutting.down")))
         }

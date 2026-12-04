@@ -2315,3 +2315,11 @@
 "modelResponse.eventTooLarge" = "Модель надіслала завеликий фрагмент відповіді.";
 "injectionGuard.let.the.agent.change.a.screen" = "Дозволити агенту змінити вигляд Telegram?";
 "injectionGuard.it.wants.to.change.a.screen" = "він хоче змінити екран Telegram: %1$@";
+"telegramBotDesign.changed" = "Екран змінено";
+"telegramBotDesign.version" = "версія %1$@";
+"telegramBotDesign.undo" = "Скасувати";
+"telegramBotDesign.redo" = "Повторити";
+"telegramBotDesign.original" = "Початковий вигляд";
+"telegramBotDesign.done.undo" = "Крок назад.";
+"telegramBotDesign.done.redo" = "Крок уперед.";
+"telegramBotDesign.done.original" = "Початковий вигляд відновлено.";
