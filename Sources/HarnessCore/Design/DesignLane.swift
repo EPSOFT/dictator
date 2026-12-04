@@ -404,14 +404,22 @@ public final class DesignLane {
         let editable = pool.filter { $0.editable }
         var reads: [String: [String: Any]] = [:]
         if !needles.isEmpty {
+            let neighbours = DesignTarget.neighbourTokens(request)
+            var found: (candidate: DesignCandidate, object: [String: Any], score: (best: Int, total: Int))?
             for candidate in editable.prefix(DesignTarget.readLimit) {
                 guard case let .success(object) = call("loom_read_screen", ["id": candidate.id]), let source = object["source"] as? String else {
                     continue
                 }
                 reads[candidate.id] = object
-                if DesignTarget.contains(source, needles: needles) {
-                    return .success((candidate, object, "\(named ? "named place, " : "")its source has \(needles[0])"))
+                let score = DesignTarget.score(source, needles: needles, neighbours: neighbours)
+                guard score.best > 0 else { continue }
+                if let current = found, (current.score.best, current.score.total) >= (score.best, score.total) {
+                    continue
                 }
+                found = (candidate, object, score)
+            }
+            if let found {
+                return .success((found.candidate, found.object, "\(named ? "named place, " : "")its source shows \(needles[0])"))
             }
             let parts = pool.filter { $0.isPart && !$0.editable }
             if !parts.isEmpty {

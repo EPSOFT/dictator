@@ -21,7 +21,14 @@ struct DesignCandidate: Equatable {
 }
 
 enum DesignTarget {
-    static let readLimit = 4
+    static let readLimit = 8
+
+    static let views = ["image(", "avatar(", "icon(", "button(", "media("]
+
+    static let neighbours: [(stem: String, tokens: [String])] = [
+        ("name", ["name"]), ("назван", ["name", "title"]), ("имен", ["name"]), ("имя", ["name"]), ("title", ["title", "name"]),
+        ("заголов", ["title"]), ("подпис", ["caption", "subtitle"]), ("caption", ["caption"]), ("time", ["time"]), ("врем", ["time"]),
+    ]
 
     static let places: [(stem: String, tokens: [String])] = [
         ("новост", ["news"]), ("лент", ["news", "feed"]), ("feed", ["news", "feed"]),
@@ -150,6 +157,34 @@ enum DesignTarget {
     static func contains(_ source: String, needles: [String]) -> Bool {
         let text = source.lowercased()
         return needles.contains { text.contains($0) }
+    }
+
+    static func neighbourTokens(_ request: String) -> [String] {
+        var found: [String] = []
+        for word in words(request) {
+            for entry in neighbours where word.hasPrefix(entry.stem) {
+                for token in entry.tokens where !found.contains(token) {
+                    found.append(token)
+                }
+            }
+        }
+        return found
+    }
+
+    static func score(_ source: String, needles: [String], neighbours: [String]) -> (best: Int, total: Int) {
+        let lines = source.lowercased().components(separatedBy: "\n")
+        var best = 0
+        var total = 0
+        for (index, line) in lines.enumerated() where needles.contains(where: { line.contains($0) }) && views.contains(where: { line.contains($0) }) {
+            var value = 2
+            let window = lines[max(0, index - 2) ... min(lines.count - 1, index + 2)]
+            if !neighbours.isEmpty, window.contains(where: { near in near.contains("text(") && neighbours.contains { near.contains($0) } }) {
+                value += 3
+            }
+            best = max(best, value)
+            total += value
+        }
+        return (best, total)
     }
 
     static func describeParts(_ parts: [DesignCandidate]) -> String {
