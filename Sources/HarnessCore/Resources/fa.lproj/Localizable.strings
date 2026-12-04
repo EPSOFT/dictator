@@ -301,6 +301,7 @@
 "telegramBotAPI.telegram.s.servers.answered" = "سرورهای Telegram پاسخ %1$@ دادند.";
 "telegramBotAPI.telegram.sent.an.answer.dictator.couldn.t.read" = "Telegram پاسخی فرستاد که Dictator نتوانست بخواند.";
 "telegramBotAPI.the.file.is.bigger.than.a.bot.can" = "فایل برای دریافت یا ارسال توسط ربات بیش از حد بزرگ است.";
+"telegramBotConfirm.retry.lookup" = "اگر اتصال قبلاً ناموفق بود، درخواست را دوباره بفرستید یا صفحه را دوباره بارگیری کنید.";
 "telegramBotConfirm.allow" = "اجازه دادن";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "اینجا یا روی Mac پاسخ دهید؛ نخستین پاسخ حساب می‌شود.";
 "telegramBotConfirm.approved.here" = "✅ اینجا تأیید شد.";

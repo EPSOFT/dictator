@@ -301,6 +301,7 @@
 "telegramBotAPI.telegram.s.servers.answered" = "I server Telegram hanno risposto %1$@.";
 "telegramBotAPI.telegram.sent.an.answer.dictator.couldn.t.read" = "Telegram ha inviato una risposta illeggibile per Dictator.";
 "telegramBotAPI.the.file.is.bigger.than.a.bot.can" = "Il file è troppo grande per il bot.";
+"telegramBotConfirm.retry.lookup" = "Se la connessione non è riuscita, ripeti la richiesta o ricarica la pagina.";
 "telegramBotConfirm.allow" = "Consenti";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "Rispondi qui o sul Mac; conta la prima risposta.";
 "telegramBotConfirm.approved.here" = "✅ Approvato qui.";

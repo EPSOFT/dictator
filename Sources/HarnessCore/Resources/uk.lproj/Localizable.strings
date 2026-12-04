@@ -301,6 +301,7 @@
 "telegramBotAPI.telegram.s.servers.answered" = "Сервери Telegram відповіли %1$@.";
 "telegramBotAPI.telegram.sent.an.answer.dictator.couldn.t.read" = "Telegram надіслав незрозумілу для Dictator відповідь.";
 "telegramBotAPI.the.file.is.bigger.than.a.bot.can" = "Файл завеликий для завантаження чи надсилання ботом.";
+"telegramBotConfirm.retry.lookup" = "Якщо з’єднання вже не вдалося, повторіть запит або оновіть сторінку.";
 "telegramBotConfirm.allow" = "Дозволити";
 "telegramBotConfirm.answer.here.or.on.the.mac.the.first" = "Відповідайте тут або на Mac. Враховується перша відповідь.";
 "telegramBotConfirm.approved.here" = "✅ Дозволено тут.";
