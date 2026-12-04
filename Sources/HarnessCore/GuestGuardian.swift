@@ -686,26 +686,49 @@ if __name__ == "__main__":
     if systemctl list-unit-files systemd-resolved.service >/dev/null 2>&1 && systemctl cat systemd-resolved.service >/dev/null 2>&1; then
     systemctl disable --now systemd-resolved.service >/dev/null 2>&1 || true
     systemctl mask systemd-resolved.service >/dev/null 2>&1 || true
-    sed -i -E 's/^(hosts:.*)\\bresolve( \\[[^]]*\\])?/\\1/' /etc/nsswitch.conf
-    cat > /usr/local/bin/harness-resolver.new <<'HARNESS_RESOLVER'
+    \(installResolver)
+    fi
+
+    """
+
+    static let resolverHosts = #"""
+    /^[[:space:]]*hosts:/ {
+      s/[[:space:]]+resolve([[:space:]]+\[[^]]*\])?([[:space:]]|$)/\2/
+      /^[^#]*[[:space:]]dns([[:space:]#]|$)/!s/^([^#]*)/\1 dns /
+    }
+    """#
+
+    static let resolver = """
     #!/bin/bash
     upstream=""
     for attempt in $(seq 1 60); do
-    upstream=$(awk '/^nameserver/ && $2 !~ /^127\\./ && $2 !~ /:/ {print $2; exit}' /run/systemd/resolve/resolv.conf 2>/dev/null)
-    [ -n "$upstream" ] || upstream=$(ip route 2>/dev/null | awk '/^default/ {print $3; exit}')
-    [ -n "$upstream" ] && break
-    sleep 1
+      route=$(ip -4 route show default | head -n 1)
+      interface=$(echo "$route" | awk '{for (i=1; i<NF; i++) if ($i=="dev") print $(i+1)}')
+      if [ -n "$interface" ] && index=$(cat "/sys/class/net/$interface/ifindex" 2>/dev/null); then
+        upstream=$(awk '/^DNS=/ {sub(/^DNS=/,""); for (i=1; i<=NF; i++) if ($i !~ /^127\\./ && $i !~ /:/) print $i}' "/run/systemd/netif/leases/$index" 2>/dev/null)
+      fi
+      [ -n "$upstream" ] || upstream=$(awk '/^nameserver/ && $2 !~ /^127\\./ && $2 !~ /:/ {print $2; exit}' /run/systemd/resolve/resolv.conf 2>/dev/null)
+      [ -n "$upstream" ] || upstream=$(echo "$route" | awk '/^default via/ {print $3}')
+      [ -n "$upstream" ] && break
+      sleep 1
     done
     [ -n "$upstream" ] || exit 1
-    rm -f /etc/resolv.conf
-    printf 'nameserver %s\\n' "$upstream" > /etc/resolv.conf
-    echo "guardian: systemd-resolved is masked; name lookups use $upstream through the egress relay" | /usr/local/bin/harness-log
+    set -- $upstream
+    printf 'nameserver %s\\n' "$@" > /etc/resolv.conf.harness
+    mv -f /etc/resolv.conf.harness /etc/resolv.conf
+    echo "guardian: DNS servers: $*. The egress relay checks the agent's lookups" | /usr/local/bin/harness-log
+    """
+
+    static let installResolver = """
+    sed -i -E '\(resolverHosts)' /etc/nsswitch.conf
+    cat > /usr/local/bin/harness-resolver.new <<'HARNESS_RESOLVER'
+    \(resolver)
     HARNESS_RESOLVER
     chmod 755 /usr/local/bin/harness-resolver.new
     mv -f /usr/local/bin/harness-resolver.new /usr/local/bin/harness-resolver
     cat > /etc/systemd/system/harness-resolver.service <<'HARNESS_RESOLVER_UNIT'
     [Unit]
-    Description=Dictator resolver: name lookups use the gateway as soon as DHCP hands one out
+    Description=Dictator resolver for the NAT network
     After=systemd-networkd.service
     StartLimitIntervalSec=0
 
@@ -718,8 +741,6 @@ if __name__ == "__main__":
     [Install]
     WantedBy=multi-user.target
     HARNESS_RESOLVER_UNIT
-    fi
-
     """
 
     public static func bootScript(internet: Bool) -> String {

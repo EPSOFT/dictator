@@ -460,35 +460,92 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         """
     }
 
+    static let maintenanceLogPort = "harness-plugin-log"
+
+    static let maintenanceNetwork = """
+    for service in harness-egress harness-resolver; do
+      if [ -f "/etc/systemd/system/$service.service" ]; then
+        systemctl start --no-block "$service.service" >>"$LOG" 2>&1 || true
+      fi
+    done
+    wait_online() {
+      local deadline=$((SECONDS + $1))
+      local remaining=$1
+      while [ "$remaining" -gt 0 ]; do
+        timeout "$remaining" getent ahostsv4 deb.debian.org >/dev/null 2>&1 && return 0
+        sleep 0.5
+        remaining=$((deadline - SECONDS))
+      done
+      return 1
+    }
+    if ! wait_online 3; then
+      mkdir -p /run/systemd/network
+      printf '[Match]\\nName=en*\\n\\n[Network]\\nDHCP=yes\\n' > /run/systemd/network/00-harness-maintenance.network
+      systemctl restart systemd-networkd >>"$LOG" 2>&1 || true
+      if [ "$(systemctl is-enabled systemd-resolved.service 2>/dev/null)" = masked ]; then
+    \(GuestGuardian.installResolver)
+        systemctl daemon-reload
+        systemctl restart --no-block harness-resolver.service >>"$LOG" 2>&1 || true
+      fi
+      wait_online 60 || fail "no network"
+    fi
+    """
+
+    private static func maintenanceScript(plugins: [HarnessPlugin], subject: String, log: String, install: String) -> String {
+        let ids = plugins.map(\.id).joined(separator: " ")
+        let logs = plugins.map { "/var/log/harness-plugin-\($0.id).log" }
+        let files = ([log] + logs.filter { $0 != log }).map(GuestScripts.shellQuote).joined(separator: " ")
+        return """
+        #!/bin/bash
+        set -uo pipefail
+        LOG=\(log)
+        report() { echo "$*"; echo "$*" | /usr/local/bin/harness-log; }
+        fail() {
+          if [ "$1" = "no network" ]; then
+            (
+              set -x
+              ip addr
+              ip route
+              cat /etc/resolv.conf
+              grep '^hosts:' /etc/nsswitch.conf
+              systemctl --no-pager --lines=3 status systemd-networkd systemd-resolved harness-resolver harness-egress
+              ss -lnut '( sport = :\(EgressGuest.relayPort) or sport = :\(EgressGuest.dnsPort) )'
+            ) 2>&1 | tee -a "$LOG" | /usr/local/bin/harness-log
+          else
+            tail -n 30 "$LOG" | /usr/local/bin/harness-log
+          fi
+          report "\(GuestScripts.provisionFailed) \(ids): $1"
+          exit 1
+        }
+        provision() {
+        report "\(subject): waiting for the network"
+        \(maintenanceNetwork)
+        apt-get update >>"$LOG" 2>&1 || fail "apt-get update"
+        \(fastDpkg)
+        \(install)
+        apt-get clean
+        report "\(GuestScripts.provisionSucceeded) \(ids)"
+        }
+        touch \(files)
+        provision &
+        installer=$!
+        if [ -c /dev/virtio-ports/\(maintenanceLogPort) ]; then
+          tail -v -n +1 -f --pid="$installer" \(files) > /dev/virtio-ports/\(maintenanceLogPort)
+        fi
+        wait "$installer"
+        result=$?
+        sync
+        poweroff
+        exit "$result"
+
+        """
+    }
+
     public static func maintenanceScript(together plugins: [HarnessPlugin]) -> String {
         let ordered = setupOrder(plugins)
         let ids = ordered.map(\.id).joined(separator: " ")
         let jobs = parallelJobs(ordered, stagger: true)
-        return """
-        #!/bin/bash
-        set -uo pipefail
-        LOG=/var/log/harness-plugins.log
-        report() { echo "$*"; echo "$*" | /usr/local/bin/harness-log; }
-        fail() { tail -n 30 "$LOG" | /usr/local/bin/harness-log; report "\(GuestScripts.provisionFailed) \(ids): $1"; sync; poweroff; exit 1; }
-        report "plugins: waiting for the network"
-        online=0
-        for attempt in $(seq 1 3); do
-          if getent hosts deb.debian.org >/dev/null 2>&1; then online=1; break; fi
-          sleep 1
-        done
-        if [ "$online" != 1 ]; then
-          mkdir -p /etc/systemd/network
-          printf '[Match]\\nName=en*\\n\\n[Network]\\nDHCP=yes\\n' > /etc/systemd/network/99-harness-maintenance.network
-          systemctl restart systemd-networkd >>"$LOG" 2>&1 || true
-          for attempt in $(seq 1 120); do
-            if getent hosts deb.debian.org >/dev/null 2>&1; then online=1; break; fi
-            sleep 0.5
-          done
-          rm -f /etc/systemd/network/99-harness-maintenance.network
-        fi
-        [ "$online" = 1 ] || fail "no network"
-        apt-get update >>"$LOG" 2>&1 || fail "apt-get update"
-        \(fastDpkg)
+        return maintenanceScript(plugins: ordered, subject: "plugins", log: "/var/log/harness-plugins.log", install: """
         \(aptFirst(ordered))
         apt-get() { flock /run/harness-apt.lock apt-get "$@"; }
         pids=()
@@ -502,18 +559,11 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         \(restoreDpkg)
         if [ -n "$failed" ]; then
           report "\(GuestScripts.provisionFailed)$failed"
-          sync
-          poweroff
           exit 1
         fi
         mkdir -p \(addonMarkers)
         for id in "${ids[@]}"; do touch \(addonMarkers)/$id; done
-        apt-get clean
-        report "\(GuestScripts.provisionSucceeded) \(ids)"
-        sync
-        poweroff
-
-        """
+        """)
     }
 
     public static let defaultMarkers = "/var/lib/harness/defaults"
@@ -622,40 +672,11 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
     static let backgroundAgentWait: TimeInterval = 300
 
     public static func maintenanceScript(for plugin: HarnessPlugin) -> String {
-        return """
-        #!/bin/bash
-        set -uo pipefail
-        LOG=/var/log/harness-plugin-\(plugin.id).log
-        report() { echo "$*"; echo "$*" | /usr/local/bin/harness-log; }
-        fail() { tail -n 30 "$LOG" | /usr/local/bin/harness-log; report "\(GuestScripts.provisionFailed) \(plugin.id): $1"; sync; poweroff; exit 1; }
-        report "plugin \(plugin.id): waiting for the network"
-        online=0
-        for attempt in $(seq 1 3); do
-          if getent hosts deb.debian.org >/dev/null 2>&1; then online=1; break; fi
-          sleep 1
-        done
-        if [ "$online" != 1 ]; then
-          mkdir -p /etc/systemd/network
-          printf '[Match]\\nName=en*\\n\\n[Network]\\nDHCP=yes\\n' > /etc/systemd/network/99-harness-maintenance.network
-          systemctl restart systemd-networkd >>"$LOG" 2>&1 || true
-          for attempt in $(seq 1 120); do
-            if getent hosts deb.debian.org >/dev/null 2>&1; then online=1; break; fi
-            sleep 0.5
-          done
-          rm -f /etc/systemd/network/99-harness-maintenance.network
-        fi
-        [ "$online" = 1 ] || fail "no network"
-        apt-get update >>"$LOG" 2>&1 || fail "apt-get update"
-        \(fastDpkg)
+        maintenanceScript(plugins: [plugin], subject: "plugin \(plugin.id)", log: "/var/log/harness-plugin-\(plugin.id).log", install: """
         \(plugin.installScript)
         \(restoreDpkg)
         mkdir -p \(addonMarkers) && touch \(addonMarkers)/\(plugin.id)
-        apt-get clean
-        report "\(GuestScripts.provisionSucceeded) \(plugin.id)"
-        sync
-        poweroff
-
-        """
+        """)
     }
 }
 

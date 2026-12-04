@@ -1297,6 +1297,21 @@ extension Harness {
         return nil
     }
 
+    func keepMaintenanceLog(_ log: URL, target: URL) {
+        guard let attributes = try? FileManager.default.attributesOfItem(atPath: log.path) else { return }
+        if (attributes[.size] as? NSNumber)?.uint64Value == 0 {
+            try? FileManager.default.removeItem(at: log)
+            return
+        }
+        let saved = paths.root.appendingPathComponent("plugin-install-\(target.deletingPathExtension().lastPathComponent).log")
+        do {
+            try Harness.replace(saved, with: log)
+            journal.log("plugin", "guest install log saved to \(saved.path)")
+        } catch {
+            journal.log("plugin", "guest install log kept at \(log.path): \(error)")
+        }
+    }
+
     private func maintain(targets: [URL], plugins: [HarnessPlugin], index: Int = 0, completion: @escaping (Result<Void, Error>) -> Void) {
         guard index < targets.count else {
             completion(.success(()))
@@ -1307,6 +1322,7 @@ extension Harness {
             return
         }
         let target = targets[index]
+        let log = paths.root.appendingPathComponent("plugin-install-\(UUID().uuidString).log")
         var created: HarnessVirtualMachine?
         var stopTimer: DispatchWorkItem?
         let names = ListFormatter.localizedString(byJoining: plugins.map(\.name))
@@ -1340,6 +1356,7 @@ extension Harness {
                 }
             }
             let machine = HarnessVirtualMachine(paths: paths, config: config, mode: .maintenance, proxy: proxy, journal: journal, disk: paths.maintenanceDisk)
+            machine.pluginInstallLog = log
             self.machine = machine
             created = machine
             let limit = Harness.maintenanceTimeout * Double(plugins.count)
@@ -1358,15 +1375,20 @@ extension Harness {
                 let result = outcome
                 eventLock.unlock()
                 let succeeded = error == nil && result?.hasPrefix(GuestScripts.provisionSucceeded) == true
+                if !succeeded {
+                    self.keepMaintenanceLog(log, target: target)
+                }
                 if let interrupted = Harness.maintenanceInterruption(succeeded: succeeded, stopRequested: stopRequested, cancelled: self.isPluginInstallCancelled) {
                     try? FileManager.default.removeItem(at: self.paths.maintenanceDisk)
                     completion(.failure(interrupted))
                     return
                 }
-                if error == nil, let result, result.hasPrefix(GuestScripts.provisionSucceeded) {
+                if succeeded {
                     do {
                         try Harness.replace(target, with: self.paths.maintenanceDisk)
+                        try? FileManager.default.removeItem(at: log)
                     } catch {
+                        self.keepMaintenanceLog(log, target: target)
                         completion(.failure(error))
                         return
                     }
@@ -1393,6 +1415,7 @@ extension Harness {
         } catch {
             stopTimer?.cancel()
             abandonUnstarted(created)
+            keepMaintenanceLog(log, target: target)
             try? FileManager.default.removeItem(at: paths.maintenanceDisk)
             completion(.failure(error))
         }

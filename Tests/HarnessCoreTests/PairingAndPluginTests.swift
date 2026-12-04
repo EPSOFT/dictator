@@ -674,6 +674,22 @@ final class PluginTests: XCTestCase {
         XCTAssertTrue(HarnessPlugins.bootScript(internet: true, whisper: false)?.contains("DHCP=yes") == true)
     }
 
+    func testEachMaintenanceDiskKeepsItsMostRecentFailureLog() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let harness = try Harness(paths: HarnessPaths(root: root), secrets: SecretStore(service: UUID().uuidString))
+        let capture = root.appendingPathComponent("install.log")
+        let baseLog = root.appendingPathComponent("plugin-install-base.log")
+        let diskLog = root.appendingPathComponent("plugin-install-disk.log")
+        for (target, text) in [(harness.paths.baseDisk, "base"), (harness.paths.disk, "current"), (harness.paths.disk, "retry"), (harness.paths.disk, "")] {
+            try Data(text.utf8).write(to: capture)
+            harness.keepMaintenanceLog(capture, target: target)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: capture.path))
+        }
+        XCTAssertEqual(try Data(contentsOf: baseLog), Data("base".utf8))
+        XCTAssertEqual(try Data(contentsOf: diskLog), Data("retry".utf8))
+    }
+
     func testMaintenanceScriptIsValidBashAndReportsTheOutcome() throws {
         let plugin = try XCTUnwrap(HarnessPlugins.plugin(id: "whisper"))
         let script = HarnessPlugins.maintenanceScript(for: plugin)

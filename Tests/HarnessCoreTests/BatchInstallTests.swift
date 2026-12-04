@@ -6,12 +6,12 @@ final class BatchInstallTests: XCTestCase {
 
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory.appendingPathComponent("batch-\(UUID().uuidString)", isDirectory: true)
-        let bin = root.appendingPathComponent("bin", isDirectory: true)
         for folder in ["bin", "log", "run", "addons"] {
             try FileManager.default.createDirectory(at: root.appendingPathComponent(folder, isDirectory: true), withIntermediateDirectories: true)
         }
         let stubs = [
             "getent": "exit 0",
+            "timeout": "shift; exec \"$@\"",
             "apt-get": "echo \"$*\" >> \"\(root.path)/apt.calls\"",
             "flock": "shift; exec \"$@\"",
             "sync": "exit 0",
@@ -20,10 +20,14 @@ final class BatchInstallTests: XCTestCase {
             "harness-log": "cat >> \"\(root.path)/guest.log\"",
         ]
         for (name, body) in stubs {
-            let file = bin.appendingPathComponent(name)
-            try "#!/bin/bash\n\(body)\n".write(to: file, atomically: true, encoding: .utf8)
-            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
+            try stub(name, body)
         }
+    }
+
+    private func stub(_ name: String, _ body: String) throws {
+        let file = root.appendingPathComponent("bin").appendingPathComponent(name)
+        try "#!/bin/bash\n\(body)\n".write(to: file, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: file.path)
     }
 
     override func tearDown() {
@@ -35,7 +39,12 @@ final class BatchInstallTests: XCTestCase {
     }
 
     private func run(_ plugins: [HarnessPlugin], setup: Bool = false) throws -> String {
-        let script = (setup ? HarnessPlugins.setupScript(together: plugins) : HarnessPlugins.maintenanceScript(together: plugins))
+        try run(script: setup ? HarnessPlugins.setupScript(together: plugins) : HarnessPlugins.maintenanceScript(together: plugins))
+    }
+
+    private func run(script source: String) throws -> String {
+        let script = source
+            .replacingOccurrences(of: "/etc/", with: root.appendingPathComponent("etc").path + "/")
             .replacingOccurrences(of: "/usr/local/bin/harness-log", with: root.appendingPathComponent("bin/harness-log").path)
             .replacingOccurrences(of: "/var/log/", with: root.appendingPathComponent("log").path + "/")
             .replacingOccurrences(of: HarnessPlugins.addonMarkers, with: root.appendingPathComponent("addons").path)
@@ -58,6 +67,39 @@ final class BatchInstallTests: XCTestCase {
 
     private func marker(_ id: String) -> Bool {
         return FileManager.default.fileExists(atPath: root.appendingPathComponent("addons/\(id)").path)
+    }
+
+    func testMaintenanceStartsInstalledNetworkServicesAndLogsAnOfflineGuestBeforePoweroff() throws {
+        let units = root.appendingPathComponent("etc/systemd/system")
+        try FileManager.default.createDirectory(at: units, withIntermediateDirectories: true)
+        for unit in ["harness-resolver", "harness-egress"] {
+            try Data().write(to: units.appendingPathComponent("\(unit).service"))
+        }
+        try "nameserver 192.0.2.53".write(to: root.appendingPathComponent("etc/resolv.conf"), atomically: true, encoding: .utf8)
+        try stub("getent", "exit 2")
+        try stub("ip", "echo ip \"$@\"")
+        try stub("ss", "echo listening")
+        try stub("systemctl", "echo systemctl \"$@\"")
+        try stub("poweroff", "echo powered-off >> '\(root.path)/guest.log'")
+        let first = plugin("first", "true")
+        for (script, log) in [
+            (HarnessPlugins.maintenanceScript(for: first), "harness-plugin-first.log"),
+            (HarnessPlugins.maintenanceScript(together: [first, plugin("second", "true")]), "harness-plugins.log")
+        ] {
+            try Data().write(to: root.appendingPathComponent("guest.log"))
+            _ = try run(script: script.replacingOccurrences(of: "wait_online 3", with: "wait_online 1").replacingOccurrences(of: "wait_online 60", with: "wait_online 1"))
+            let journal = try String(contentsOf: root.appendingPathComponent("guest.log"))
+            let installLog = try String(contentsOf: root.appendingPathComponent("log/\(log)"))
+            for detail in ["ip addr", "ip route", "nameserver 192.0.2.53", "status systemd-networkd systemd-resolved harness-resolver harness-egress", "listening"] {
+                XCTAssertTrue(journal.contains(detail), detail)
+                XCTAssertTrue(installLog.contains(detail), detail)
+            }
+            for service in ["harness-egress", "harness-resolver"] {
+                XCTAssertTrue(installLog.contains("start --no-block \(service).service"))
+            }
+            XCTAssertTrue(journal.hasSuffix(": no network\npowered-off\n"), journal)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("apt.calls").path))
+        }
     }
 
     func testPluginsInstallAtTheSameTimeInOneBoot() throws {

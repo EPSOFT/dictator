@@ -15,6 +15,7 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
     private let journal: Journal
     private let diskURL: URL
     var buildDirectory: URL?
+    var pluginInstallLog: URL?
     private let display: Bool
     let statsSessionID = UUID()
     public private(set) var machine: VZVirtualMachine?
@@ -198,6 +199,14 @@ public final class HarnessVirtualMachine: NSObject, VZVirtualMachineDelegate, VZ
         let serial = VZVirtioConsoleDeviceSerialPortConfiguration()
         serial.attachment = VZFileHandleSerialPortAttachment(fileHandleForReading: nil, fileHandleForWriting: console)
         configuration.serialPorts = [serial]
+        if let pluginInstallLog {
+            let device = VZVirtioConsoleDeviceConfiguration()
+            let port = VZVirtioConsolePortConfiguration()
+            port.name = HarnessPlugins.maintenanceLogPort
+            port.attachment = try VZFileSerialPortAttachment(url: pluginInstallLog, append: false)
+            device.ports[0] = port
+            configuration.consoleDevices = [device]
+        }
 
         if display {
             let graphics = VZVirtioGraphicsDeviceConfiguration()

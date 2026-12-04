@@ -318,6 +318,62 @@ final class LaneCooldownTests: XCTestCase {
 }
 
 final class GuestResolverTests: XCTestCase {
+    func testMaskingResolvedKeepsDNSAvailableOnNewAndPreviouslyGuardedDisks() throws {
+        let input = Pipe()
+        let output = Pipe()
+        let sed = Process()
+        sed.executableURL = URL(fileURLWithPath: "/usr/bin/sed")
+        sed.arguments = ["-E", GuestGuardian.resolverHosts]
+        sed.standardInput = input
+        sed.standardOutput = output
+        try sed.run()
+        try input.fileHandleForWriting.write(contentsOf: Data("""
+        passwd: files
+        hosts: files myhostname resolve [!UNAVAIL=return] dns
+        hosts: files resolve   [!UNAVAIL=return]
+        hosts: files # dns was missing
+        hosts: files dns
+
+        """.utf8))
+        try input.fileHandleForWriting.close()
+        let lines = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self).split(separator: "\n")
+        sed.waitUntilExit()
+        XCTAssertEqual(sed.terminationStatus, 0)
+        XCTAssertEqual(lines.map { $0.split(whereSeparator: \.isWhitespace).joined(separator: " ") }, [
+            "passwd: files", "hosts: files myhostname dns", "hosts: files dns", "hosts: files dns # dns was missing", "hosts: files dns"
+        ])
+    }
+
+    func testResolverUsesDNSFromTheRoutedInterfaceLeaseBeforeTheGateway() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for directory in ["net/enp0s1", "leases"] {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent(directory), withIntermediateDirectories: true)
+        }
+        try Data("2\n".utf8).write(to: root.appendingPathComponent("net/enp0s1/ifindex"))
+        try Data("DNS=192.0.2.99\n".utf8).write(to: root.appendingPathComponent("leases/3"))
+        for (lease, expected) in [
+            ("DNS=2001:db8::53 192.0.2.53 192.0.2.54", "nameserver 192.0.2.53\nnameserver 192.0.2.54\n"),
+            ("", "nameserver 192.0.2.1\n")
+        ] {
+            try Data(lease.utf8).write(to: root.appendingPathComponent("leases/2"))
+            let script = GuestGuardian.resolver
+                .replacingOccurrences(of: "/sys/class/net", with: "net")
+                .replacingOccurrences(of: "/run/systemd/netif/leases", with: "leases")
+                .replacingOccurrences(of: "/run/systemd/resolve/resolv.conf", with: "resolved.conf")
+                .replacingOccurrences(of: "/etc/resolv.conf", with: "resolv.conf")
+                .replacingOccurrences(of: "/usr/local/bin/harness-log", with: "cat >/dev/null")
+            let shell = Process()
+            shell.currentDirectoryURL = root
+            shell.executableURL = URL(fileURLWithPath: "/bin/bash")
+            shell.arguments = ["-c", "ip() { echo 'default via 192.0.2.1 dev enp0s1'; }\n" + script]
+            try shell.run()
+            shell.waitUntilExit()
+            XCTAssertEqual(shell.terminationStatus, 0)
+            XCTAssertEqual(try String(contentsOf: root.appendingPathComponent("resolv.conf")), expected)
+        }
+    }
+
     func testNameLookupsWaitForTheGatewayAndRetryWhenTheLeaseLandsLate() throws {
         let script = GuestGuardian.resolverScript
         XCTAssertTrue(script.contains("for attempt in $(seq 1 60)"), "the route is read again instead of being checked once")
