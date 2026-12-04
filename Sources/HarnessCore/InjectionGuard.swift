@@ -1277,6 +1277,9 @@ public final class InjectionGuard: @unchecked Sendable {
 
     public func builtin(session: String?, scope: String? = nil, tool rawTool: String, arguments: [String: Any], callId: String = "") -> String? {
         let tool = InjectionGuard.builtinName(rawTool)
+        if GuestGuardPlugin.leftToDictator(tool: tool, arguments: arguments) {
+            return nil
+        }
         noteCommandRead(session, tool, public: InjectionGuard.commandPublicBuiltins.contains(tool))
         let refusal = decideBuiltin(session: session, scope: scope, tool: tool, arguments: arguments, callId: callId)
         guard refusal == nil else {

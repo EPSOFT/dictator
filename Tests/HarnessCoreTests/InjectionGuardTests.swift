@@ -709,7 +709,7 @@ print("ok")
     }
 
     func testToolCallIntoDictatorsOwnToolsIsNotAskedAgain() throws {
-        let own = try XCTUnwrap(GuestGuardPlugin.ownToolNames.first { $0.hasPrefix("mcp__telegram__") })
+        let own = try XCTUnwrap(GuestGuardPlugin.toolsNotAsked.first { $0.hasPrefix("mcp__telegram__") })
         let driver = GuestGuardPlugin.initModule + """
 
         import json, sys
@@ -726,6 +726,34 @@ print("ok")
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
         XCTAssertEqual(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines), "[true, true, true, false, false, false, false]", "only calls that all go to Dictator's own tools skip the guard's question; Dictator guards those calls itself")
+    }
+
+    func testDictatorAnswersForItsOwnToolsThatThePluginDoesNotList() throws {
+        let newer = GuestGuardPlugin.ownToolNames.subtracting(GuestGuardPlugin.toolsNotAsked).sorted()
+        XCTAssertTrue(newer.contains("mcp__harness__\(DesignTools.changeDesign)"))
+        XCTAssertTrue(newer.contains("mcp__telegram__loom_undo"))
+        let guardian = InjectionGuard()
+        var asked = 0
+        guardian.ask = { _ in
+            asked += 1
+            return false
+        }
+        guardian.restrict("group")
+        guardian.noteOutside("dm", privateData: true, because: "test")
+        for session in ["group", "dm", InjectionGuard.unattributed] {
+            for tool in newer {
+                XCTAssertNil(guardian.builtin(session: session, tool: tool, arguments: [:]), tool)
+            }
+            XCTAssertNil(guardian.builtin(session: session, tool: "tool_call", arguments: ["name": newer[0]]))
+            XCTAssertNil(guardian.builtin(session: session, tool: "call_tool", arguments: ["calls": [["tool": newer[0]], ["name": "mcp__telegram__read_messages"]]]))
+        }
+        XCTAssertEqual(asked, 0)
+        XCTAssertNotNil(guardian.builtin(session: "group", tool: "tool_call", arguments: ["calls": [["name": newer[0]], ["name": "mcp__vm_server__run"]]]))
+        XCTAssertNotNil(guardian.builtin(session: "group", tool: "tool_call", arguments: ["name": 1, "tool": newer[0]]))
+        XCTAssertNotNil(guardian.builtin(session: "group", tool: "tool_call", arguments: [:]))
+        XCTAssertNotNil(guardian.builtin(session: "group", tool: newer[0] + "__run", arguments: [:]))
+        XCTAssertNotNil(guardian.builtin(session: "group", tool: "terminal", arguments: [:]))
+        XCTAssertFalse(GuestGuardPlugin.leftToDictator(tool: "mcp__mac__add_reminder", arguments: [:]), "a retired tool the plugin still lists is not Dictator's any more")
     }
 
     func testTheGuardPluginHashCheckReadsTheInstalledFiles() throws {

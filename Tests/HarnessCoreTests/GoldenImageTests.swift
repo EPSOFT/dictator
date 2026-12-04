@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import XCTest
 @testable import HarnessCore
@@ -299,5 +300,15 @@ final class GoldenImageTests: XCTestCase {
         XCTAssertEqual(SetupProgress.goldenMinutes, 3)
         XCTAssertEqual(progress.visibleSteps.map(\.step), [.download, .unpack, .boot, .toolbox, .memory, .start])
         XCTAssertLessThan(progress.remaining(), 180)
+    }
+
+    func testTheGoldenBaseRecipesStayThoseOfThePublishedBase() {
+        func sha256(_ text: String) -> String {
+            return SHA256.hash(data: Data(text.utf8)).map { String(format: "%02x", $0) }.joined()
+        }
+        XCTAssertEqual(sha256(GuestScripts.userData(config: .default, hermes: GoldenBuilder.release, golden: true)), "c012fe40e46ffce8ac396aca2116ea6877eb0025f2f67a0538d4c378f347276b")
+        XCTAssertEqual(sha256(GoldenGuest.seal), "3a83a690216ca958aed63417ac64171812f3e00d45ad29acd5cb4964db1b9016")
+        XCTAssertEqual(sha256(GuestScripts.bootstrap(config: .default, agentAPIKey: "")), "cb483f24ac6fe7407587b5f0578da7431e02e53c9cdebee4b2096529945c3656", "new tools reach the guard through Dictator and retired skills through repair_skills.py, so the published base keeps serving")
+        XCTAssertEqual(GuestGuardPlugin.digest(GuestGuardPlugin.initModule), "c90ef71ab62bdc5f66e09bd46d910de5c83d111168bfb06b2699d324d55f8c0a")
     }
 }

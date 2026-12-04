@@ -114,10 +114,30 @@ enum GuestHealth {
 
     """#
 
-    static let repairSkills = #"""
+    static var repairSkills: String {
+        return repairSkillsScript.replacingOccurrences(of: "{{RETIRED}}", with: GuestSkills.retiredFiles)
+    }
+
+    static let repairSkillsScript = #"""
+    import hashlib
     import json
     import os
     import sys
+
+    RETIRED = {{RETIRED}}
+
+
+    def retire(root):
+        for relative, hashes in sorted(RETIRED.items()):
+            path = os.path.join(root, relative)
+            try:
+                with open(path, "rb") as handle:
+                    if hashlib.sha256(handle.read()).hexdigest() not in hashes:
+                        continue
+                os.remove(path)
+            except OSError:
+                continue
+            print("skills: replacing the outdated %s" % os.path.basename(os.path.dirname(path)))
 
 
     def description(text, name):
@@ -143,6 +163,7 @@ enum GuestHealth {
         root = os.path.expanduser(root)
         if not os.path.isdir(root):
             return
+        retire(root)
         for folder, _, files in os.walk(root):
             if "SKILL.md" not in files:
                 continue

@@ -72,6 +72,17 @@ enum GuestSkills {
         "telegram-screen": ["64baf725ded92a0e43f8ffa5574d4c9b5dca59cd76c86c312049a45b3f30472b", "99955c820f2eaadccc9ed5e9339836f89d2e00e65ec7e72b123f981943842297", "cb7342020b18d2d1818cc86593e129f152190fdb0ad4033fa0019fc36ea98783"],
     ]
 
+    static let goldenBootstrapRetired: [String: Set<String>] = [
+        "telegram-themes": ["ef5400a3051555e77bf8d10f4e5fdf78a898e2f0b4042cf2e37ffbb00483dd65"],
+        "telegram-screen": ["64baf725ded92a0e43f8ffa5574d4c9b5dca59cd76c86c312049a45b3f30472b", "99955c820f2eaadccc9ed5e9339836f89d2e00e65ec7e72b123f981943842297"],
+    ]
+
+    static var retiredFiles: String {
+        let files = Dictionary(uniqueKeysWithValues: retired.map { ("\(folder)/\($0.key)/SKILL.md", $0.value.sorted()) })
+        let data = (try? JSONSerialization.data(withJSONObject: files, options: [.sortedKeys, .withoutEscapingSlashes])) ?? Data("{}".utf8)
+        return String(decoding: data, as: UTF8.self)
+    }
+
     static func file(named name: String) -> String? {
         guard name.hasPrefix("skills/"), name.hasSuffix(".md") else {
             return nil
@@ -80,7 +91,7 @@ enum GuestSkills {
     }
 
     static var bootstrapLines: [String] {
-        return skills.keys.sorted().map { installLine(name: $0, retired: retired[$0] ?? []) }
+        return skills.keys.sorted().map { installLine(name: $0, retired: goldenBootstrapRetired[$0] ?? []) }
     }
 
     static func installLine(name: String, retired hashes: Set<String>) -> String {

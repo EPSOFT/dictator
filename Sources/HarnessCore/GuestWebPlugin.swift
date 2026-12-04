@@ -14,11 +14,11 @@ enum GuestGuardPlugin {
 
     """
 
-    static var initModule: String {
-        let readOnly = InjectionGuard.readOnlyBuiltins.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
-        let ours = ownToolNames.sorted().map { "\"\($0)\"" }.joined(separator: ", ")
+    static let initModule: String = {
+        let readOnly = readOnlyWhenOffline.map { "\"\($0)\"" }.joined(separator: ", ")
+        let ours = toolsNotAsked.map { "\"\($0)\"" }.joined(separator: ", ")
         return template.replacingOccurrences(of: "{{READ_ONLY}}", with: readOnly).replacingOccurrences(of: "{{OURS}}", with: ours)
-    }
+    }()
 
     static func sanitized(_ name: String) -> String {
         return String(name.unicodeScalars.map { scalar in
@@ -26,7 +26,7 @@ enum GuestGuardPlugin {
         })
     }
 
-    static var ownToolNames: Set<String> {
+    static let ownToolNames: Set<String> = {
         var names = Set<String>()
         for service in ToolCatalog.services {
             for tool in service.names {
@@ -34,6 +34,35 @@ enum GuestGuardPlugin {
             }
         }
         return names
+    }()
+
+    static let bridgeTools: Set<String> = ["tool_call", "call_tool"]
+
+    static func leftToDictator(tool: String, arguments: [String: Any]) -> Bool {
+        if ownToolNames.contains(tool) {
+            return true
+        }
+        guard bridgeTools.contains(tool) else {
+            return false
+        }
+        let calls = arguments["calls"] as? [Any] ?? [arguments]
+        let targets = calls.compactMap { $0 as? [String: Any] }.map(bridgedTarget)
+        return !targets.isEmpty && targets.allSatisfy { ownToolNames.contains($0) }
+    }
+
+    static func bridgedTarget(_ call: [String: Any]) -> String {
+        for key in ["name", "tool", "tool_name"] {
+            guard let value = call[key], !(value is NSNull) else {
+                continue
+            }
+            guard let text = value as? String else {
+                return ""
+            }
+            if !text.isEmpty {
+                return text
+            }
+        }
+        return ""
     }
 
     static func digest(_ text: String) -> String {

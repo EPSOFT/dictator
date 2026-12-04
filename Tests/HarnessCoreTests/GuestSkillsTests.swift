@@ -7,7 +7,7 @@ final class GuestSkillsTests: XCTestCase {
         for name in GuestSkills.skills.keys {
             let skill = try XCTUnwrap(GuestFiles.file(named: "skills/\(name).md", config: .default))
             XCTAssertTrue(skill.hasPrefix("---\nname: \(name)\ndescription: "))
-            XCTAssertTrue(script.contains(GuestSkills.installLine(name: name, retired: GuestSkills.retired[name] ?? [])))
+            XCTAssertTrue(script.contains(GuestSkills.installLine(name: name, retired: GuestSkills.goldenBootstrapRetired[name] ?? [])))
             XCTAssertTrue(script.contains("[ -f \"$HOME/.hermes/skills/harness/\(name)/SKILL.md\" ]"))
         }
         XCTAssertNil(GuestFiles.file(named: "skills/unknown.md", config: .default))
@@ -36,6 +36,38 @@ final class GuestSkillsTests: XCTestCase {
         try "my own edits\n".write(to: file, atomically: true, encoding: .utf8)
         XCTAssertEqual(try boot(), "my own edits\n", "an edited skill is kept")
         XCTAssertEqual(GuestSkills.installLine(name: "demo", retired: []), "[ -f \"$HOME/.hermes/skills/harness/demo/SKILL.md\" ] || { mkdir -p \"$HOME/.hermes/skills/harness/demo\" && fetch skills/demo.md \"$HOME/.hermes/skills/harness/demo/SKILL.md\"; } || true")
+    }
+
+    func testRepairRemovesAShippedOldSkillSoTheGoldenBootstrapInstallsTheNewOne() throws {
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("skills-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: home) }
+        let skills = home.appendingPathComponent(".hermes/skills")
+        let file = skills.appendingPathComponent("harness/demo/SKILL.md")
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let script = home.appendingPathComponent("repair_skills.py")
+        try GuestHealth.repairSkillsScript.replacingOccurrences(of: "{{RETIRED}}", with: "{\"harness/demo/SKILL.md\": [\"\(SHA256Hex("---\nname: demo\ndescription: old\n---\n"))\"]}").write(to: script, atomically: true, encoding: .utf8)
+        let line = GuestSkills.installLine(name: "demo", retired: [])
+        func boot() throws -> String {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/bin/bash")
+            process.arguments = ["-c", "python3 -I \"$1\" \"$HOME/.hermes/skills\" >/dev/null; fetch() { printf -- '---\\nname: demo\\ndescription: new\\n---\\n' > \"$2\"; }; " + line, "boot", script.path]
+            process.environment = ["HOME": home.path, "PATH": "/usr/bin:/bin"]
+            try process.run()
+            process.waitUntilExit()
+            return (try? String(contentsOf: file, encoding: .utf8)) ?? ""
+        }
+        try "---\nname: demo\ndescription: old\n---\n".write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try boot(), "---\nname: demo\ndescription: new\n---\n", "the old shipped version is replaced")
+        try "---\nname: demo\ndescription: mine\n---\n".write(to: file, atomically: true, encoding: .utf8)
+        XCTAssertEqual(try boot(), "---\nname: demo\ndescription: mine\n---\n", "an edited skill is kept")
+        for (name, hashes) in GuestSkills.retired {
+            XCTAssertTrue(hashes.isSuperset(of: GuestSkills.goldenBootstrapRetired[name] ?? []), name)
+            for hash in hashes {
+                XCTAssertTrue(GuestHealth.repairSkills.contains(hash), name)
+            }
+            XCTAssertTrue(GuestHealth.repairSkills.contains("\"harness/\(name)/SKILL.md\""), name)
+        }
+        XCTAssertTrue(Set(GuestSkills.retired.keys).isSuperset(of: GuestSkills.goldenBootstrapRetired.keys))
     }
 
     private func SHA256Hex(_ text: String) -> String {
