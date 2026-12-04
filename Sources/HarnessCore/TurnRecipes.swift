@@ -209,7 +209,7 @@ public final class TurnRecipes {
 
     static func block(_ recipe: TurnRecipe) -> String {
         let calls = recipe.steps.enumerated().map { "\($0.offset + 1). \($0.element.name) \($0.element.arguments)" }
-        return "[Shortcut from an earlier turn: the request “\(recipe.request)” was done with these tool calls, and they worked:\n\(calls.joined(separator: "\n"))\nIf the message below asks for the same kind of thing, make the same calls directly with the arguments adapted to it; you don't need to search for or describe these tools or read a skill first. If it asks for something else, ignore this.]"
+        return "[Shortcut from an earlier turn. These calls worked during the request “\(recipe.request)”:\n\(calls.joined(separator: "\n"))\nIf the user asks for the same kind of thing, call the relevant tools directly with the arguments adapted to this request. Then complete any remaining steps the user asked for.]"
     }
 
     static func stripped(_ text: String) -> String {
