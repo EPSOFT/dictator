@@ -2367,5 +2367,6 @@
 "service.macnotes.name" = "Notes";
 "service.macnotes.summary" = "Find, read and add to notes on this Mac.";
 "notes.unavailable" = "This note or folder is unavailable. Password-protected notes cannot be accessed.";
+"notes.attachments" = "This note has attachments, so Dictator won't rewrite it. Create a new note or add the text in Notes yourself.";
 "macApp.notes_create" = "Create this note?";
-"macApp.notes_append" = "Append this text attachment to the note?";
+"macApp.notes_append" = "Add this text to the end of the note?";

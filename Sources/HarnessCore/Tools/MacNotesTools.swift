@@ -9,7 +9,7 @@ struct MacNotesTools: MacAppService {
         MacAppTool("notes_search", "Search titles and plain text. Protected notes are unavailable. Continue with nextPageToken even when a page has no matches.", .read, ["text": .text(512), "page_token": .text(12)], required: ["text"]),
         MacAppTool("notes_read", "Read a note as plain text, up to 16 KiB.", .read, ["note_id": .text(1024)], required: ["note_id"]),
         MacAppTool("notes_create", "Create a plain-text note in the selected folder.", .write, ["folder_id": .text(1024), "title": .text(512), "text": .text(16384, empty: true)], required: ["folder_id", "title", "text"]),
-        MacAppTool("notes_append", "Append a text attachment to the selected note, preserving its body and attachments.", .write, ["note_id": .text(1024), "text": .text(16384)], required: ["note_id", "text"])
+        MacAppTool("notes_append", "Add the text to the end of the selected note as a new paragraph. A note with attachments is refused.", .write, ["note_id": .text(1024), "text": .text(16384)], required: ["note_id", "text"])
     ]
 
     func prepare(_ tool: String, _ args: ToolArguments) throws -> MacAppOperation {
@@ -49,7 +49,8 @@ struct MacNotesTools: MacAppService {
             }
         default:
             let note = try store.run(.inspect, arguments: [id])
-            guard let revision = note["revision"] as? String else { throw HarnessFailure(CoreL10n.message("notes.unavailable")) }
+            guard let revision = note["revision"] as? String, let attachments = note["attachments"] as? Int else { throw HarnessFailure(CoreL10n.message("notes.unavailable")) }
+            guard attachments == 0 else { throw HarnessFailure(CoreL10n.message("notes.attachments")) }
             let text = args.string("text")
             let preview = [MacAppTools.bounded(note["name"] as? String ?? id, 512), text]
             return MacAppOperation(preview: preview.joined(separator: "\n")) {

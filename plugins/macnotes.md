@@ -8,6 +8,6 @@ Choose Plugins → Notes → Connect and allow Dictator to automate Notes. You c
 
 Use notes_list_folders for folder IDs and notes_search to find notes by title or plain text. Pass nextPageToken as page_token to continue, including when a page contains zero matches. The unavailable count includes password-protected notes skipped on that page. Use notes_read with a note_id for up to 16 KiB of plain text. A truncated result is only the beginning of the note.
 
-Use notes_create with a folder_id, title and text. Use notes_append to add the supplied text as an Append.txt attachment. Tell the user how it will appear in Notes. Dictator asks before creating or appending. Existing body content, formatting and attachments are preserved. Protected notes are unavailable.
+Use notes_create with a folder_id, title and text. Use notes_append to add the text to the end of a note as a new paragraph. Dictator asks before creating or appending. A note with attachments is refused because Dictator won't rewrite it; offer to create a new note instead, or tell the user to add the text in Notes. Protected notes are unavailable.
 
 Existing automations using create_note use the same connection and approval prompt and create in the default Notes folder.

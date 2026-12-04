@@ -2345,5 +2345,6 @@
 "service.macnotes.name" = "Notas";
 "service.macnotes.summary" = "Busca, lee y añade contenido a las notas en este Mac.";
 "notes.unavailable" = "La nota o carpeta no está disponible. No se puede acceder a las notas protegidas con contraseña.";
+"notes.attachments" = "Esta nota tiene archivos adjuntos, así que Dictator no la reescribirá. Crea una nota nueva o añade el texto a mano en Notas.";
 "macApp.notes_create" = "¿Crear esta nota?";
-"macApp.notes_append" = "¿Añadir este archivo de texto a la nota?";
+"macApp.notes_append" = "¿Añadir este texto al final de la nota?";

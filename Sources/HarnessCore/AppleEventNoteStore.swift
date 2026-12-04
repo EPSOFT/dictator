@@ -95,21 +95,11 @@ final class AppleEventNoteStore: MacNoteStore {
 
     func run(_ command: NotesCommand, arguments: [String]) throws -> [String: Any] {
         try queue.sync {
-            var args = arguments
-            var temporary: URL?
-            defer { if let temporary { try? FileManager.default.removeItem(at: temporary) } }
-            if command == .append {
-                guard arguments.count == 3 else { throw MacToolField.invalid("append") }
-                let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
-                temporary = directory
-                let file = directory.appendingPathComponent("Append.txt")
-                try Data(arguments[2].utf8).write(to: file, options: .atomic)
-                args[2] = file.path
-            }
-            let result = try execute(command, args)
+            guard command != .append || arguments.count == 3 else { throw MacToolField.invalid("append") }
+            let result = try execute(command, arguments)
             switch result["error"] as? String {
             case "changed": throw HarnessFailure(CoreL10n.message("macApp.changed"))
+            case "attachments": throw HarnessFailure(CoreL10n.message("notes.attachments"))
             case "page": throw MacToolField.invalid("page_token")
             case .some: throw HarnessFailure(CoreL10n.message("notes.unavailable"))
             case nil: return result
