@@ -392,6 +392,11 @@
 "vmStorage.folder.outside" = "Choose a folder outside Dictator's own data folder.";
 "vmStorage.same" = "The VM is already there.";
 "vmStorage.nested" = "Choose a folder that isn't inside the VM's current folder or around it.";
+"vmStorage.fileLimit" = "The file-size limit on %1$@ is %2$@ bytes. The VM needs %3$@ bytes in one file. Choose a folder on an APFS volume.";
+"vmStorage.unsupportedFormat" = "This volume (%1$@) cannot be used for the VM disk. Choose a folder on an APFS volume.";
+"vmStorage.caseConflict" = "The names %1$@ and %2$@ would refer to the same item on this volume. Choose a case-sensitive APFS volume.";
+"vmStorage.decoderFailed" = "Couldn’t unpack %1$@ on %2$@. The decoder exited with status %3$@.";
+"vmStorage.fileSize" = "The byte count for %1$@ on %2$@ was %4$@ (expected %3$@).";
 "vmStorage.notWritable" = "Dictator can't write to that folder. Choose another one or check the drive's permissions.";
 "vmStorage.space" = "That drive has %1$@ free; the VM needs %2$@.";
 "vmStorage.sparse" = "This drive is formatted as %1$@, which has no sparse files: the VM disk takes its full size there and runs slower. APFS works best.";

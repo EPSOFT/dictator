@@ -218,8 +218,9 @@ cache, into a `Dictator VM` folder there; settings, the journal, keys and memory
 
 - Moving asks first, stops the agent, copies with clones or sparse copies (a sparse disk stays small on APFS),
   checks every file before switching and removes the old copy only after that. It refuses folders inside
-  Dictator's own data, read-only drives and drives without the room plus 1 GB, and warns on exFAT and other
-  filesystems without sparse files.
+  Dictator's own data, read-only drives, and formats such as FAT32 whose file-size limit is too small for the VM.
+  On APFS it budgets the allocated bytes. On exFAT and HFS+ it budgets the full file sizes. Moves reserve another
+  1 GB, and setup checks that both the clean snapshot and working disk will fit on a volume without sparse files.
 - On volumes that support access permissions, Dictator sets the POSIX mode of its `vm` and `cache` directories
   to 0700 before copying files. Preparing an existing store also removes group and other-user permissions
   where the folder allows it; a folder that refuses is used as it is.

@@ -85,6 +85,7 @@ public final class MemoryModelStore {
     private let lock = NSLock()
     private var stateValue: State = .idle
     private var running = false
+    private var storageChanging = false
     var sources: (MemoryModelFile) -> [URL] = { MemoryModels.sources($0) }
     var files = MemoryModels.files
     var stallTimeout: TimeInterval = 30
@@ -105,9 +106,23 @@ public final class MemoryModelStore {
         return stateValue
     }
 
+    func beginStorageChange() -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard !running, !storageChanging else { return false }
+        storageChanging = true
+        return true
+    }
+
+    func endStorageChange() {
+        lock.lock()
+        storageChanging = false
+        lock.unlock()
+    }
+
     public func start() {
         lock.lock()
-        if running || stateValue == .ready {
+        if running || storageChanging || stateValue == .ready {
             lock.unlock()
             return
         }
@@ -133,7 +148,7 @@ public final class MemoryModelStore {
             return missing
         }
         let left = adoptShared(missing)
-        journal.log("memory", left.isEmpty ? "took the search models Telegram fetched from its updates channel" : "Telegram's copy lacks \(left.count) of the search model files; downloading them from huggingface.co")
+        journal.log("memory", left.isEmpty ? "took the search models Telegram fetched from its updates channel" : "downloading the remaining \(left.count) search model files from huggingface.co")
         return left
     }
 
@@ -145,12 +160,31 @@ public final class MemoryModelStore {
         let manager = FileManager.default
         let staging = directory.appendingPathComponent(".telegram-\(UUID().uuidString)", isDirectory: true)
         defer { try? manager.removeItem(at: staging) }
-        guard (try? manager.createDirectory(at: staging, withIntermediateDirectories: true)) != nil,
-              TelegramAssets.extract(archive, members: missing.map { "\(MemoryModels.assetName)/\($0.path)" }, into: staging) else {
-            journal.log("memory", "Telegram's archive of the search models couldn't be unpacked")
+        let volume = VMStorage.Volume.inspect(directory)
+        func report(_ reason: String) {
+            journal.log("memory", "unpacking \(archive.lastPathComponent) into \(directory.path) on \(volume.name ?? "unknown") failed. \(reason)")
+        }
+        let required = missing.reduce(0) { $0 + $1.bytes }
+        if let free = volume.freeBytes, free < required {
+            report("the archive members need \(required) bytes and the volume has \(free) bytes free")
             return missing
         }
+        do {
+            try manager.createDirectory(at: staging, withIntermediateDirectories: true)
+        } catch {
+            report(HarnessMessage.diagnostic(error))
+            return missing
+        }
+        let members = missing.map { "\(MemoryModels.assetName)/\($0.path)" }
+        var diagnostics = [String]()
+        let extracted = TelegramAssets.extract(archive, members: members, into: staging) { diagnostics.append($0) }
         let unpacked = staging.appendingPathComponent(MemoryModels.assetName, isDirectory: true)
+        if let file = missing.first(where: { TelegramAssets.regularFileSize(unpacked.appendingPathComponent($0.path)) != $0.bytes }) {
+            let url = unpacked.appendingPathComponent(file.path)
+            diagnostics.append(VMStorage.sizeMessage(url, expected: file.bytes, actual: TelegramAssets.regularFileSize(url), format: volume.name).english)
+        }
+        if !diagnostics.isEmpty { report(diagnostics.joined(separator: " ")) }
+        guard extracted else { return missing }
         return missing.filter { !adopt($0, from: unpacked.appendingPathComponent($0.path)) }
     }
 
@@ -166,15 +200,24 @@ public final class MemoryModelStore {
             return false
         }
         let target = location(file)
-        try? FileManager.default.createEnterableDirectory(at: target.deletingLastPathComponent())
         let staged = target.appendingPathExtension("part")
-        try? FileManager.default.removeItem(at: staged)
-        guard (try? FileManager.default.copyItem(at: source, to: staged)) != nil, MemoryModelStore.verified(staged, file) else {
-            try? FileManager.default.removeItem(at: staged)
+        let manager = FileManager.default
+        defer { try? manager.removeItem(at: staged) }
+        do {
+            try manager.createEnterableDirectory(at: target.deletingLastPathComponent())
+            if manager.fileExists(atPath: staged.path) { try manager.removeItem(at: staged) }
+            try manager.copyItem(at: source, to: staged)
+            guard MemoryModelStore.verified(staged, file) else {
+                let size = VMStorage.sizeMessage(staged, expected: file.bytes, actual: TelegramAssets.regularFileSize(staged), format: VMStorage.Volume.inspect(directory).name)
+                journal.log("memory", "verification failed for \(file.path). \(size.english)")
+                return false
+            }
+            try Harness.replace(target, with: staged)
+            return true
+        } catch {
+            journal.log("memory", "storing \(file.path) on \(VMStorage.Volume.inspect(directory).name ?? "unknown") failed. \(HarnessMessage.diagnostic(error))")
             return false
         }
-        try? FileManager.default.removeItem(at: target)
-        return (try? FileManager.default.moveItem(at: staged, to: target)) != nil
     }
 
     func location(_ file: MemoryModelFile) -> URL {

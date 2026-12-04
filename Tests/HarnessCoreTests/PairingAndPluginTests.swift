@@ -380,17 +380,20 @@ final class PairingTests: XCTestCase {
     }
 
     func testAFullMacIsNamedInsteadOfFailingSomewhereElse() {
-        XCTAssertNil(Harness.setupSpaceProblem(freeBytes: 50 * 1024 * 1024 * 1024))
-        XCTAssertNil(Harness.setupSpaceProblem(freeBytes: nil), "an unknown volume doesn't block setup")
-        let tight = Harness.setupSpaceProblem(freeBytes: 3 * 1024 * 1024 * 1024)
-        XCTAssertTrue(tight?.contains("free on this Mac") == true, tight ?? "")
         XCTAssertNil(Harness.macFullProblem(freeBytes: 5 * 1024 * 1024 * 1024))
         XCTAssertTrue(Harness.macFullProblem(freeBytes: 200 * 1024 * 1024)?.contains("Free some space on the Mac") == true)
     }
 
     func testSetupStopsBeforeDownloadingWhenTheMacIsFull() throws {
-        try XCTSkipIf((Harness.freeBytes(at: harness.paths.storageRoot) ?? 0) < Harness.setupRoomBytes, "this Mac is actually short on space")
-        XCTAssertNil(Harness.setupSpaceProblem(freeBytes: Harness.freeBytes(at: harness.paths.storageRoot)))
+        harness.storageVolume = { _ in
+            VMStorage.Volume(format: "apfs", sparse: true, maximumFileSize: .max, caseSensitive: false, writable: true, freeBytes: 3 << 30)
+        }
+        var result: Result<Void, Error>?
+        harness.provision(force: false) { result = $0 }
+        XCTAssertThrowsError(try XCTUnwrap(result).get()) { error in
+            XCTAssertTrue(HarnessMessage.diagnostic(error).contains("free"))
+        }
+        XCTAssertNil(harness.setupProgress)
     }
 
     func testAnUnreadableConfigIsSetAsideInsteadOfBlockingTheAgent() throws {

@@ -201,18 +201,21 @@ public final class TelegramAssets {
         }
     }
 
-    public static func extract(_ archive: URL, members: [String], into folder: URL, timeout: TimeInterval = 600) -> Bool {
+    public static func extract(_ archive: URL, members: [String], into folder: URL, timeout: TimeInterval = 600, onFailure: (String) -> Void = { _ in }) -> Bool {
         guard !members.isEmpty, members.allSatisfy(isMember) else {
+            onFailure("invalid archive member list")
             return false
         }
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/tar")
         process.arguments = ["-x", "--no-same-owner", "--no-same-permissions", "-f", archive.path, "-C", folder.path, "--"] + members
         process.standardOutput = FileHandle.nullDevice
-        process.standardError = FileHandle.nullDevice
+        let errors = Pipe()
+        process.standardError = errors
         do {
             try process.run()
         } catch {
+            onFailure(HarnessMessage.diagnostic(error))
             return false
         }
         let limit = DispatchWorkItem { [weak process] in
@@ -221,9 +224,23 @@ public final class TelegramAssets {
             }
         }
         DispatchQueue.global().asyncAfter(deadline: .now() + timeout, execute: limit)
+        let detail = diagnosticOutput(errors)
         process.waitUntilExit()
         limit.cancel()
-        return process.terminationReason == .exit && process.terminationStatus == 0
+        guard process.terminationReason == .exit, process.terminationStatus == 0 else {
+            onFailure("tar exited with status \(process.terminationStatus). \(detail)")
+            return false
+        }
+        return true
+    }
+
+    static func diagnosticOutput(_ errors: Pipe) -> String {
+        var output = Data()
+        try? readChunks(errors.fileHandleForReading, size: 4096) { bytes in
+            output.append(bytes.prefix(2048 - output.count))
+            return true
+        }
+        return String(decoding: output, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     static func isMember(_ path: String) -> Bool {

@@ -102,7 +102,9 @@ public final class Harness {
     public let calendarSignIn: GoogleSignIn
     public let telegramAssets = TelegramAssets()
     public lazy var hermesReleases = HermesReleases(cacheURL: paths.root.appendingPathComponent("hermes-release.json"))
-    public lazy var memoryModels: MemoryModelStore = {
+    public lazy var memoryModels = makeMemoryModelStore()
+
+    func makeMemoryModelStore() -> MemoryModelStore {
         let shared = TelegramAssets.folder(TelegramAssets.sharedFolder(paths), name: MemoryModels.assetName, fingerprint: MemoryModels.fingerprint)
         let store = MemoryModelStore(directory: paths.cache.appendingPathComponent("models", isDirectory: true), shared: shared, journal: journal)
         store.onChange = { [weak self] state in
@@ -115,7 +117,7 @@ public final class Harness {
             return self.fetchFromTelegram(MemoryModels.assetName, fingerprint: MemoryModels.fingerprint, progress: progress)
         }
         return store
-    }()
+    }
 
     func fetchFromTelegram(_ name: String, fingerprint: String, stall: TimeInterval = 60, connectWait: TimeInterval = 15, stopped: () -> Bool = { false }, progress: (Int64, Int64) -> Void) -> TelegramAssets.Outcome {
         if !broker.isAppConnected, TelegramAssets.telegramPresent(paths) {
@@ -142,6 +144,7 @@ public final class Harness {
     var configCache: (stamp: String, config: HarnessConfig)?
     private var pluginsCache: (stamp: String, store: PluginStore)?
     private(set) var configReads = 0
+    var storageVolume = VMStorage.Volume.inspect
     var storageMoving = false
     public var onAgentBehind: ((HermesRelease) -> Void)?
     public var onGoogleChanged: (() -> Void)?

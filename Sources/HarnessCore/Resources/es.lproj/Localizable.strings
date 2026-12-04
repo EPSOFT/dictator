@@ -383,6 +383,11 @@
 "vmStorage.folder.outside" = "Elige una carpeta fuera de la carpeta de datos de Dictator.";
 "vmStorage.same" = "La MV ya está ahí.";
 "vmStorage.nested" = "Elige una carpeta que no esté dentro de la carpeta actual de la MV ni la contenga.";
+"vmStorage.fileLimit" = "El límite de tamaño por archivo en %1$@ es de %2$@ bytes. La máquina virtual necesita %3$@ bytes en un solo archivo. Elige una carpeta en un volumen APFS.";
+"vmStorage.unsupportedFormat" = "Este volumen (%1$@) no se puede usar para el disco de la máquina virtual. Elige una carpeta en un volumen APFS.";
+"vmStorage.caseConflict" = "Los nombres %1$@ y %2$@ identificarían el mismo elemento en este volumen. Elige un volumen APFS que distinga entre mayúsculas y minúsculas.";
+"vmStorage.decoderFailed" = "No se pudo descomprimir %1$@ en %2$@. El decodificador terminó con el código %3$@.";
+"vmStorage.fileSize" = "El tamaño en bytes de %1$@ en %2$@ era %4$@ (se esperaba %3$@).";
 "vmStorage.notWritable" = "Dictator no puede escribir en esa carpeta. Elige otra o revisa los permisos de la unidad.";
 "vmStorage.space" = "La unidad tiene %1$@ libres; la MV necesita %2$@.";
 "vmStorage.sparse" = "La unidad usa %1$@, sin archivos dispersos: el disco de la MV ocupa todo su tamaño y es más lento. APFS funciona mejor.";

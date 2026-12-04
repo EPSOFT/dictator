@@ -80,10 +80,11 @@ struct GoldenImage {
         return try JSONDecoder().decode(type, from: data)
     }
 
-    static func process(_ tool: URL, _ arguments: [String]) throws -> Process {
+    static func process(_ tool: URL, _ arguments: [String], errors: Pipe? = nil) throws -> Process {
         let process = Process()
         process.executableURL = tool
         process.arguments = arguments
+        if let errors { process.standardError = errors }
         try process.run()
         return process
     }
@@ -227,6 +228,12 @@ struct GoldenImage {
         stage(.downloading)
         let (layer, archive) = try asset("golden-base")
         guard let rawBytes = layer.rawBytes else { throw HarnessFailure("Missing raw disk size") }
+        let volume = VMStorage.Volume.inspect(paths.vm)
+        let diskBytes = max(rawBytes, try VMStorage.diskBytes(sizeGB))
+        let problem = volume.sparse ? volume.problem(largestFile: diskBytes, requiredFree: 0) : volume.setupProblem(diskBytes: diskBytes)
+        if let problem {
+            throw HarnessFailure(CoreL10n.Message(english: VMStorage.message(problem, language: "en"), localized: VMStorage.message(problem)))
+        }
         progress(layer.archive.bytes, layer.archive.bytes)
         stage(.verifying)
         stage(.unpacking(0))
@@ -234,22 +241,39 @@ struct GoldenImage {
         if manager.fileExists(atPath: output.path) { try manager.removeItem(at: output) }
         defer { try? manager.removeItem(at: output) }
         let script = #"set -o pipefail; ulimit -f "$1" && /usr/bin/tar -xOf "$4" dictator-arm64.raw.zst | "$2" -q -d --long=27 --sparse -o "$3""#
-        let task = try Self.process(URL(fileURLWithPath: "/bin/bash"), ["-c", script, "golden", String((rawBytes + 1023) / 1024), decoder.path, output.path, archive.path])
-        while task.isRunning {
-            Thread.sleep(forTimeInterval: 0.25)
-            let written = (try? Self.size(output)) ?? 0
-            stage(.unpacking(min(1, Double(written) / Double(rawBytes))))
+        let errors = Pipe()
+        let task = try Self.process(URL(fileURLWithPath: "/bin/bash"), ["-c", script, "golden", String((rawBytes + 1023) / 1024), decoder.path, output.path, archive.path], errors: errors)
+        let monitor = DispatchGroup()
+        DispatchQueue.global(qos: .utility).async(group: monitor) {
+            while task.isRunning {
+                let written = (try? Self.size(output)) ?? 0
+                stage(.unpacking(min(1, Double(written) / Double(rawBytes))))
+                Thread.sleep(forTimeInterval: 0.25)
+            }
         }
+        let detail = TelegramAssets.diagnosticOutput(errors)
         task.waitUntilExit()
-        guard task.terminationStatus == 0, try Self.size(output) == rawBytes else {
-            throw HarnessFailure("Invalid golden disk or decompressed size")
+        monitor.wait()
+        let actual = TelegramAssets.regularFileSize(output)
+        guard task.terminationStatus == 0, actual == rawBytes else {
+            let size = VMStorage.sizeMessage(output, expected: rawBytes, actual: actual, format: volume.name)
+            if task.terminationStatus != 0 {
+                let failure = HarnessFailure(CoreL10n.message("vmStorage.decoderFailed", archive.lastPathComponent, volume.name as Any? ?? CoreL10n.message("common.status.unknown"), task.terminationStatus))
+                journal.log("golden", "\(failure.message) \(size.english) \(detail)")
+                throw failure
+            }
+            throw HarnessFailure(size)
         }
-        let (target, overflow) = sizeGB.multipliedReportingOverflow(by: 1 << 30)
-        guard !overflow else { throw HarnessFailure("Invalid VM disk size") }
-        if target > UInt64(rawBytes) {
-            let file = try FileHandle(forWritingTo: output)
-            defer { try? file.close() }
-            try file.truncate(atOffset: target)
+        if diskBytes > rawBytes {
+            do {
+                let file = try FileHandle(forWritingTo: output)
+                defer { try? file.close() }
+                try file.truncate(atOffset: UInt64(diskBytes))
+            } catch {
+                let size = VMStorage.sizeMessage(output, expected: diskBytes, actual: TelegramAssets.regularFileSize(output), format: volume.name)
+                journal.log("golden", "\(size.english) \(HarnessMessage.diagnostic(error))")
+                throw error
+            }
         }
         try Harness.replace(paths.disk, with: output)
         journal.log("golden", "verified golden-base \(layer.fingerprint)")

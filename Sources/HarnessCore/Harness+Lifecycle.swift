@@ -39,11 +39,16 @@ extension Harness {
             completion(.success(()))
             return
         }
-        if let problem = Harness.setupSpaceProblem(freeBytes: Harness.freeBytes(at: paths.storageRoot)) {
-            let english = Harness.setupSpaceProblem(freeBytes: Harness.freeBytes(at: paths.storageRoot), language: "en") ?? problem
-            journal.log("provision", english)
-            setPhase(.failed, problem)
-            completion(.failure(HarnessFailure(CoreL10n.Message(english: english, localized: problem))))
+        let volume = storageVolume(paths.storageRoot)
+        do {
+            if let problem = volume.setupProblem(diskBytes: try VMStorage.diskBytes(config.diskGB)) {
+                throw HarnessFailure(CoreL10n.Message(english: VMStorage.message(problem, language: "en"), localized: VMStorage.message(problem)))
+            }
+            try paths.prepare()
+        } catch {
+            journal.log("provision", HarnessMessage.diagnostic(error))
+            setPhase(.failed, HarnessMessage.text(error))
+            completion(.failure(error))
             return
         }
         let firstGolden = useGolden && attempt == 1 && !paths.isProvisioned
@@ -968,13 +973,6 @@ extension Harness {
     }
     static let setupRoomBytes: Int64 = 8 * 1024 * 1024 * 1024
     static let fullMacBytes: Int64 = 1024 * 1024 * 1024
-
-    static func setupSpaceProblem(freeBytes: Int64?, language: String? = nil) -> String? {
-        guard let freeBytes, freeBytes < setupRoomBytes else {
-            return nil
-        }
-        return CoreL10n.string("storage.setting.up.the.agent.s.computer.needs.about.free", language: language, arguments: [CoreL10n.argument(VMStorage.bytes(setupRoomBytes)), CoreL10n.argument(VMStorage.bytes(max(freeBytes, 0)))])
-    }
 
     static func macFullProblem(freeBytes: Int64?, language: String? = nil) -> String? {
         guard let freeBytes, freeBytes < fullMacBytes else {

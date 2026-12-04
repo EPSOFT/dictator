@@ -188,6 +188,36 @@ final class MemoryModelTests: XCTestCase {
         XCTAssertEqual(staging, [], "the unpacked copy is removed")
     }
 
+    func testArchiveFailureIncludesTarDiagnosticMemberSizeAndVolumeInTheJournal() throws {
+        let shared = try sharedPair(["emb/other": Data([0])])
+        let log = root.appendingPathComponent("journal.log")
+        let journal = Journal(url: log)
+        let models = MemoryModelStore(directory: root.appendingPathComponent("cache"), shared: shared, journal: journal)
+        let file = MemoryModelFile(model: "emb", name: "expected.onnx", bytes: 12, sha256: "", upstream: "")
+        XCTAssertEqual(models.adoptShared([file]), [file])
+        journal.flush()
+        let detail = try String(contentsOf: log, encoding: .utf8)
+        XCTAssertTrue(detail.contains("tar exited with status"))
+        XCTAssertTrue(detail.contains("expected.onnx"))
+        XCTAssertTrue(detail.contains("expected 12"))
+        XCTAssertTrue(detail.contains("unknown"))
+        XCTAssertTrue(detail.contains(try XCTUnwrap(VMStorage.Volume.inspect(root).name)))
+    }
+
+    func testModelArchiveReportsInsufficientSpaceBeforeRunningTar() throws {
+        let shared = try sharedPair(["emb/test": Data([0])])
+        let log = root.appendingPathComponent("journal.log")
+        let journal = Journal(url: log)
+        let models = MemoryModelStore(directory: root.appendingPathComponent("cache"), shared: shared, journal: journal)
+        let file = MemoryModelFile(model: "emb", name: "test", bytes: .max, sha256: "", upstream: "")
+        XCTAssertEqual(models.adoptShared([file]), [file])
+        journal.flush()
+        let detail = try String(contentsOf: log, encoding: .utf8)
+        XCTAssertTrue(detail.contains("bytes free"))
+        XCTAssertTrue(detail.contains(try XCTUnwrap(VMStorage.Volume.inspect(root).name)))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: models.directory.path))
+    }
+
     func testATamperedOrLinkedArchiveIsNeverAdopted() throws {
         let content = Data("weights from huggingface".utf8)
         let good = root.appendingPathComponent("hf/emb", isDirectory: true)

@@ -45,15 +45,132 @@ final class VMStorageTests: XCTestCase {
         let home = URL(fileURLWithPath: "/Users/me/Library/Application Support/AgentHarness")
         let drive = URL(fileURLWithPath: "/Volumes/T7/Dictator VM")
         let gb: Int64 = 1 << 30
-        XCTAssertEqual(VMStorage.check(target: drive, defaultRoot: home, current: home, writable: true, freeBytes: 100 * gb, neededBytes: 10 * gb, fileSystem: "apfs"), VMStorage.Check(problem: nil, warnings: []))
-        XCTAssertEqual(VMStorage.check(target: drive, defaultRoot: home, current: home, writable: true, freeBytes: 100 * gb, neededBytes: 10 * gb, fileSystem: "exfat").warnings, [.noSparseFiles("exfat")])
-        XCTAssertEqual(VMStorage.check(target: drive, defaultRoot: home, current: home, writable: true, freeBytes: 10 * gb + 100, neededBytes: 10 * gb, fileSystem: "apfs").problem, .notEnoughSpace(needed: 11 * gb, free: 10 * gb + 100))
-        XCTAssertEqual(VMStorage.check(target: drive, defaultRoot: home, current: home, writable: false, freeBytes: 100 * gb, neededBytes: gb, fileSystem: "apfs").problem, .notWritable)
-        XCTAssertEqual(VMStorage.check(target: home.appendingPathComponent("vm/Dictator VM"), defaultRoot: home, current: home, writable: true, freeBytes: 100 * gb, neededBytes: gb, fileSystem: "apfs").problem, .insideDefault)
-        XCTAssertEqual(VMStorage.check(target: drive, defaultRoot: home, current: drive, writable: true, freeBytes: 100 * gb, neededBytes: gb, fileSystem: "apfs").problem, .sameLocation)
-        XCTAssertEqual(VMStorage.check(target: drive.appendingPathComponent("vm/Dictator VM"), defaultRoot: home, current: drive, writable: true, freeBytes: 100 * gb, neededBytes: gb, fileSystem: "apfs").problem, .nestedLocation)
-        XCTAssertEqual(VMStorage.check(target: drive.deletingLastPathComponent(), defaultRoot: home, current: drive, writable: true, freeBytes: 100 * gb, neededBytes: gb, fileSystem: "apfs").problem, .nestedLocation)
-        XCTAssertNil(VMStorage.check(target: home, defaultRoot: home, current: drive, writable: true, freeBytes: 100 * gb, neededBytes: gb, fileSystem: "apfs").problem, "moving back to this Mac is allowed")
+        func check(_ target: URL, current: URL, writable: Bool = true, free: Int64 = 100 << 30) -> VMStorage.Check {
+            let volume = VMStorage.Volume(format: "apfs", sparse: true, maximumFileSize: .max, caseSensitive: false, writable: writable, freeBytes: free)
+            return VMStorage.check(target: target, defaultRoot: home, current: current, volume: volume, neededBytes: 10 * gb, largestFile: 16 * gb)
+        }
+        XCTAssertEqual(check(drive, current: home), VMStorage.Check(problem: nil, warnings: []))
+        XCTAssertEqual(check(drive, current: home, free: 10 * gb + 100).problem, .notEnoughSpace(needed: 11 * gb, free: 10 * gb + 100))
+        XCTAssertEqual(check(drive, current: home, writable: false).problem, .notWritable)
+        XCTAssertEqual(check(home.appendingPathComponent("vm/Dictator VM"), current: home).problem, .insideDefault)
+        XCTAssertEqual(check(drive, current: drive).problem, .sameLocation)
+        XCTAssertEqual(check(drive.appendingPathComponent("vm/Dictator VM"), current: drive).problem, .nestedLocation)
+        XCTAssertEqual(check(drive.deletingLastPathComponent(), current: drive).problem, .nestedLocation)
+        XCTAssertNil(check(home, current: drive).problem)
+    }
+
+    func testFileLimitsAreCheckedBeforeMovingOrProvisioningAnEmptyVM() throws {
+        let paths = HarnessPaths(root: root)
+        let harness = try Harness(paths: paths, secrets: secrets)
+        try HarnessConfig.default.save(to: paths.config)
+        let fat = VMStorage.Volume(format: "msdos", sparse: false, maximumFileSize: Int64(UInt32.max), caseSensitive: false, writable: true, freeBytes: 100 << 30)
+        harness.storageVolume = { _ in fat }
+        let (target, check) = harness.checkStorageMove(to: elsewhere)
+        XCTAssertEqual(check.problem, .fileTooLarge(fat.name, 16 << 30, Int64(UInt32.max)))
+        XCTAssertThrowsError(try harness.moveStorage(to: elsewhere) { _ in XCTFail("copy started") }.get())
+        XCTAssertEqual(try harness.loadConfig().vmLocation, "")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: target.path))
+        paths.useStorage(elsewhere)
+        var result: Result<Void, Error>?
+        harness.provision(force: false) { result = $0 }
+        XCTAssertThrowsError(try XCTUnwrap(result).get())
+        XCTAssertNil(harness.setupProgress)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: paths.vm.path))
+        for language in CoreL10n.languages {
+            let message = VMStorage.message(try XCTUnwrap(check.problem), language: language)
+            XCTAssertTrue(message.contains("FAT"), language)
+            XCTAssertTrue(message.contains("APFS"), language)
+            XCTAssertFalse(message.contains("%"), language)
+        }
+        let unknown = VMStorage.Volume(format: "custom", sparse: false, maximumFileSize: nil, caseSensitive: false, writable: true, freeBytes: 100 << 30)
+        XCTAssertEqual(unknown.setupProblem(diskBytes: 16 << 30), .unsupportedFormat("CUSTOM"))
+        XCTAssertEqual(fat.problem(largestFile: Int64(UInt32.max), requiredFree: 0), nil)
+        XCTAssertEqual(fat.problem(largestFile: Int64(UInt32.max) + 1, requiredFree: 0), .fileTooLarge(fat.name, 1 << 32, Int64(UInt32.max)))
+    }
+
+    func testNonSparseVolumeBudgetsLogicalBytesForMoveAndBothSetupDisks() throws {
+        let paths = HarnessPaths(root: root)
+        let harness = try Harness(paths: paths, secrets: secrets)
+        try Data().write(to: paths.disk)
+        let handle = try FileHandle(forWritingTo: paths.disk)
+        let disk: Int64 = 16 << 30
+        try handle.truncate(atOffset: UInt64(disk))
+        try handle.close()
+        func volume(_ sparse: Bool, free: Int64) -> VMStorage.Volume {
+            VMStorage.Volume(format: sparse ? "apfs" : "exfat", sparse: sparse, maximumFileSize: .max, caseSensitive: false, writable: true, freeBytes: free)
+        }
+        harness.storageVolume = { _ in volume(true, free: 2 << 30) }
+        XCTAssertNil(harness.checkStorageMove(to: elsewhere).check.problem)
+        harness.storageVolume = { _ in volume(false, free: 2 << 30) }
+        XCTAssertEqual(harness.checkStorageMove(to: elsewhere).check.problem, .notEnoughSpace(needed: disk + VMStorage.spareBytes, free: 2 << 30, fullSizeFormat: "exFAT"))
+        let roomy = volume(false, free: 40 << 30)
+        harness.storageVolume = { _ in roomy }
+        XCTAssertEqual(harness.checkStorageMove(to: elsewhere).check, VMStorage.Check(problem: nil, warnings: [.noSparseFiles("exFAT")]))
+        XCTAssertEqual(volume(false, free: disk).setupProblem(diskBytes: disk), .notEnoughSpace(needed: 2 * disk + VMStorage.spareBytes, free: disk, fullSizeFormat: "exFAT"))
+        XCTAssertNil(roomy.setupProblem(diskBytes: disk))
+        _ = try harness.removeVM().get()
+        harness.storageVolume = { _ in volume(false, free: disk) }
+        XCTAssertEqual(harness.checkStorageMove(to: elsewhere).check.problem, volume(false, free: disk).setupProblem(diskBytes: disk))
+        XCTAssertEqual(VMStorage.caseConflict(in: ["vm/Cache/first", "vm/cache/second"]), .caseConflict("vm/Cache", "vm/cache"))
+    }
+
+    func testVerificationFailureRollsBackAndReportsTheLogicalSizes() throws {
+        let paths = HarnessPaths(root: root)
+        let harness = try Harness(paths: paths, secrets: secrets)
+        let original = Data("original disk".utf8)
+        try original.write(to: paths.disk)
+        let target = VMStorage.storageRoot(forPicked: elsewhere)
+        let dest = target.appendingPathComponent("vm/disk.raw")
+        try FileManager.default.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let previous = Data("existing destination disk".utf8)
+        try previous.write(to: dest)
+        let result = harness.moveStorage(to: elsewhere) { progress in
+            if progress == 1 { try? Data([0]).write(to: dest) }
+        }
+        let format = try XCTUnwrap(VMStorage.Volume.inspect(elsewhere).name)
+        XCTAssertThrowsError(try result.get()) { error in
+            let detail = HarnessMessage.diagnostic(error)
+            XCTAssertTrue(detail.contains("disk.raw"))
+            XCTAssertTrue(detail.contains("expected 13"))
+            XCTAssertTrue(detail.contains("was 1"))
+            XCTAssertTrue(detail.contains(format))
+        }
+        XCTAssertEqual(try Data(contentsOf: paths.disk), original)
+        XCTAssertEqual(try harness.loadConfig().vmLocation, "")
+        XCTAssertEqual(try Data(contentsOf: dest), previous)
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: target.path), ["vm"])
+    }
+
+    func testMoveToMountedDiskImage() throws {
+        guard let mount = ProcessInfo.processInfo.environment["DICTATOR_TEST_VM_MOUNT"] else {
+            throw XCTSkip("Run scripts/reproduce-vm-storage.py")
+        }
+        let folder = URL(fileURLWithPath: mount).appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let paths = HarnessPaths(root: root)
+        let harness = try Harness(paths: paths, secrets: secrets)
+        try Data("VM disk".utf8).write(to: paths.disk)
+        let file = try FileHandle(forWritingTo: paths.disk)
+        try file.truncate(atOffset: 16 << 30)
+        try file.close()
+        let volume = VMStorage.Volume.inspect(folder)
+        if volume.format == "msdos" {
+            XCTAssertThrowsError(try harness.moveStorage(to: folder) { _ in XCTFail("copy started") }.get())
+            XCTAssertEqual(try GoldenImage.size(paths.disk), 16 << 30)
+            XCTAssertTrue(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+            paths.useStorage(folder)
+            var setup: Result<Void, Error>?
+            harness.provision(force: false) { setup = $0 }
+            XCTAssertThrowsError(try XCTUnwrap(setup).get())
+            XCTAssertNil(harness.setupProgress)
+        } else {
+            _ = try harness.moveStorage(to: folder) { _ in }.get()
+            XCTAssertEqual(try GoldenImage.size(paths.disk), 16 << 30)
+            XCTAssertEqual(Harness.allocatedSize(paths.disk) < 16 << 30, volume.sparse)
+            XCTAssertEqual(try harness.loadConfig().vmLocation, paths.storageRoot.path)
+            XCTAssertFalse(FileManager.default.fileExists(atPath: root.appendingPathComponent("vm/disk.raw").path))
+        }
     }
 
     func testAnUnpluggedDriveIsMissingButThisMacNeverIs() {
@@ -100,10 +217,13 @@ final class VMStorageTests: XCTestCase {
         let allocatedBefore = Harness.allocatedSize(paths.baseDisk)
         XCTAssertLessThan(allocatedBefore, 16 * 1024 * 1024)
 
+        let previousModels = harness.memoryModels
         var reported: [Double] = []
         let moved = try harness.moveStorage(to: elsewhere) { reported.append($0) }.get()
         XCTAssertEqual(moved.path, elsewhere.appendingPathComponent("Dictator VM").path)
         XCTAssertEqual(paths.vm.path, moved.appendingPathComponent("vm").path)
+        XCTAssertFalse(harness.memoryModels === previousModels)
+        XCTAssertEqual(harness.memoryModels.directory, paths.cache.appendingPathComponent("models", isDirectory: true))
         for directory in [paths.vm, paths.cache] {
             XCTAssertEqual(try FileManager.default.attributesOfItem(atPath: directory.path)[.posixPermissions] as? NSNumber, 0o700)
         }
