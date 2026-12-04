@@ -106,8 +106,15 @@ public final class Harness {
 
     public func connectMacApp(_ plugin: MacAppPlugin, completion: @escaping (Error?) -> Void) {
         guard let service = macApps[plugin]?.service else { completion(HarnessFailure(plugin.connectMessage)); return }
-        integrations.setMacAppEnabled(plugin, true)
-        if service.permission.access == .granted { completion(nil) } else { service.permission.requestAccess(completion) }
+        if plugin == .notes {
+            service.permission.requestAccess { error in
+                if error == nil { self.integrations.setMacAppEnabled(plugin, true) }
+                completion(error)
+            }
+        } else {
+            integrations.setMacAppEnabled(plugin, true)
+            if service.permission.access == .granted { completion(nil) } else { service.permission.requestAccess(completion) }
+        }
     }
 
     public private(set) var macCalendar: MacCalendarTools!
@@ -288,9 +295,13 @@ public final class Harness {
         deepMemory.redact = { [vault] text in
             String(decoding: vault.redact(Data(text.utf8)), as: UTF8.self)
         }
-        let nativeServices: [MacAppService] = [MacReminderTools(store: EventKitReminderStore()), MacContactTools(store: NativeContactStore())]
+        let nativeServices: [MacAppService] = [MacReminderTools(store: EventKitReminderStore()), MacContactTools(store: NativeContactStore()), MacNotesTools(store: AppleEventNoteStore())]
         let calendarStore = EventKitCalendarStore()
-        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macAppAuthorized: { plugin in nativeServices.first { $0.plugin == plugin }?.permission.access == .granted }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
+        integrations = Integrations(url: paths.root.appendingPathComponent("integrations.json"), journal: journal, googleConfigured: { googleClient() != nil }, macAppAuthorized: { plugin in
+            guard let permission = nativeServices.first(where: { $0.plugin == plugin })?.permission else { return false }
+            let access = permission.access
+            return access == .granted || access == .inactive
+        }, macCalendarAuthorized: { calendarStore.access == .fullAccess }, calendarConnectedAt: { [googleCalendar] in googleCalendar.credentials?.connectedAt })
         for service in nativeServices {
             macApps[service.plugin] = MacAppTools(service: service, connection: { [weak self] in self?.integrations.macAppConnection(service.plugin) }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
         }

@@ -2342,3 +2342,8 @@
 "macApp.contacts_create" = "Создать этот контакт?";
 "macApp.contacts_update" = "Изменить этот контакт?";
 "macApp.contacts_delete" = "Удалить этот контакт?";
+"service.macnotes.name" = "Заметки";
+"service.macnotes.summary" = "Ищите, читайте и дополняйте заметки на этом Mac.";
+"notes.unavailable" = "Заметка или папка недоступна. Доступ к заметкам, защищённым паролем, закрыт.";
+"macApp.notes_create" = "Создать эту заметку?";
+"macApp.notes_append" = "Добавить к заметке это текстовое вложение?";

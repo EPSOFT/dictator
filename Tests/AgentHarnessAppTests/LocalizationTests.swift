@@ -65,6 +65,12 @@ final class LocalizationTests: XCTestCase {
         XCTAssertEqual(base, descriptions)
         XCTAssertNotNil(base["NSRemindersFullAccessUsageDescription"])
         XCTAssertNotNil(base["NSContactsUsageDescription"])
+        XCTAssertNotNil(base["NSAppleEventsUsageDescription"])
+        let packaging = try String(contentsOf: package.appendingPathComponent("build.sh"))
+        for key in ["NSCalendarsFullAccessUsageDescription", "NSRemindersFullAccessUsageDescription", "NSContactsUsageDescription", "NSAppleEventsUsageDescription"] {
+            XCTAssertTrue(packaging.contains(key), key)
+        }
+        for bundle in ["CLI", "STAGED"] { XCTAssertTrue(packaging.contains("copy_usage_strings \"$\(bundle)\"")) }
         XCTAssertNotNil(base["NSCalendarsFullAccessUsageDescription"])
         for language in languages {
             let translated = try strings(directory("AgentHarnessApp", language).appendingPathComponent("InfoPlist.strings"))

@@ -2342,3 +2342,8 @@
 "macApp.contacts_create" = "¿Crear este contacto?";
 "macApp.contacts_update" = "¿Modificar este contacto?";
 "macApp.contacts_delete" = "¿Eliminar este contacto?";
+"service.macnotes.name" = "Notas";
+"service.macnotes.summary" = "Busca, lee y añade contenido a las notas en este Mac.";
+"notes.unavailable" = "La nota o carpeta no está disponible. No se puede acceder a las notas protegidas con contraseña.";
+"macApp.notes_create" = "¿Crear esta nota?";
+"macApp.notes_append" = "¿Añadir este archivo de texto a la nota?";

@@ -73,11 +73,13 @@ public struct MacScript {
         for parameter in parameters {
             properties[parameter.name] = parameter.schema
         }
-        return [
+        var result: [String: Any] = [
             "name": name,
             "description": description,
             "inputSchema": ["type": "object", "properties": properties, "required": parameters.filter(\.required).map(\.name)]
         ]
+        if name == "create_note" { result["annotations"] = MacToolEffect.write.annotations }
+        return result
     }
 
     public func arguments(from params: [String: Any]) -> Result<[String], MacScriptError> {
@@ -161,14 +163,7 @@ public enum MacScripts {
                 MacScriptParameter(name: "text", description: "Note text.", kind: .text(maxLength: 8000), required: true)
             ],
             defaultRule: "confirm",
-            source: """
-            on run argv
-                tell application "Notes"
-                    make new note with properties {name:(item 1 of argv), body:(item 2 of argv)}
-                end tell
-                return "created"
-            end run
-            """
+            source: nil
         ),
         MacScript(
             name: "today_events",
@@ -359,13 +354,15 @@ public final class MacScriptBroker {
 
     private let permissions: () -> MacPermissions?
     private let calendar: MacCalendarTools?
+    private let createNote: ((String, String) -> ToolReply)?
     private let executor: MacScriptExecutor
     private let confirm: (MacConfirmation) -> Bool
     private let journal: Journal
 
-    public init(permissions: @escaping () -> MacPermissions?, executor: MacScriptExecutor = OsascriptExecutor(), journal: Journal, calendar: MacCalendarTools? = nil, confirm: @escaping (MacConfirmation) -> Bool) {
+    public init(permissions: @escaping () -> MacPermissions?, executor: MacScriptExecutor = OsascriptExecutor(), journal: Journal, calendar: MacCalendarTools? = nil, createNote: ((String, String) -> ToolReply)? = nil, confirm: @escaping (MacConfirmation) -> Bool) {
         self.permissions = permissions
         self.calendar = calendar
+        self.createNote = createNote
         self.executor = executor
         self.confirm = confirm
         self.journal = journal
@@ -405,6 +402,12 @@ public final class MacScriptBroker {
             arguments = values
         case let .failure(error):
             return .failure(error)
+        }
+        if name == "create_note" {
+            guard let createNote else { return .failure(.failed(MacAppPlugin.notes.connectMessage)) }
+            let reply = createNote(arguments[0], arguments[1])
+            if reply.body["ok"] as? Bool == true { return .success("created") }
+            return .failure(.failed(reply.body["error"] as? String ?? CoreL10n.tr("notes.unavailable")))
         }
         if rule == "confirm" {
             journal.log("mac", "\(name): asking the user")

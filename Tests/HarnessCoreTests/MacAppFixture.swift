@@ -38,7 +38,8 @@ final class MacAppFixture {
     }
 
     func call(_ name: String, _ args: [String: Any] = [:]) throws -> [String: Any] {
-        try post("macmcp/call_mac_tool", ["server": app.rawValue, "tool": name, "arguments": args])
+        let body = try JSONSerialization.data(withJSONObject: ["server": app.rawValue, "tool": name, "arguments": args])
+        return try XCTUnwrap(proxy.tools.call(service: "macmcp", tool: "call_mac_tool", body: body)).body
     }
 
     func result(_ name: String, _ args: [String: Any] = [:], file: StaticString = #filePath, line: UInt = #line) throws -> [String: Any] {

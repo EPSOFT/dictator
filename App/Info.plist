@@ -64,7 +64,7 @@
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Dictator reads events to show your schedule and find free time. It asks you before creating, changing, or deleting an event.</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>Dictator runs the approved scripts you allow for the agent, such as adding a reminder or creating a note.</string>
+	<string>Dictator uses Automation to find and read your Notes. It asks before creating a note or appending to one, and runs the Mac scripts you approve.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Dictator uses your microphone for dictation. Your speech becomes text on this Mac, and the audio isn't kept.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

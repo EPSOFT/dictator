@@ -2342,3 +2342,8 @@
 "macApp.contacts_create" = "این مخاطب ایجاد شود؟";
 "macApp.contacts_update" = "این مخاطب تغییر کند؟";
 "macApp.contacts_delete" = "این مخاطب حذف شود؟";
+"service.macnotes.name" = "یادداشت‌ها";
+"service.macnotes.summary" = "یادداشت‌های این مک را پیدا کنید، بخوانید و به آنها محتوا بیفزایید.";
+"notes.unavailable" = "این یادداشت یا پوشه در دسترس نیست. دسترسی به یادداشت‌های دارای گذرواژه ممکن نیست.";
+"macApp.notes_create" = "این یادداشت ایجاد شود؟";
+"macApp.notes_append" = "این پیوست متنی به یادداشت افزوده شود؟";

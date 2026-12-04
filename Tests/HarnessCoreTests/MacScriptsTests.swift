@@ -126,7 +126,7 @@ final class MacScriptsTests: XCTestCase {
     func testEveryCatalogScriptCompiles() throws {
         for script in MacScripts.all {
             guard let source = script.source else {
-                XCTAssertEqual(script.name, "today_events")
+                XCTAssertTrue(["today_events", "create_note"].contains(script.name), script.name)
                 continue
             }
             let output = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("\(script.name)-\(getpid()).scpt")

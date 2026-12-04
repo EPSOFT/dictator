@@ -3,6 +3,7 @@ import Foundation
 public enum MacAppPlugin: String, CaseIterable {
     case reminders = "macreminders"
     case contacts = "maccontacts"
+    case notes = "macnotes"
 
     public var name: String {
         let key = "service.\(rawValue).name"
@@ -14,12 +15,13 @@ public enum MacAppPlugin: String, CaseIterable {
         switch self {
         case .reminders: return "Reminders"
         case .contacts: return "Contacts"
+        case .notes: return "Automation"
         }
     }
 }
 
 public enum MacAppAccess {
-    case undetermined, denied, granted
+    case undetermined, denied, granted, inactive
 }
 
 public enum MacAppStatus {
@@ -29,6 +31,11 @@ public enum MacAppStatus {
 protocol MacAppPermission {
     var access: MacAppAccess { get }
     func requestAccess(_ completion: @escaping (Error?) -> Void)
+    func prepareForUse() throws
+}
+
+extension MacAppPermission {
+    func prepareForUse() throws {}
 }
 
 enum MacToolEffect {
@@ -137,7 +144,7 @@ final class MacAppTools {
         switch service.permission.access {
         case .denied: return .denied
         case .undetermined: return .disconnected
-        case .granted: return connection() == nil ? .disconnected : .connected
+        case .granted, .inactive: return connection() == nil ? .disconnected : .connected
         }
     }
 
@@ -148,7 +155,9 @@ final class MacAppTools {
 
     func call(_ name: String, _ arguments: ToolArguments) -> ToolReply {
         do {
-            guard let initial = connection(), service.permission.access == .granted else { throw HarnessFailure(service.plugin.connectMessage) }
+            guard let initial = connection() else { throw HarnessFailure(service.plugin.connectMessage) }
+            try service.permission.prepareForUse()
+            guard service.permission.access == .granted else { throw HarnessFailure(service.plugin.connectMessage) }
             guard let tool = service.tools.first(where: { $0.name == name }) else { throw MacToolField.invalid("tool") }
             try tool.input.validate(arguments.object, key: "arguments")
             let operation = try service.prepare(name, arguments)

@@ -278,6 +278,9 @@ final class ToolServicesTests: XCTestCase {
         XCTAssertEqual(PluginToolHandler.resolve("GitHub account", candidates: candidates), "github")
         XCTAssertNil(PluginToolHandler.resolve("please", candidates: candidates))
         XCTAssertEqual(PluginToolHandler.resolve("my google calendar", candidates: candidates), "maccalendar")
+        for (query, plugin) in [("my Apple Notes", "macnotes"), ("my address book", "maccontacts"), ("Reminders", "macreminders")] {
+            XCTAssertEqual(PluginToolHandler.resolve(query, candidates: candidates), plugin)
+        }
         XCTAssertEqual(PluginToolHandler.resolve("notion workspace", candidates: candidates), "notion")
         XCTAssertEqual(PluginToolHandler.resolve("my todo list", candidates: candidates), "todoist")
         XCTAssertEqual(PluginToolHandler.resolve("Linear", candidates: candidates), "linear")

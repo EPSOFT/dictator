@@ -781,7 +781,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
             ["jsonrpc": "2.0", "id": 1, "method": "initialize", "params": [:]],
             ["jsonrpc": "2.0", "id": 2, "method": "tools/list"],
             ["jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": ["name": "show_notification", "arguments": ["title": "Hi", "text": "From the VM"]]],
-            ["jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": ["name": "create_note", "arguments": ["title": "T", "text": "body"]]],
+            ["jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": ["name": "open_link", "arguments": ["url": "https://telegram.org/faq"]]],
             ["jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": ["name": "open_link", "arguments": ["url": "file:///etc/passwd"]]],
             ["jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": ["name": "run_shell", "arguments": ["command": "rm -rf ~"]]]
         ], service: "mac")
@@ -792,7 +792,7 @@ final class TelegramMCPServerTests: WidgetCompilerTestCase {
         XCTAssertEqual(text(replies[2]).0, "\"done\"")
         XCTAssertFalse(text(replies[2]).1)
         XCTAssertEqual(text(replies[3]).0, "The user declined this request.")
-        XCTAssertEqual(macConfirmations.map(\.script), ["create_note"])
+        XCTAssertEqual(macConfirmations.map(\.script), ["open_link"])
         XCTAssertTrue(text(replies[4]).0.contains("https"))
         XCTAssertEqual(text(replies[5]).0, "unknown tool run_shell")
         XCTAssertEqual(executor.calls.map(\.1), [["Hi", "From the VM"]])
