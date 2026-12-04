@@ -652,7 +652,9 @@ public final class DeepMemory {
             return []
         }
         let seen = Set(known.map(UserMemory.normalized))
-        return found.filter { ($0.score ?? 1) >= DeepMemory.contextMinimumScore && !seen.contains(UserMemory.normalized($0.text)) }.prefix(6).map { fact in
+        return found.filter { fact in
+            (fact.score ?? 1) >= DeepMemory.contextMinimumScore && !seen.contains(UserMemory.normalized(fact.text)) && !UserMemory.isFailureObservation(fact.text)
+        }.prefix(6).map { fact in
             (fact.date.map { "- (\(DeepMemory.dayFormatter.string(from: $0))) " } ?? "- ") + fact.text
         }
     }

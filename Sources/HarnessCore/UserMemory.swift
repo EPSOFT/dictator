@@ -64,6 +64,10 @@ public final class UserMemory {
         self.now = now
         if let value = StateFile.load(Stored.self, from: url, dates: true, journal: journal) {
             stored = value
+            stored.items.removeAll { $0.source == "daily review" && UserMemory.isFailureObservation($0.text) }
+            if stored.items.count != value.items.count {
+                saveLocked()
+            }
         }
     }
 
@@ -581,6 +585,21 @@ public final class UserMemory {
         return stored.turns.filter { $0.date > since }.count >= UserMemory.reflectAfterTurns
     }
 
+    static func isFailureObservation(_ text: String) -> Bool {
+        let component = #"\b(?:tool(?: call)?|service|compiler|compilation|helper(?: application)?|server|connection|[a-z]+(?:_[a-z0-9]+)+)\s+"#
+        let state = #"(?:is|was|has been|had been|went) (?:(?:temporarily|currently|still) )?(?:down|unavailable|unreachable|offline|failing|not responding|not working)\b"#
+        let event = #"(?:(?:has|had|repeatedly|always) )?(?:failed|fails|keeps failing|stopped|timed out|returned an error)\b"#
+        let incident = #"(?:^\s*|\b(?:user|they) )(?:hit|encountered|experienced|got|received|reported) (?:an? |the )?(?:(?:tool|service|compiler|connection|network) )?(?:errors?|timeouts?|outage)\b"#
+        let outage = #"\b(?:there was|there is|had|suffered) an? (?:\w+ ){0,3}outage\b"#
+        let xpc = #"\b(?:couldn['’]t|could not) communicate with (?:a|the) helper application\b"#
+        let clauses = text.lowercased().components(separatedBy: CharacterSet(charactersIn: ".,;!?\n"))
+        return clauses.contains { clause in
+            let condition = clause.range(of: #"\b(?:if|when|whenever|unless|whether)\b"#, options: .regularExpression)
+            let assertion = clause[..<(condition?.lowerBound ?? clause.endIndex)]
+            return [component + state, component + event, incident, outage, xpc].contains { assertion.range(of: $0, options: .regularExpression) != nil }
+        }
+    }
+
     public func reflectionPrompt(maxCharacters: Int = 30_000, usage: String? = nil) -> String {
         lock.lock()
         let since = stored.lastReflection ?? .distantPast
@@ -602,7 +621,7 @@ public final class UserMemory {
         return """
         [Agent Harness: daily memory review] You keep a long-term memory about the user on their Mac, shared by every chat, custom agent and automation. Below is what it holds and the user's conversations since the last review. Update it so tomorrow you know them a little better.
 
-        Add small durable details: who they are, people in their life and how they relate, preferences and dislikes, routines and patterns (when they work, how they like answers), projects and goals, tools and accounts they use. Update items that changed, remove ones that turned out wrong or no longer matter. Skip one-off requests, anything temporary, and never store passwords, codes, keys, card or account numbers.
+        Add small durable details: who they are, people in their life and how they relate, preferences and dislikes, routines and patterns (when they work, how they like answers), projects and goals, tools and accounts they use. Update items that changed, remove ones that turned out wrong or no longer matter. Leave out temporary system states, including outages, tool failures and errors the user hit. If a conversation also reveals a lasting preference or goal, save just that detail. Skip one-off requests, anything temporary, and never store passwords, codes, keys, card or account numbers.
 
         Reply with only a JSON array of operations, no other text:
         {"op":"add","kind":"profile|preference|person|project|routine|fact","text":"..."}
@@ -633,13 +652,14 @@ public final class UserMemory {
         for operation in operations.prefix(60) {
             let kind = (operation["kind"] as? String).flatMap(MemoryItem.Kind.init(rawValue:))
             let id = (operation["id"] as? NSNumber)?.intValue
+            let text = operation["text"] as? String
             switch operation["op"] as? String {
             case "add":
-                if let text = operation["text"] as? String, case .success = remember(text, kind: kind ?? .fact, source: "daily review") {
+                if let text, !UserMemory.isFailureObservation(text), case .success = remember(text, kind: kind ?? .fact, source: "daily review") {
                     applied += 1
                 }
             case "update":
-                if let id, case .success = update(id: id, text: operation["text"] as? String, kind: kind) {
+                if let id, text.map(UserMemory.isFailureObservation) != true, case .success = update(id: id, text: text, kind: kind) {
                     applied += 1
                 }
             case "remove":

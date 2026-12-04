@@ -210,6 +210,45 @@ final class UserMemoryTests: XCTestCase {
         XCTAssertEqual(memory.applyReflection("no json"), 0)
     }
 
+    func testDailyReviewKeepsLastingDetailsAndSkipsFailureReports() throws {
+        let memory = make()
+        let project = "Maintains the Loom compiler service"
+        _ = try memory.remember(project, kind: .project, source: "chat").get()
+        let changes = """
+        [
+          {"op":"add","kind":"project","text":"The Mac-side Loom compile/send helper was failing."},
+          {"op":"update","id":1,"text":"The compiler service was down yesterday."},
+          {"op":"add","text":"The user encountered a connection error while sending the widget."},
+          {"op":"add","text":"check_widget timed out."},
+          {"op":"add","text":"There was a Loom service outage yesterday."},
+          {"op":"add","kind":"preference","text":"Wants an alert when the compile service is down."},
+          {"op":"add","kind":"routine","text":"Reviews service outage reports on Mondays."},
+          {"op":"add","kind":"preference","text":"Keeps the build server offline for privacy."}
+        ]
+        """
+        XCTAssertEqual(memory.applyReflection(changes), 3)
+        XCTAssertEqual(memory.all.map(\.text), [project, "Wants an alert when the compile service is down.", "Reviews service outage reports on Mondays.", "Keeps the build server offline for privacy."])
+    }
+
+    func testLegacyDailyReviewFailureIsAbsentFromRecallAndTheSessionCard() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("memory-\(UUID().uuidString).json")
+        defer { try? FileManager.default.removeItem(at: url) }
+        let old = make(url)
+        let stale = "The Mac-side Loom compile/send helper was failing."
+        _ = try old.remember(stale, source: "daily review").get()
+        let project = try old.remember("Maintains the Loom compiler", kind: .project, source: "daily review").get()
+        let manual = try old.remember("The staging server was down on release day.", source: "chat").get()
+        clock += UserMemory.reflectEvery
+
+        let memory = make(url)
+        XCTAssertEqual(memory.all.map(\.id), [project.id, manual.id])
+        XCTAssertEqual(memory.search("Mac-side compile/send helper").map(\.text), [project.text])
+        XCTAssertFalse(try XCTUnwrap(memory.card()).contains(stale))
+        XCTAssertFalse((memory.context(for: "retry the Mac-side Loom compile/send helper", chat: "new", includeMemories: true) ?? "").contains(stale))
+        XCTAssertFalse(memory.reflectionPrompt().contains(stale))
+        XCTAssertFalse(try String(contentsOf: url, encoding: .utf8).contains("was failing"))
+    }
+
     func testToolHandler() throws {
         let memory = make()
         var reviews = 0
