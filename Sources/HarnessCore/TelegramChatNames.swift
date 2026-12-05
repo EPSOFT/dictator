@@ -143,7 +143,7 @@ public final class TelegramChatNames {
             return []
         }
         var full: [Span] = []
-        var partial: [Int: [String]] = [:]
+        var loose: [(title: String, words: [Word])] = []
         for name in names {
             guard let indexed = indexedTitle(name.title), !indexed.words.isEmpty else {
                 continue
@@ -160,15 +160,18 @@ public final class TelegramChatNames {
                 full.append(Span(title: name.title, start: start, length: title.count, before: nil, after: nil))
                 continue
             }
-            guard name.person, title.count >= 2 else {
-                continue
+            if name.person, title.count >= 2 {
+                loose.append((name.title, title))
             }
-            if let position = words.indices.first(where: { index in title.contains { $0.capitalized && $0.folded.count >= 3 && sameWord($0, words[index]) } }) {
+        }
+        let taken = Set(full.flatMap { $0.start ..< $0.start + $0.length })
+        var partial: [Int: [String]] = [:]
+        for name in loose {
+            if let position = words.indices.first(where: { index in !taken.contains(index) && name.words.contains { $0.capitalized && $0.folded.count >= 3 && sameWord($0, words[index]) } }) {
                 partial[position, default: []].append(name.title)
             }
         }
-        let taken = Set(full.map(\.start))
-        let unique = partial.filter { !taken.contains($0.key) && $0.value.count == 1 }.map { Span(title: $0.value[0], start: $0.key, length: 1, before: nil, after: nil) }
+        let unique = partial.filter { $0.value.count == 1 }.map { Span(title: $0.value[0], start: $0.key, length: 1, before: nil, after: nil) }
         let ordered = (full + unique).sorted { $0.start != $1.start ? $0.start < $1.start : $0.title.count > $1.title.count }
         return Array(ordered.prefix(maximumMentions))
     }

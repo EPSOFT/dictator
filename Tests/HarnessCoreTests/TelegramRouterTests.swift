@@ -18,6 +18,14 @@ final class TelegramRouterTests: XCTestCase {
         XCTAssertEqual(TelegramChatNames.mentions(of: ["Müller"], in: "letzte Nachrichten von Müller"), ["Müller"], "accents stay part of a Latin word")
     }
 
+    func testASurnameWrittenInAFullNameDoesNotNameARelative() {
+        let family = ["Jane Smith", "John Smith", "Work"]
+        XCTAssertEqual(TelegramChatNames.mentions(of: family, in: "last messages from Jane Smith"), ["Jane Smith"], "the surname is part of the name written in full, not a mention of the other Smith")
+        XCTAssertEqual(TelegramChatNames.mentions(of: family, in: "what did John Smith send to Work"), ["John Smith", "Work"])
+        XCTAssertEqual(TelegramChatNames.mentions(of: family, in: "what did Smith write"), [], "a surname alone still names nobody when two contacts share it")
+        XCTAssertEqual(TelegramChatNames.mentions(of: family, in: "forward it from Jane Smith to John"), ["Jane Smith", "John Smith"], "a first name outside the full name still counts")
+    }
+
     func testCachedTitleStillHonorsTheKindOfChat() {
         let title = "Fixture Person"
         let prompt = "show messages from Fixture"
