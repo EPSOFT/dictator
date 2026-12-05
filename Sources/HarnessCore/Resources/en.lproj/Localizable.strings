@@ -1665,6 +1665,7 @@
 "diagnostic.appUpdates.this.copy.of.dictator.has.no.update.key.so.it.can.t.check.updates" = "This copy of Dictator has no update key, so it can't check updates.";
 "diagnostic.appUpdates.the.update.couldn.t.be.copied" = "The update couldn't be copied: %1$@";
 "diagnostic.appUpdates.the.update.s.signature.doesn.t.match.it.was.not.installed" = "The update's signature doesn't match. It was not installed.";
+"diagnostic.appUpdates.the.update.couldn.t.be.checked.so.it.was.not.installed" = "The update couldn't be checked, so it was not installed: %1$@.";
 "diagnostic.appUpdates.the.update.couldn.t.be.unpacked" = "The update couldn't be unpacked.";
 "diagnostic.appUpdates.the.update.has.no.app.inside" = "The update has no app inside.";
 "diagnostic.appUpdates.the.update.is.a.different.app.or.version.than.announced" = "The update is a different app or version than announced.";
