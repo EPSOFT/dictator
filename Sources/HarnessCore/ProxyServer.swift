@@ -234,7 +234,7 @@ public final class ProxyServer {
         self.responseOptionsValue = config.responseOptions
         self.llmValue = LLMPolicy(defaultModel: config.model, allowedModels: config.allowedModels, maxTokens: config.maxTokens, effort: config.effort, provider: config.provider, lanes: LLMPolicy.lanes(config))
         self.usage = UsageCounter(url: usageURL, limit: config.dailyRequestLimit)
-        self.bootstrap = GuestScripts.bootstrap(config: config, agentAPIKey: agentAPIKey)
+        self.bootstrap = GuestScripts.bootstrap(config: config, agentAPIKey: agentAPIKey, runtime: true)
         tools.register("telegram", broker.map { TelegramToolHandler(broker: $0) })
         tools.register("mac", macScripts.map { MacScriptToolHandler(scripts: $0) })
         tools.register("secrets", secrets.map { SecretToolHandler(secrets: $0, journal: journal) })
@@ -456,27 +456,39 @@ public final class ProxyServer {
         }
     }
 
-    func callerPin(for request: HTTPRequest) -> String? {
+    func callerPin(for request: HTTPRequest) -> (session: String?, windowlessTaint: Bool?) {
         guard let guardian = tools.guardian else {
-            return nil
+            return (nil, nil)
         }
         harnessLock.lock()
         let identifying = identifyingBridgeSeen
         harnessLock.unlock()
-        guard let origin = request.origin else {
-            return identifying && !request.privileged ? ProxyServer.unidentifiedCaller : nil
-        }
-        if origin.known, origin.window.isEmpty {
-            return nil
+        guard let origin = request.origin.map(guardian.resolveOutsideCaller) else {
+            return (identifying && !request.privileged ? ProxyServer.unidentifiedCaller : nil, nil)
         }
         if origin.known, origin.window != InjectionGuard.ambiguousWindow, let window = guardian.window(id: origin.window) {
-            return window.session
+            return (window.session, nil)
         }
-        let candidates = tools.running() + [guardian.latestWindow()?.session].compactMap { $0 }
+        let running = tools.running()
+        if origin.known, origin.window.isEmpty {
+            let live = origin.live ? guardian.liveWindowSessions(origin.liveWindows) : []
+            let tainted = live?.filter { guardian.isTainted($0) }
+            if running.isEmpty {
+                return (InjectionGuard.unattributed, tainted?.isEmpty != true)
+            }
+            guard let tainted else {
+                return (ProxyServer.unidentifiedCaller, nil)
+            }
+            guard !tainted.isEmpty else {
+                return (nil, nil)
+            }
+            return (guardian.strictest(running + tainted), nil)
+        }
+        let candidates = running + [guardian.latestWindow()?.session].compactMap { $0 }
         guard let strictest = guardian.strictest(candidates), guardian.isTainted(strictest) else {
-            return ProxyServer.unidentifiedCaller
+            return (ProxyServer.unidentifiedCaller, nil)
         }
-        return strictest
+        return (strictest, nil)
     }
 
     static let rootOnly: Set<String> = ["/harness/egress", "/harness/guardian/next", "/harness/guardian/result", "/harness/guardian/claim"]
@@ -690,7 +702,7 @@ public final class ProxyServer {
         case ("POST", let path) where path.hasPrefix("/harness/"):
             let parts = path.dropFirst("/harness/".count).split(separator: "/", maxSplits: 1).map(String.init)
             let pin = callerPin(for: request)
-            guard parts.count == 2, let reply = ToolCallScope.run(pinned: pin, { tools.call(service: parts[0], tool: parts[1], body: request.body) }) else {
+            guard parts.count == 2, let reply = ToolCallScope.run(pinned: pin.session, windowlessTaint: pin.windowlessTaint, { tools.call(service: parts[0], tool: parts[1], body: request.body) }) else {
                 writer.respondJSON(status: 404, ["error": "unknown harness route"])
                 return
             }
@@ -710,7 +722,10 @@ public final class ProxyServer {
             return nil
         }
         let window = (object["window"] as? String ?? "").filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
-        return EgressProcess(window: String(window.prefix(32)), known: object["known"] as? Bool ?? false, label: String((object["label"] as? String ?? "").prefix(160)), live: object["live"] as? Bool ?? true, fetchOnly: object["fetch"] as? Bool ?? false)
+        var process = EgressProcess(window: String(window.prefix(32)), known: object["known"] as? Bool ?? false, label: String((object["label"] as? String ?? "").prefix(160)), live: object["live"] as? Bool ?? true, fetchOnly: object["fetch"] as? Bool ?? false)
+        process.liveWindows = object["live_windows"] as? [String]
+        process.outside = object["outside"] as? Bool ?? false
+        return process
     }
 
     static func toolLine(service: String, tool: String, reply: ToolReply) -> String {

@@ -10,6 +10,26 @@ public enum GuestScripts {
     public static let imageVersion = 2
     static let firstPackages = ["socat", "curl", "git", "ca-certificates", "libatomic1", "nftables", "xz-utils", "unzip"]
     static let laterPackages = ["build-essential"]
+    static let gatewayEnvironment = [
+        "Environment=HOME=/home/hermes",
+        "Environment=PATH=/home/hermes/.local/bin:/home/hermes/.opencode/bin:/usr/local/bin:/usr/bin:/bin",
+        "Environment=OPENCODE_DISABLE_AUTOUPDATE=1",
+        "Environment=OPENCODE_DISABLE_MODELS_FETCH=1"
+    ]
+
+    static let nonDumpablePython = #"""
+import sys
+
+if sys.platform.startswith("linux"):
+    try:
+        import ctypes
+
+        libc = ctypes.CDLL(None, use_errno=True)
+        if libc.prctl(4, 0, 0, 0, 0) != 0:
+            raise OSError(ctypes.get_errno(), "prctl(PR_SET_DUMPABLE) failed")
+    except Exception as error:
+        print("couldn't disable process dumps: %s" % error, file=sys.stderr)
+"""#
 
     public static func shellQuote(_ value: String) -> String {
         return "'" + value.replacingOccurrences(of: "'", with: "'\"'\"'") + "'"
@@ -85,10 +105,7 @@ public enum GuestScripts {
               [Service]
               User=hermes
               WorkingDirectory=/home/hermes
-              Environment=HOME=/home/hermes
-              Environment=PATH=/home/hermes/.local/bin:/home/hermes/.opencode/bin:/usr/local/bin:/usr/bin:/bin
-              Environment=OPENCODE_DISABLE_AUTOUPDATE=1
-              Environment=OPENCODE_DISABLE_MODELS_FETCH=1
+              \(gatewayEnvironment.joined(separator: "\n      "))
               ExecStartPre=/usr/local/bin/harness-bootstrap
               TimeoutStartSec=300
               ExecStart=/home/hermes/.local/bin/hermes gateway run --replace
@@ -369,14 +386,21 @@ public enum GuestScripts {
     static let configuredStamp = "$HOME/.harness/configured"
 
     public static func bootstrap(config: HarnessConfig, agentAPIKey: String) -> String {
+        return bootstrap(config: config, agentAPIKey: agentAPIKey, runtime: false)
+    }
+
+    static func bootstrap(config: HarnessConfig, agentAPIKey: String, runtime: Bool) -> String {
         let toolsets = GuestScripts.toolsets(config).joined(separator: ", ")
-        var mcp: [String] = ToolCatalog.services.flatMap { service -> [String] in [
-            "hermes config set mcp_servers.\(service.id).command /usr/bin/python3",
-            "hermes config set mcp_servers.\(service.id).args \(shellQuote("[" + (["/home/hermes/.harness/harness_mcp.py", service.id] + service.serverArguments).map { "\"\($0)\"" }.joined(separator: ", ") + "]"))",
-            "hermes config set mcp_servers.\(service.id).timeout \(service.timeout)",
-            "hermes config set mcp_servers.\(service.id).supports_parallel_tool_calls \(service.runsInParallel)"
-        ] }
-        mcp.append(contentsOf: vmServerLines(config))
+        let mcp = ToolCatalog.services.flatMap { service -> [String] in
+            let arguments = ["/home/hermes/.harness/harness_mcp.py", service.id] + service.serverArguments
+            let args = "hermes config set mcp_servers.\(service.id).args \(shellQuote("[" + arguments.map { "\"\($0)\"" }.joined(separator: ", ") + "]"))"
+            return [
+                "hermes config set mcp_servers.\(service.id).command /usr/bin/python3",
+                runtime ? "if [ ! -r \(GuestAgentAccess.mcpConfigPath) ]; then \(args); fi" : args,
+                "hermes config set mcp_servers.\(service.id).timeout \(service.timeout)",
+                "hermes config set mcp_servers.\(service.id).supports_parallel_tool_calls \(service.runsInParallel)"
+            ]
+        } + vmServerLines(config)
         var lines: [String] = [
             "#!/bin/bash",
             "set -euo pipefail",
@@ -408,6 +432,9 @@ public enum GuestScripts {
             "hermes config set platform_toolsets.api_server \"[\(toolsets)$extra]\" || hermes config set platform_toolsets.api_server \(shellQuote("[" + toolsets + "]"))",
             "hermes config set delegation.max_concurrent_children \(GuestScripts.parallelAgents) || true",
         ]
+        if runtime {
+            lines.insert("if grep -q '/hermes-gateway.service' /proc/self/cgroup 2>/dev/null && [ ! -r \(GuestAgentAccess.gatewayUnitPath) ]; then echo \"gateway: host-only agent API access hasn't been installed\" | /usr/local/bin/harness-log; exit 1; fi", at: 2)
+        }
         if OpenCodeGo.matches(URL(string: config.llmBaseURL)) {
             lines.append("hermes config set providers.dictator.base_url \(shellQuote(guestProxyURL + "/llm/v1"))")
             lines.append("hermes config set providers.dictator.session_affinity_header \(OpenCodeGo.sessionHeader)")
@@ -438,6 +465,7 @@ public enum GuestScripts {
             "fetch harness_mcp.py \"$HOME/.harness/harness_mcp.py\"",
         ])
         lines.append(contentsOf: GuestSkills.bootstrapLines)
+        let legacyWidgetStartup = "if [ -f \"$HOME/.harness/harness_widgets.py.new\" ] && cmp -s \"$HOME/.harness/harness_widgets.py.new\" \"$HOME/.harness/harness_widgets.py\" && pgrep -u \"$(id -u)\" -f harness_widgets.py >/dev/null; then rm -f \"$HOME/.harness/harness_widgets.py.new\"; else [ -f \"$HOME/.harness/harness_widgets.py.new\" ] && mv -f \"$HOME/.harness/harness_widgets.py.new\" \"$HOME/.harness/harness_widgets.py\"; pkill -u \"$(id -u)\" -f harness_widgets.py || true; setsid python3 \"$HOME/.harness/harness_widgets.py\" </dev/null >>\"$HOME/.harness/widgets.log\" 2>&1 & fi"
         lines.append(contentsOf: [
             "fetch SOUL.md \"$HOME/.hermes/SOUL.md\"",
             "fetch ASSISTANT.md \"$HOME/.harness/ASSISTANT.md\"",
@@ -451,12 +479,15 @@ public enum GuestScripts {
             "rm -rf \"$HOME/.harness/widget-docs\" \"$HOME/.harness/WIDGETS-HTML.md\" \"$HOME/.harness/LOOM-LANGUAGE.md\"",
             "for name in $(curl -fsS --max-time 10 \(guestProxyURL)/harness/widgets/names || true); do curl -fsS --max-time 30 \(guestProxyURL)/harness/widgets/bundle/\"$name\" | tar -xzf - -C \"$HOME/widgets\" || true; done",
             "[ -e \"$HOME/.local/bin/python\" ] || ln -s \"$(command -v python3)\" \"$HOME/.local/bin/python\" 2>/dev/null || true",
-            "if [ -f \"$HOME/.harness/harness_widgets.py.new\" ] && cmp -s \"$HOME/.harness/harness_widgets.py.new\" \"$HOME/.harness/harness_widgets.py\" && pgrep -u \"$(id -u)\" -f harness_widgets.py >/dev/null; then rm -f \"$HOME/.harness/harness_widgets.py.new\"; else [ -f \"$HOME/.harness/harness_widgets.py.new\" ] && mv -f \"$HOME/.harness/harness_widgets.py.new\" \"$HOME/.harness/harness_widgets.py\"; pkill -u \"$(id -u)\" -f harness_widgets.py || true; setsid python3 \"$HOME/.harness/harness_widgets.py\" </dev/null >>\"$HOME/.harness/widgets.log\" 2>&1 & fi",
+            runtime ? "if [ -f \(GuestAgentAccess.widgetUnitPath) ]; then rm -f \"$HOME/.harness/harness_widgets.py.new\"; else \(legacyWidgetStartup); fi" : legacyWidgetStartup,
             "fetch opencode.json \"$HOME/.config/opencode/opencode.json\"",
             "fetch PLUGINS.md \"$HOME/.harness/PLUGINS.md\""
         ])
         lines.append(contentsOf: GuestWebPlugin.bootstrapLines(config: config))
         lines.append(contentsOf: mcp)
+        if runtime {
+            lines.append("if [ -r \(GuestAgentAccess.mcpConfigPath) ]; then . \(GuestAgentAccess.mcpConfigPath); fi")
+        }
         lines.append(contentsOf: [
             "(umask 077; curl -fsS --max-time 10 \(guestProxyURL)/harness/secrets.env -o \"$HOME/.harness/secrets.env\") || true",
             "{ confighash; cat \"$applied.next\"; } > \"$applied\"",

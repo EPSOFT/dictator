@@ -295,7 +295,7 @@ final class InjectionGuardTestsReview: XCTestCase {
         XCTAssertTrue(EgressGuest.relay.contains("struct.unpack(\">H\", packet[4:6])[0] != 1"), "QDCOUNT must be 1")
         XCTAssertTrue(EgressGuest.relay.contains("byte >= 0x80"), "no high-bit label bytes")
         XCTAssertTrue(EgressGuest.relay.contains("who = process(\"tcp\", peer)"), "the program is looked up before the first byte is read")
-        XCTAssertTrue(EgressGuest.relay.contains("\"window\": taint_window(pid)"), "taint comes from the program's cgroup, not its age")
+        XCTAssertTrue(EgressGuest.relay.contains("window, outside = caller_window(pid)"), "taint comes from the program's cgroup")
         XCTAssertTrue(EgressGuest.relay.contains("line.startswith(\"Uid:\")"), "the uid comes from the status file, so non-dumpable programs are seen")
         XCTAssertTrue(EgressGuest.relay.contains("now - SOCKETS[\"at\"] < 1.0"), "socket scans are cached")
         XCTAssertFalse(EgressGuest.relay.contains("127.0.0.1:8080/harness/egress"), "decisions go over a reserved vsock port")
@@ -351,9 +351,9 @@ final class InjectionGuardTestsReview: XCTestCase {
         clean.vm.programs = [["pid": 1, "label": "vite"]]
         clean.endTurn()
         XCTAssertTrue(clean.vm.controls.isEmpty, "a clean turn has no window and no sweep")
-        XCTAssertTrue(GuestGuardian.serviceScript.contains("argv[1] in harness"), "known helpers are matched by exact argv, executable and parent")
+        XCTAssertTrue(GuestGuardian.serviceScript.contains("def gateway_mcp_parent(pid, gateway):"))
         XCTAssertTrue(GuestGuardian.serviceScript.contains("cgroup.freeze") && GuestGuardian.serviceScript.contains("cgroup.kill"))
-        XCTAssertTrue(GuestGuardian.serviceScript.contains("what != 1"), "fork events from the kernel move children of the agent while a window is open")
+        XCTAssertTrue(GuestGuardian.serviceScript.contains("if what == 1"), "fork events from the kernel move children of the agent while a window is open")
     }
 
     func testAReforkedChildStaysTaintedThroughItsCgroup() {
@@ -487,15 +487,15 @@ final class InjectionGuardTestsReview: XCTestCase {
         overlap.turnBegan("chat")
         XCTAssertNil(overlap.turnEnded("chat"), "while another turn of the chat runs, its window stays open and nothing is swept")
         XCTAssertNotNil(overlap.turnEnded("chat"))
-        XCTAssertTrue(GuestGuardian.serviceScript.contains("inherited = taint_window(parent) if parent else None"), "a fork goes into its parent's window")
+        XCTAssertTrue(GuestGuardian.serviceScript.contains("inherited = inherited_window(parent)"), "a fork goes into its parent's window")
         XCTAssertTrue(GuestGuardian.serviceScript.contains("return window if clean == 0 else AMBIGUOUS"), "a fork from an untainted parent while a clean chat also runs is tainted but never swept")
     }
 
     func testServiceStartsAreNeverTainted() {
         let script = GuestGuardian.serviceScript
-        XCTAssertTrue(script.contains("if parent <= 1 or is_manager(parent) or is_manager(pid):"), "anything systemd or a user manager starts is a service")
-        XCTAssertTrue(script.contains("return pid == gateway_pid() or not in_gateway_cgroup(pid)"), "the gateway itself and processes outside its unit are never moved")
-        XCTAssertTrue(script.contains("pid == gateway_pid(force=parent_of(pid) <= 1)"), "a restarted gateway is recognised before the scan could move it")
+        XCTAssertTrue(script.contains("if parent <= 1:\n        return"), "a service launched by systemd is left in its unit")
+        XCTAssertTrue(script.contains("if pid == gateway:\n        return"), "the gateway is left in its unit")
+        XCTAssertTrue(script.contains("for name in os.listdir(\"/proc\") if gateway else ():"), "the scanner waits for the gateway's MainPID")
         XCTAssertTrue(script.contains("exe in MANAGERS and \"--user\" in argv"))
     }
 
@@ -610,7 +610,6 @@ final class InjectionGuardTestsReview: XCTestCase {
         XCTAssertFalse(guardian.isTainted("990301"))
         XCTAssertTrue(guardian.egress(host: "example.com", port: 53, dns: true, running: ["990301"], process: EgressProcess(window: "", label: "getent")), "a lookup from a program outside every taint cgroup")
         XCTAssertTrue(guardian.egress(host: "example.com", port: 53, dns: true, running: ["990301"], process: EgressProcess(known: false, live: false)), "a lookup whose program exited, with no tainted program alive")
-        XCTAssertTrue(guardian.egress(host: "example.com", port: 53, dns: true, running: ["990301"], process: EgressProcess(window: InjectionGuard.ambiguousWindow, label: "curl", live: false)), "an ambiguous one, with no tainted program alive")
         XCTAssertTrue(guardian.egress(host: "example.com", port: 443, dns: false, running: ["990301"], process: EgressProcess(window: "", label: "curl")))
         Thread.sleep(forTimeInterval: 0.1)
         XCTAssertTrue(lock.withLock { asked.isEmpty }, "a clean chat never asks")
@@ -702,7 +701,7 @@ final class InjectionGuardTestsReview: XCTestCase {
         XCTAssertFalse(script.contains("hermes_kernel_runner.py\" and os.path.realpath"), "the code kernel is no longer a helper")
         XCTAssertTrue(script.contains("    stop_kernel_runners()\n"), "a tainted turn's sweep stops Hermes's code kernel, which starts fresh on the next run")
         XCTAssertTrue(script.contains("for pid in members(AMBIGUOUS):\n            if move(pid, window, \"sweep\"):"), "ambiguous programs join the ending window's sweep when no clean turn runs")
-        XCTAssertTrue(script.contains("if parent > 1 and is_manager(parent) and not is_manager(pid) and live_members() > 0:"), "what the user manager starts while a tainted program lives is tainted")
+        XCTAssertTrue(script.contains("if fork and is_manager(parent) and not is_manager(pid) and live_members() > 0:\n            move(pid, AMBIGUOUS, \"user manager\")"), "what the user manager starts while a tainted program lives is tainted")
     }
 
     func testRunningCodeInAGuestCommandMarksItsAnswerForReview() {

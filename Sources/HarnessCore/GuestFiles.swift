@@ -36,6 +36,8 @@ public enum GuestFiles {
 
     public static let harnessMCP = #"""
 #!/usr/bin/env python3
+\#(GuestScripts.nonDumpablePython)
+
 import json
 import os
 import queue

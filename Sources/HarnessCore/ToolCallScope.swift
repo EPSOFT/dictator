@@ -7,13 +7,15 @@ final class ToolCallScope {
 
     let id: Int
     let pinned: String?
+    let windowlessTaint: Bool?
     private var chosen: [String: String] = [:]
     private var exact: Set<String> = []
     private var unattributed: [String: (keys: [String], last: String?, orphaned: Bool)] = [:]
     private var endings: [() -> Void] = []
 
-    private init(pinned: String?) {
+    private init(pinned: String?, windowlessTaint: Bool?) {
         self.pinned = pinned
+        self.windowlessTaint = windowlessTaint
         ToolCallScope.lock.lock()
         ToolCallScope.issued += 1
         id = ToolCallScope.issued
@@ -24,10 +26,11 @@ final class ToolCallScope {
         return Thread.current.threadDictionary[threadKey] as? ToolCallScope
     }
 
-    static func run<Value>(pinned: String? = nil, _ body: () throws -> Value) rethrows -> Value {
+    static func run<Value>(pinned: String? = nil, windowlessTaint: Bool? = nil, _ body: () throws -> Value) rethrows -> Value {
         let dictionary = Thread.current.threadDictionary
         let outer = dictionary[threadKey]
-        let scope = ToolCallScope(pinned: pinned ?? (outer as? ToolCallScope)?.pinned)
+        let previous = outer as? ToolCallScope
+        let scope = ToolCallScope(pinned: pinned ?? previous?.pinned, windowlessTaint: windowlessTaint ?? (pinned == nil ? previous?.windowlessTaint : nil))
         dictionary[threadKey] = scope
         defer {
             scope.endings.forEach { $0() }

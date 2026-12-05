@@ -364,8 +364,8 @@ final class MemoryModelTests: XCTestCase {
     func testTheGuestTakesTheModelsFromDictatorAndStaysOffline() throws {
         let script = HarnessPlugins.memory.installScript
         for file in MemoryModels.files {
-            XCTAssertTrue(script.contains("/harness/models/files/\(file.path) -o \(HarnessPlugins.modelRoot)/\(file.path).part"), file.path)
-            XCTAssertTrue(script.contains("echo \"\(file.sha256)  \(HarnessPlugins.modelRoot)/\(file.path).part\" | sha256sum -c --status"), file.path)
+            XCTAssertTrue(script.contains("/harness/models/files/\(file.path) -o \"$model_stage/models/\(file.path)\""), file.path)
+            XCTAssertTrue(script.contains("echo \"\(file.sha256)  $model_stage/models/\(file.path)\" | sha256sum -c --status"), file.path)
         }
         XCTAssertTrue(script.contains("/harness/models/status"))
         XCTAssertTrue(script.contains("fail \"${state#failed }\""), "a failed download ends the install at once with Dictator's reason")
@@ -379,6 +379,23 @@ final class MemoryModelTests: XCTestCase {
         let models = script.range(of: "/harness/models/status")!
         let start = script.range(of: "systemctl restart harness-hindsight.service")!
         XCTAssertLessThan(models.lowerBound, start.lowerBound, "Hindsight starts with its models already in place")
+    }
+
+    func testMissingHostModelsAreDownloadedByTheInstallerBeforeHindsightStarts() throws {
+        let script = HarnessPlugins.memory.installScript
+        let modelScript = HarnessPlugins.modelScript
+        let download = try XCTUnwrap(script.range(of: modelScript))
+        let start = try XCTUnwrap(script.range(of: "systemctl restart harness-hindsight.service"))
+        XCTAssertLessThan(download.upperBound, start.lowerBound)
+        XCTAssertTrue(modelScript.contains(#"/harness/models/status 2>/dev/null) || { state=""; break; }"#))
+        XCTAssertTrue(modelScript.contains(#"if [ "$state" = ready ]; then"#))
+        XCTAssertFalse(modelScript.contains("runuser"))
+        XCTAssertFalse(modelScript.contains("su hindsight"))
+        for file in MemoryModels.files {
+            XCTAssertTrue(modelScript.contains("curl -fsSL --retry 3 --connect-timeout 20 --max-time 900 \(GuestScripts.shellQuote(file.upstream)) -o \"$model_stage/models/\(file.path)\""))
+        }
+        XCTAssertTrue(script.contains("printf '%s\\n' " + HarnessPlugins.offlineEnvironment.map(GuestScripts.shellQuote).joined(separator: " ")))
+        XCTAssertTrue(modelScript.contains(#"chown -R hindsight "$model_stage/models" "$model_stage/flashrank""#))
     }
 
     func testBackgroundProgressCountsPackagesAndModels() throws {

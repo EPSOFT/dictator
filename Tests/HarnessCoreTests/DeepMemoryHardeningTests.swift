@@ -516,16 +516,20 @@ final class LoopbackDeputyTests: XCTestCase {
         try EgressGuest.relay.write(to: relay, atomically: true, encoding: .utf8)
         let probe = folder.appendingPathComponent("probe.py")
         try #"""
-import importlib.util, sys
+import importlib.util, socket, sys
 spec = importlib.util.spec_from_file_location("egress", sys.argv[1])
 egress = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(egress)
-for name in ["localhost.", "127.1", "2130706433", "0x7f000001", "127.0.0.2", "0.0.0.0", "::1", "::ffff:127.0.0.1", "::"]:
+resolved = {"localhost.": "::1", "127.1": "127.0.0.1", "2130706433": "127.0.0.1", "0x7f000001": "127.0.0.1",
+            "127.0.0.2": "127.0.0.2", "0.0.0.0": "0.0.0.0", "::1": "::1", "::ffff:127.0.0.1": "::ffff:127.0.0.1", "::": "::"}
+egress.interface_addresses = lambda: set()
+egress.socket.getaddrinfo = lambda name, port, *_: [(socket.AF_INET6, socket.SOCK_STREAM, socket.IPPROTO_TCP, "", (resolved[name], port))]
+for name in resolved:
     assert egress.dial(name, 8888) is None, name
 for address in ["127.0.0.1", "::1", "::ffff:127.0.0.1", "0.0.0.0", "::", "not an address"]:
-    assert egress.inside(address), address
+    assert egress.inside(address, set()), address
 for address in ["93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946", "192.168.64.1"]:
-    assert not egress.inside(address), address
+    assert not egress.inside(address, set()), address
 print("ok")
 """#.write(to: probe, atomically: true, encoding: .utf8)
         let process = Process()

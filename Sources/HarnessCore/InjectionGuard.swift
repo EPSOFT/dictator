@@ -36,6 +36,8 @@ public struct EgressProcess: Equatable {
     public var label: String
     public var live: Bool
     public var fetchOnly: Bool
+    var liveWindows: [String]?
+    var outside = false
 
     public init(window: String = "", known: Bool = true, label: String = "", live: Bool = false, fetchOnly: Bool = false) {
         self.window = window
@@ -260,6 +262,9 @@ public final class InjectionGuard: @unchecked Sendable {
         if process.known, process.window.isEmpty {
             return nil
         }
+        if process.known, process.window == InjectionGuard.ambiguousWindow {
+            return Window(id: process.window, session: InjectionGuard.unattributed, start: clock(), end: nil)
+        }
         guard process.live else {
             return nil
         }
@@ -271,6 +276,32 @@ public final class InjectionGuard: @unchecked Sendable {
         defer { lock.unlock() }
         let now = clock()
         return windows.last { window in window.end.map { now.timeIntervalSince($0) < InjectionGuard.lifetime } ?? true }
+    }
+
+    func liveWindowSessions(_ ids: [String]?) -> [String]? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let ids else {
+            return windows.isEmpty ? nil : windows.reversed().map(\.session)
+        }
+        guard !ids.isEmpty else {
+            return nil
+        }
+        let sessions = ids.compactMap { id in windows.last { $0.id == id }?.session }
+        return sessions.count == ids.count ? sessions : nil
+    }
+
+    func resolveOutsideCaller(_ process: EgressProcess) -> EgressProcess {
+        guard process.known, process.window.isEmpty, process.outside, process.live else {
+            return process
+        }
+        let tainted = liveWindowSessions(process.liveWindows)?.contains { isTainted($0) } ?? true
+        guard tainted else {
+            return process
+        }
+        var restricted = process
+        restricted.window = InjectionGuard.ambiguousWindow
+        return restricted
     }
 
     private func approve(_ approval: GuardApproval, silencing: Bool = true) -> Bool {
@@ -1595,7 +1626,8 @@ public final class InjectionGuard: @unchecked Sendable {
             log("\(session ?? "?") was started by an incoming message, so \(service)/\(tool) was refused")
             return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
         }
-        if session == InjectionGuard.unattributed, !InjectionGuard.othersMayUse(service: service, tool: tool), taintedAnywhere() || outsideRecently() || latestWindow() != nil {
+        if session == InjectionGuard.unattributed, !InjectionGuard.othersMayUse(service: service, tool: tool),
+           ToolCallScope.current?.windowlessTaint ?? (taintedAnywhere() || outsideRecently() || latestWindow() != nil) {
             log("a call Dictator couldn't tie to a conversation came while an incoming message may still be at work, so \(service)/\(tool) was refused")
             return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
         }
@@ -1819,7 +1851,7 @@ public final class InjectionGuard: @unchecked Sendable {
     private var modelCatalogLoggedAt: Date?
     private var backgroundLoggedAt: [String: Date] = [:]
 
-    public func egress(host rawHost: String, port: Int, dns: Bool, running: [String], process: EgressProcess? = nil) -> Bool {
+    public func egress(host rawHost: String, port: Int, dns: Bool, running: [String], process origin: EgressProcess? = nil) -> Bool {
         let host = rawHost.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         if InjectionGuard.covers("openrouter.ai", host) {
             lock.lock()
@@ -1835,6 +1867,10 @@ public final class InjectionGuard: @unchecked Sendable {
             return false
         }
         guard !host.isEmpty else {
+            return true
+        }
+        let process = origin.map(resolveOutsideCaller)
+        if let process, process.known, process.outside, process.window.isEmpty {
             return true
         }
         let tainted = running.filter { isTainted($0) }

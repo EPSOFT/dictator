@@ -292,8 +292,10 @@ final class GuestScriptsTests: XCTestCase {
         XCTAssertTrue(userData.contains("systemctl enable harness-bridge.service harness-agent-listener.service"))
         for internet in [false, true] {
             let boot = try XCTUnwrap(HarnessPlugins.bootScript(internet: internet, whisper: false))
-            XCTAssertTrue(boot.contains("grep -Fq ' TCP:127.0.0.1:8642'"))
-            XCTAssertTrue(boot.contains("s/ TCP:127[.]0[.]0[.]1:/ TCP4:127.0.0.1:/"), "every boot moves the listener to IPv4 loopback, which works without an IPv4 lease")
+            XCTAssertTrue(boot.contains("socket.create_connection((\"127.0.0.1\", PORT)"))
+            XCTAssertTrue(boot.contains("ExecStartPre=+/usr/sbin/nft -f \(GuestAgentAccess.directory)/api.nft"))
+            XCTAssertTrue(boot.contains("tcp dport 8642 meta skuid 0 accept"))
+            XCTAssertTrue(boot.contains("tcp dport 8642 reject with tcp reset"))
             XCTAssertTrue(boot.contains("systemctl restart --no-block harness-agent-listener.service"))
         }
     }

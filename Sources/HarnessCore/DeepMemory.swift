@@ -23,35 +23,36 @@ extension HarnessPlugins {
 
     static var modelScript: String {
         let copies = MemoryModels.files.map { file in
-            let target = "\(modelRoot)/\(file.path)"
+            let target = "$model_stage/models/\(file.path)"
             return """
-            curl -fsS --max-time 900 \(GuestScripts.guestProxyURL)/harness/models/files/\(file.path) -o \(target).part >>"$LOG" 2>&1 || fail "the search models didn't copy into the VM"
-            echo "\(file.sha256)  \(target).part" | sha256sum -c --status || fail "the search models changed on the way into the VM"
-            mv -f \(target).part \(target)
+            if [ "$state" = ready ]; then
+              curl -fsS --max-time 900 \(GuestScripts.guestProxyURL)/harness/models/files/\(file.path) -o "\(target)" >>"$LOG" 2>&1 || fail "the search models didn't copy into the VM"
+            else
+              curl -fsSL --retry 3 --connect-timeout 20 --max-time 900 \(GuestScripts.shellQuote(file.upstream)) -o "\(target)" >>"$LOG" 2>&1 || fail "the search models couldn't be downloaded from Telegram or huggingface.co: no answer"
+            fi
+            echo "\(file.sha256)  \(target)" | sha256sum -c --status || fail "the search models changed on the way into the VM"
             """
         }.joined(separator: "\n")
         return """
-        offline=""
         state=""
         for attempt in $(seq 1 1800); do
           state=$(curl -fsS --max-time 5 \(GuestScripts.guestProxyURL)/harness/models/status 2>/dev/null) || { state=""; break; }
           case "$state" in ready|failed*) break ;; esac
           sleep 2
         done
-        case "$state" in
-        ready)
-        rm -rf \(modelRoot) \(rerankerCache)/\(MemoryModels.reranker)
-        mkdir -p \(Set(MemoryModels.files.map(\.model)).sorted().map { "\(modelRoot)/\($0)" }.joined(separator: " ")) \(rerankerCache)
+        case "$state" in failed*) fail "${state#failed }" ;; esac
+        prepare_memory_models() (
+        model_stage=$(mktemp -d /var/lib/harness/memory-models.XXXXXXXX) || fail "work folder"
+        trap 'rm -rf "$model_stage"' EXIT
+        mkdir -p \(Set(MemoryModels.files.map(\.model)).sorted().map { "\"$model_stage/models/\($0)\"" }.joined(separator: " ")) "$model_stage/flashrank" || fail "work folder"
         \(copies)
-        python3 -m zipfile -e \(modelRoot)/\(MemoryModels.reranker)/\(MemoryModels.rerankerArchive) \(rerankerCache)/ >>"$LOG" 2>&1 || fail "the reranker didn't unpack"
-        rm -rf \(rerankerCache)/__MACOSX \(modelRoot)/\(MemoryModels.reranker)
-        chown -R hindsight \(modelRoot) \(rerankerCache)
-        offline=1
-        ;;
-        failed*)
-        fail "${state#failed }"
-        ;;
-        esac
+        python3 -m zipfile -e "$model_stage/models/\(MemoryModels.reranker)/\(MemoryModels.rerankerArchive)" "$model_stage/flashrank" >>"$LOG" 2>&1 || fail "the reranker didn't unpack"
+        rm -rf "$model_stage/flashrank/__MACOSX" "$model_stage/models/\(MemoryModels.reranker)"
+        chown -R hindsight "$model_stage/models" "$model_stage/flashrank" || fail "work folder"
+        rm -rf \(modelRoot) \(rerankerCache) || fail "work folder"
+        mv -T "$model_stage/models" \(modelRoot) && mv -T "$model_stage/flashrank" \(rerankerCache) || fail "work folder"
+        )
+        prepare_memory_models || exit $?
         """
     }
     static let memoryReranker = "ms-marco-MultiBERT-L-12"
@@ -250,7 +251,7 @@ extension HarnessPlugins {
             \(modelScript)
             {
             printf 'HINDSIGHT_API_DATABASE_URL=postgresql://hindsight:%s@127.0.0.1:5432/hindsight\\n' "$password"
-            [ -n "$offline" ] && printf '%s\\n' \(offlineEnvironment.map(GuestScripts.shellQuote).joined(separator: " "))
+            printf '%s\\n' \(offlineEnvironment.map(GuestScripts.shellQuote).joined(separator: " "))
             cat <<'HARNESS_ENV'
             \(memoryEnvironment.joined(separator: "\n"))
             HARNESS_ENV
@@ -267,9 +268,7 @@ extension HarnessPlugins {
             systemctl enable harness-hindsight.service harness-hindsight-listener.service >>"$LOG" 2>&1 || fail "enable services"
             systemctl restart harness-hindsight.service
             ready=0
-            limit=300
-            [ -n "$offline" ] && limit=\(Int(offlineStartWait / 2))
-            for attempt in $(seq 1 "$limit"); do
+            for attempt in $(seq 1 \(Int(offlineStartWait / 2))); do
               if curl -fsS --max-time 2 http://127.0.0.1:\(memoryPort)/health/ready >/dev/null 2>&1; then ready=1; break; fi
               sleep 2
             done
@@ -281,7 +280,7 @@ extension HarnessPlugins {
             systemctl stop harness-hindsight.service
             report "plugin memory: ready with Hindsight $(/opt/harness-hindsight/bin/pip show hindsight-api-slim 2>/dev/null | sed -n 's/^Version: //p')"
             """,
-            previousSignatures: ["c54147ab6f661da7", "898c4f3308bd5d41", "dca8aca97f68d873", "48065d2f32bcf784"],
+            previousSignatures: ["d2046e55feb4af11", "c54147ab6f661da7", "898c4f3308bd5d41", "dca8aca97f68d873", "48065d2f32bcf784"],
             aptFirst: """
             report "plugin memory: installing the database"
             apt-get install -y --no-install-recommends postgresql postgresql-contrib python3-venv socat openssl curl >>"$LOG" 2>&1 && apt-get install -y --no-install-recommends "postgresql-$(ls /usr/lib/postgresql | sort -n | tail -n 1)-pgvector" >>"$LOG" 2>&1

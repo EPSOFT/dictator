@@ -21,7 +21,9 @@ final class InjectionGuardTestsContract: XCTestCase {
             try Data(IntegrityWatch.script.utf8).write(to: integrity)
             let state = folder.appendingPathComponent("state")
             try FileManager.default.createDirectory(at: state.appendingPathComponent("objects"), withIntermediateDirectories: true)
-            environment = ["HARNESS_TAINT_CGROUP": folder.appendingPathComponent("cgroup").path, "HARNESS_GUARDIAN_STATE": state.path, "HARNESS_GUARDIAN_SCRIPT": integrity.path, "HARNESS_HOME": home.path, "PATH": folder.appendingPathComponent("no-tools").path, "LANG": "C.UTF-8"]
+            let runtime = folder.appendingPathComponent("run")
+            try FileManager.default.createDirectory(at: runtime, withIntermediateDirectories: true)
+            environment = ["HARNESS_TAINT_CGROUP": folder.appendingPathComponent("cgroup").path, "HARNESS_GUARDIAN_STATE": state.path, "HARNESS_GUARDIAN_RUNTIME": runtime.path, "HARNESS_GUARDIAN_SCRIPT": integrity.path, "HARNESS_HOME": home.path, "PATH": folder.appendingPathComponent("no-tools").path, "LANG": "C.UTF-8"]
             try FileManager.default.createDirectory(at: folder.appendingPathComponent("no-tools"), withIntermediateDirectories: true)
         }
 

@@ -366,7 +366,7 @@ public final class AgentLink {
         }
         let scope = ToolCallScope.current
         if let pinned = scope?.pinned {
-            return ActiveCaller(session: pinned, chat: deliver(pinned), exact: true)
+            return ActiveCaller(session: pinned, chat: pinned == InjectionGuard.unattributed ? nil : deliver(pinned), exact: true)
         }
         if let chosen = scope?.key(identity) {
             guard let found = named(chosen) else {

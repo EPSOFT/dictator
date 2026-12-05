@@ -291,7 +291,8 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         apt-get install -y --no-install-recommends \(desktopApt.joined(separator: " ")) >>"$LOG" 2>&1 || fail "desktop packages"
         mkdir -p /etc/lightdm/lightdm.conf.d /var/lib/harness /etc/systemd/system/hermes-gateway.service.d /etc/xdg/autostart
         printf '[Seat:*]\\nautologin-user=hermes\\nautologin-user-timeout=0\\nautologin-session=xfce\\nuser-session=xfce\\n' > /etc/lightdm/lightdm.conf.d/50-harness.conf
-        printf '[Service]\\nEnvironment=DISPLAY=:0\\nEnvironment=XAUTHORITY=/home/hermes/.Xauthority\\n' > /etc/systemd/system/hermes-gateway.service.d/50-harness-desktop.conf
+        printf '[Service]\\nEnvironment=DISPLAY=:0\\nEnvironment=XAUTHORITY=/home/hermes/.Xauthority\\n' > \(GuestAgentAccess.desktopDropIn)
+        \(GuestAgentAccess.mirrorDesktop) || fail "desktop packages"
         printf '[Desktop Entry]\\nType=Application\\nName=Keep the screen on\\nExec=sh -c "xset s off -dpms s noblank"\\n' > /etc/xdg/autostart/harness-screen-on.desktop
         rm -f /etc/xdg/autostart/xfce4-power-manager.desktop /etc/xdg/autostart/light-locker.desktop /etc/xdg/autostart/xscreensaver.desktop
         systemctl set-default graphical.target >>"$LOG" 2>&1 || fail "graphical target"
@@ -315,11 +316,12 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         fi
         touch \(desktopMarker)
         report "plugin desktop: ready with kernel $generic"
-        """
+        """,
+        previousSignatures: ["9680dd12f3ffc5e2"]
     )
 
     public static func bootScript(internet: Bool, whisper: Bool, desktop: Bool = false) -> String? {
-        var script = (internet ? internetScript + EgressGuest.bootScript : "#!/bin/bash\n") + EgressGuest.serviceBootScript + GuestGuardian.bootScript(internet: internet) + diskScript + GuestMemory.zramScript + GuestHealth.bootScript + gatewayTimeoutScript + memoryTuningScript
+        var script = (internet ? internetScript + EgressGuest.bootScript : "#!/bin/bash\n") + EgressGuest.serviceBootScript + GuestAgentAccess.bootScript + GuestGuardian.bootScript(internet: internet) + diskScript + GuestMemory.zramScript + GuestHealth.bootScript + gatewayTimeoutScript + memoryTuningScript
         if desktop {
             script += desktopBootScript
         }
@@ -347,13 +349,7 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
     public static let gatewayTimeoutScript = """
     mkdir -p /etc/systemd/system/hermes-gateway.service.d
     printf '[Service]\\nTimeoutStartSec=300\\n' > /etc/systemd/system/hermes-gateway.service.d/timeout.conf
-    listener=/etc/systemd/system/harness-agent-listener.service
-    if grep -Fq ' TCP:127.0.0.1:\(GuestScripts.agentPort)' "$listener"; then
-      sed -i '/^ExecStart=/s/ TCP:127[.]0[.]0[.]1:/ TCP4:127.0.0.1:/' "$listener" &&
-        systemctl daemon-reload && systemctl restart --no-block harness-agent-listener.service
-    else
-      systemctl daemon-reload
-    fi
+    systemctl daemon-reload
 
     """
 

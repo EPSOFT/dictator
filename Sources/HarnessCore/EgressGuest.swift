@@ -47,6 +47,8 @@ NAMES = {}
 NAMES_LOCK = threading.Lock()
 SOCKETS = {"at": 0.0, "map": {}}
 SOCKETS_LOCK = threading.Lock()
+INTERFACES = {"expires": float("-inf"), "addresses": frozenset()}
+INTERFACES_LOCK = threading.Lock()
 
 
 def log(text):
@@ -112,39 +114,15 @@ def owner_pid(inode):
         return SOCKETS["map"].get(inode)
 
 
-LIVE = {"at": 0.0, "value": False}
-
-
-def windows_live():
-    now = time.monotonic()
-    if now - LIVE["at"] < 0.5:
-        return LIVE["value"]
-    value = False
-    try:
-        names = os.listdir(ROOT_CGROUP)
-    except OSError:
-        names = []
-    for name in names:
-        if not name.startswith("w") or name.endswith("-helpers"):
-            continue
-        try:
-            with open(os.path.join(ROOT_CGROUP, name, "cgroup.procs")) as handle:
-                if handle.read().strip():
-                    value = True
-                    break
-        except OSError:
-            continue
-    LIVE["at"] = now
-    LIVE["value"] = value
-    return value
-
-
 def process(kind, peer):
     inode = socket_inode(kind, peer[0], peer[1])
     pid = owner_pid(inode) if inode else None
     if not pid or not is_agent(pid):
-        return {"known": False, "window": "", "label": "", "live": windows_live()}
-    return {"known": True, "window": taint_window(pid) or "", "label": label(pid), "live": windows_live(), "fetch": git_fetch_only(pid)}
+        return {"known": False, "window": "", "label": "", "live": bool(live_windows())}
+    window, outside = caller_window(pid)
+    live = live_windows()
+    return {"known": True, "window": window, "label": label(pid), "outside": outside,
+            "live": bool(live), "live_windows": live, "fetch": git_fetch_only(pid)}
 
 
 def decide(host, port, dns=False, who=None):
@@ -274,19 +252,63 @@ def copy(source, target):
             pass
 
 
-def inside(text):
+def ipv4_local_addresses(lines):
+    address = None
+    for line in lines:
+        fields = line.split()
+        if len(fields) == 2 and fields[0] == "|--":
+            address = fields[1]
+        elif fields == ["/32", "host", "LOCAL"] and address is not None:
+            try:
+                yield ipaddress.IPv4Address(address)
+            except ValueError:
+                pass
+        else:
+            address = None
+
+
+def ipv6_local_addresses(lines):
+    for line in lines:
+        fields = line.split()
+        if len(fields) == 6 and len(fields[0]) == 32:
+            try:
+                yield numeric_address(str(ipaddress.IPv6Address(int(fields[0], 16))))
+            except ValueError:
+                pass
+
+
+def interface_addresses():
+    with INTERFACES_LOCK:
+        now = time.monotonic()
+        if now >= INTERFACES["expires"]:
+            addresses = set()
+            for path, parse in (("/proc/net/fib_trie", ipv4_local_addresses), ("/proc/net/if_inet6", ipv6_local_addresses)):
+                try:
+                    with open(path) as handle:
+                        addresses.update(parse(handle))
+                except (OSError, UnicodeError):
+                    continue
+            INTERFACES.update(expires=now + 3, addresses=frozenset(addresses))
+        return INTERFACES["addresses"]
+
+
+def numeric_address(text):
+    address = ipaddress.ip_address(text.split("%", 1)[0])
+    return address.ipv4_mapped if address.version == 6 and address.ipv4_mapped is not None else address
+
+
+def inside(text, local):
     try:
-        address = ipaddress.ip_address(text.split("%", 1)[0])
+        address = numeric_address(text)
     except ValueError:
         return True
-    if address.version == 6 and address.ipv4_mapped is not None:
-        address = address.ipv4_mapped
-    return address.is_loopback or address.is_unspecified
+    return address.is_loopback or address.is_unspecified or address in local
 
 
 def dial(host, port):
     found = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM, socket.IPPROTO_TCP)
-    if not found or any(inside(entry[4][0]) for entry in found):
+    local = interface_addresses()
+    if not found or any(inside(entry[4][0], local) for entry in found):
         return None
     failure = None
     for family, sort, protocol, _, address in found:

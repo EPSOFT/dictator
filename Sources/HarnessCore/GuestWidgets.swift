@@ -31,12 +31,27 @@ public enum GuestWidgets {
         }
     }
 
+    static let handlerWrapper = #"""
+\#(GuestScripts.nonDumpablePython)
+
+import subprocess
+import sys
+
+try:
+    sys.exit(subprocess.call(sys.argv[1:]))
+except OSError as error:
+    sys.exit(str(error))
+"""#
+
     public static let server = #"""
 #!/usr/bin/env python3
+\#(GuestScripts.nonDumpablePython)
+
 import base64
 import json
 import os
 import re
+import signal
 import subprocess
 import threading
 import time
@@ -48,6 +63,7 @@ ROOT = os.path.expanduser("~/widgets")
 NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,63}$")
 MAX_ANSWER = 1024
 TIMEOUT = 30
+HANDLER_WRAPPER = "\#(GuestAgentAccess.handlerPath)"
 
 
 def answer(name, data):
@@ -57,14 +73,24 @@ def answer(name, data):
     if not (os.path.isfile(handler) and os.access(handler, os.X_OK)):
         return {"ok": False, "error": "%s has no executable handler" % name}
     try:
-        done = subprocess.run([handler, data], cwd=os.path.dirname(handler), capture_output=True, timeout=TIMEOUT, stdin=subprocess.DEVNULL)
+        command = ["/usr/bin/python3", "-I", "-S", HANDLER_WRAPPER, handler, data]
+        with subprocess.Popen(command, cwd=os.path.dirname(handler), stdin=subprocess.DEVNULL,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True) as child:
+            try:
+                stdout, stderr = child.communicate(timeout=TIMEOUT)
+            except subprocess.TimeoutExpired:
+                try:
+                    os.killpg(child.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                raise
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "the handler took longer than %ds" % TIMEOUT}
     except OSError as error:
         return {"ok": False, "error": str(error)}
-    if done.returncode != 0:
-        return {"ok": False, "error": done.stderr.decode(errors="replace")[-300:] or "the handler failed"}
-    result = done.stdout.decode(errors="replace").strip()
+    if child.returncode != 0:
+        return {"ok": False, "error": stderr.decode(errors="replace")[-300:] or "the handler failed"}
+    result = stdout.decode(errors="replace").strip()
     if len(result.encode()) > MAX_ANSWER or "\0" in result:
         return {"ok": False, "error": "the handler printed more than %d bytes" % MAX_ANSWER}
     return {"ok": True, "result": result}
