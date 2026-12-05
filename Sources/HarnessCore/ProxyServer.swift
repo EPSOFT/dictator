@@ -787,7 +787,11 @@ public final class ProxyServer {
                 writer.respondJSON(status: 500, ["error": ["message": "bad upstream url"]])
                 return
             }
-            if let query = request.query, var components = URLComponents(url: url, resolvingAgainstBaseURL: false) {
+            if let query = request.query {
+                guard LLMPolicy.isForwardableQuery(query), var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
+                    writer.respondJSON(status: 400, ["error": ["message": "bad query"]])
+                    return
+                }
                 components.percentEncodedQuery = query
                 url = components.url ?? url
             }

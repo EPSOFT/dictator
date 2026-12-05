@@ -107,6 +107,64 @@ final class SecretVaultTests: XCTestCase {
         XCTAssertNotNil(try JSONSerialization.jsonObject(with: Data(redacted.utf8)))
     }
 
+    private func base64URL(_ data: Data) -> String {
+        data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+    }
+
+    func testEncodedFormsOfASecretAreRedactedToo() throws {
+        let secret = "ghp_1234567890abcdef1234567890abcdef12345678"
+        try vault.set("GITHUB_TOKEN", value: secret)
+        let bytes = Data(secret.utf8)
+        let standard = bytes.base64EncodedString()
+        let forms = [
+            standard, standard.replacingOccurrences(of: "=", with: ""), base64URL(bytes), base64URL(bytes).replacingOccurrences(of: "=", with: ""),
+            bytes.map { String(format: "%02x", $0) }.joined(), bytes.map { String(format: "%02X", $0) }.joined(),
+            secret.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-._~"))!,
+            bytes.map { String(format: "%%%02X", $0) }.joined(), bytes.map { String(format: "%%%02x", $0) }.joined()
+        ]
+        for form in forms {
+            let redacted = String(decoding: vault.redact(Data("here: \(form) end".utf8)), as: UTF8.self)
+            XCTAssertEqual(redacted, "here: [secret GITHUB_TOKEN] end", form)
+        }
+        let json = try JSONSerialization.data(withJSONObject: ["text": "x " + standard + " y"])
+        XCTAssertFalse(String(decoding: vault.redact(json), as: UTF8.self).contains(String(standard.prefix(20))))
+    }
+
+    func testASecretInsideALongerBase64BlobIsRedactedAtEveryAlignment() throws {
+        let secret = "ghp_1234567890abcdef1234567890abcdef12345678"
+        try vault.set("GITHUB_TOKEN", value: secret)
+        for prefix in ["", "a", "ab", "abc", "user:", "Authorization: Bearer "] {
+            for suffix in ["", "z", "zz", "\n", " trailing text"] {
+                let blob = Data((prefix + secret + suffix).utf8)
+                for encoded in [blob.base64EncodedString(), base64URL(blob), blob.base64EncodedString().replacingOccurrences(of: "=", with: "")] {
+                    let redacted = String(decoding: vault.redact(Data(("see " + encoded + ".").utf8)), as: UTF8.self)
+                    XCTAssertTrue(redacted.contains("[secret GITHUB_TOKEN]"), "\(prefix.debugDescription) \(suffix.debugDescription): \(encoded)")
+                    for dropped in 0 ..< 3 {
+                        let run = String(Data(secret.utf8).dropFirst(dropped).base64EncodedString().prefix(16))
+                        XCTAssertFalse(redacted.contains(run), redacted)
+                        XCTAssertFalse(redacted.contains(run.replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")), redacted)
+                    }
+                }
+            }
+        }
+        XCTAssertEqual(String(decoding: vault.redact(Data("plain text with nothing hidden in it at all".utf8)), as: UTF8.self), "plain text with nothing hidden in it at all")
+    }
+
+    func testEncodedSecretSplitAcrossStreamChunksIsRedacted() throws {
+        let secret = "ghp_1234567890abcdef1234567890abcdef12345678"
+        try vault.set("GITHUB_TOKEN", value: secret)
+        let encoded = Data(secret.utf8).base64EncodedString()
+        let hexForm = Data(secret.utf8).map { String(format: "%02x", $0) }.joined()
+        for form in [encoded, hexForm] {
+            let redactor = try XCTUnwrap(vault.modelResponseRedactor())
+            let input = Data(("token " + form + " done").utf8)
+            var output = Data()
+            for byte in input { output.append(redactor.feed(Data([byte]))) }
+            output.append(redactor.finish())
+            XCTAssertEqual(String(decoding: output, as: UTF8.self), "token [secret GITHUB_TOKEN] done")
+        }
+    }
+
     func testRedactingEveryModelRequestDoesNotReadTheKeychainEachTime() throws {
         try vault.set("API_TOKEN", value: "tok-0123456789")
         let reads = vault.storeReads

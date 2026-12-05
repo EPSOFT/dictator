@@ -59,10 +59,12 @@ public final class SecretVault {
         let redacted = values.filter { $0.value.count >= SecretVault.minimumRedactedLength }.sorted { $0.value.count > $1.value.count }
         let patterns = redacted.map { name, value -> (name: String, needles: [Data]) in
             var needles = [value]
-            for escaped in jsonEscaped(value) where !needles.contains(escaped) {
-                needles.append(escaped)
+            for variant in [value] + SecretEncodings.variants(of: value) {
+                for form in [variant] + jsonEscaped(variant) where !needles.contains(form) {
+                    needles.append(form)
+                }
             }
-            return (name, needles.map { Data($0.utf8) })
+            return (name, needles.sorted { $0.utf8.count > $1.utf8.count }.map { Data($0.utf8) })
         }
         let fresh = Cache(values: values, patterns: patterns, loaded: Date())
         cache = fresh

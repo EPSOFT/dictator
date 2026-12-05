@@ -21,6 +21,38 @@ final class MacMCPEnvironmentTests: XCTestCase {
         }
     }
 
+    func testCredentialRedirectionAndToolchainVariablesAreReserved() {
+        let names = """
+        SSLKEYLOGFILE OPENSSL_CONF OPENSSL_MODULES SSH_AUTH_SOCK SSH_AGENT_PID SSH_ASKPASS GNUPGHOME GPG_TTY
+        XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME GOPATH GOROOT GOPROXY CGO_ENABLED CDPATH EDITOR VISUAL PAGER
+        LESSOPEN LESSCLOSE GIT_SSH_COMMAND GIT_ASKPASS CURL_HOME WGETRC NETRC KUBECONFIG DOCKER_HOST DOCKER_CONFIG
+        AWS_CONFIG_FILE AWS_SHARED_CREDENTIALS_FILE AWS_CA_BUNDLE AWS_ENDPOINT_URL_S3 TERMINFO MANPATH MANPAGER BROWSER
+        TZDIR LOCPATH GCONV_PATH HOSTALIASES RES_OPTIONS LOCALDOMAIN MallocStackLogging MallocStackLoggingNoCompact
+        CFNETWORK_DIAGNOSTICS __CF_USER_TEXT_ENCODING OBJC_DISABLE_INITIALIZE_FORK_SAFETY NSUnbufferedIO NSZombieEnabled
+        ELECTRON_RUN_AS_NODE DOTNET_STARTUP_HOOKS JAVA_HOME HOMEBREW_NO_AUTO_UPDATE CC LDFLAGS SDKROOT BASH_FUNC_x%%
+        RUSTUP_TOOLCHAIN RUSTC RUSTDOCFLAGS __XPC_DYLD_INSERT_LIBRARIES ESBUILD_BINARY_PATH TS_NODE_COMPILER GRPC_PROXY GLOBAL_AGENT_HTTP_PROXY
+        """.split(whereSeparator: \.isWhitespace).map(String.init).filter { !$0.contains("%") }
+        for canonical in names {
+            for name in [canonical, canonical.lowercased(), canonical.uppercased()] {
+                XCTAssertTrue(MacMCPEnvironment.issue(env: [name: "fixture"])?.message.contains(name) == true, name)
+                XCTAssertTrue(MacMCPEnvironment.issue(env: [:], secrets: [name])?.message.contains(name) == true, name)
+            }
+        }
+    }
+
+    func testOrdinaryServiceCredentialNamesStayAllowed() {
+        for name in ["GITHUB_TOKEN", "NOTION_TOKEN", "OPENAI_API_KEY", "GOOGLE_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "AWS_PROFILE", "CF_API_TOKEN", "NODE_ENV", "NPM_TOKEN", "REGION", "SLACK_BOT_TOKEN", "LESSON_KEY", "RUST_LOG", "RUST_BACKTRACE", "USER", "LOGNAME", "PROMPT_TEMPLATE"] {
+            XCTAssertNil(MacMCPEnvironment.issue(env: [name: "fixture"]), name)
+            XCTAssertNil(MacMCPEnvironment.issue(env: [:], secrets: [name]), name)
+        }
+    }
+
+    func testNamesOutsideTheIdentifierAlphabetAreRejected() {
+        for name in ["SSH_AUTH_SOCK\u{0}", "1SSH", "A B", "SSH-AUTH", "É", "PATH\n", ""] {
+            XCTAssertNotNil(MacMCPEnvironment.issue(env: [name: "fixture"]), name.debugDescription)
+        }
+    }
+
     func testNamesAndValuesAreBoundedBeforeSaveAndLaunch() throws {
         let store = MacMCPServers(url: nil, journal: Journal(url: nil))
         var server = MacMCPServer(id: "sample", name: "Sample", command: "sample", args: [])
