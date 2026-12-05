@@ -578,6 +578,10 @@
 "modelPage.address.like.https.api.example.com.v1" = "Address, like https://api.example.com/v1";
 "modelPage.any.command.runs.inside.the.vm.without.a" = "Any command runs inside the VM without a prompt. It can't touch your Mac.";
 "modelPage.any.openai.compatible.api.vllm.litellm.groq.together" = "Any OpenAI-compatible API: vLLM, LiteLLM, Groq, Together, your own server";
+"modelPage.api" = "API";
+"modelPage.api.auto" = "Auto";
+"modelPage.api.chat" = "Chat Completions";
+"modelPage.api.responses" = "Responses";
 "modelPage.api.key.empty.keeps.the.saved.one" = "API key (empty keeps the saved one)";
 "modelPage.automatic.speed" = "Automatic speed";
 "modelPage.behavior" = "Behavior";

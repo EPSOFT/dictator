@@ -778,7 +778,8 @@ public final class ProxyServer {
                 forwardToChatGPT(request, upstreamPath: upstreamPath, body: body, isCompletion: isCompletion, writer: writer)
                 return
             }
-            if isCompletion, let chat = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any], LLMPolicy.wantsResponses(provider: config.provider, model: chat["model"] as? String ?? "") {
+            if isCompletion, request.method == "POST", let chat = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any],
+               LLMPolicy.wantsResponses(provider: provider, model: chat["model"] as? String ?? "", api: config.customEndpoint(provider)?.api ?? .auto) {
                 forwardAsResponses(chat: chat, key: key, session: openCodeSession, writer: writer)
                 return
             }

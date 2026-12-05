@@ -578,6 +578,10 @@
 "modelPage.address.like.https.api.example.com.v1" = "نشانی، مانند https://api.example.com/v1";
 "modelPage.any.command.runs.inside.the.vm.without.a" = "هر فرمان بدون پرسش در ماشین مجازی اجرا می‌شود و نمی‌تواند به Mac شما دست بزند.";
 "modelPage.any.openai.compatible.api.vllm.litellm.groq.together" = "هر API سازگار با OpenAI: vLLM، LiteLLM، Groq، Together یا سرور شما";
+"modelPage.api" = "API";
+"modelPage.api.auto" = "خودکار";
+"modelPage.api.chat" = "Chat Completions";
+"modelPage.api.responses" = "Responses";
 "modelPage.api.key.empty.keeps.the.saved.one" = "کلید API (خالی باشد کلید ذخیره‌شده می‌ماند)";
 "modelPage.automatic.speed" = "سرعت خودکار";
 "modelPage.behavior" = "رفتار";

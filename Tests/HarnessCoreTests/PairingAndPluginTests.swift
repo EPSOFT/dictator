@@ -41,7 +41,7 @@ final class ProviderTests: XCTestCase {
         XCTAssertTrue(LLMProviders.isCustomId("custom") && LLMProviders.isCustomId("custom-3") && !LLMProviders.isCustomId("customer"))
     }
 
-    func testCustomEndpointsAreCheckedByTheirModelListOrAOneTokenCall() throws {
+    func testCustomEndpointsAreCheckedByTheirModelListOrAShortProbe() throws {
         var seen: [URLRequest] = []
         func endpoint(models: Int, completions: Int = 200, list: [String] = ["text-embedding-3", "qwen3-32b"]) -> LLMKeyValidator {
             LLMKeyValidator { request in
@@ -71,7 +71,7 @@ final class ProviderTests: XCTestCase {
         XCTAssertEqual(probe.url?.absoluteString, base + "/chat/completions")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(probe.httpBody)) as? [String: Any])
         XCTAssertEqual(body["model"] as? String, "my-model")
-        XCTAssertEqual(body["max_tokens"] as? Int, 1)
+        XCTAssertEqual(body["max_tokens"] as? Int, 16)
         guard case let .rejected(missing) = endpoint(models: 404, completions: 404).validateCustom(baseURL: base, model: "my-model", key: nil) else {
             return XCTFail("no API at the address is rejected")
         }
@@ -83,6 +83,37 @@ final class ProviderTests: XCTestCase {
         guard case .unreachable = LLMKeyValidator(fetch: { _ in nil }).validateCustom(baseURL: base, model: "m", key: nil) else {
             return XCTFail("an unreachable endpoint is reported")
         }
+    }
+
+    func testCustomResponsesProbeUsesTheSelectedAPIOrModel() throws {
+        let base = "https://api.example.com/v1"
+        for (api, model) in [(CustomLLMEndpoint.API.responses, "gateway-alias"), (.auto, "gpt-6.1-sol")] {
+            var requests: [URLRequest] = []
+            var status = 200
+            let validator = LLMKeyValidator { request in
+                requests.append(request)
+                return (request.url?.path == "/v1/models" ? 404 : status, Data())
+            }
+            XCTAssertEqual(validator.validateCustom(baseURL: base, model: model, key: "test-key", api: api), .valid(model: model))
+            XCTAssertEqual(requests.compactMap { $0.url?.path }, ["/v1/models", "/v1/responses"])
+            let probe = try XCTUnwrap(requests.last)
+            XCTAssertEqual(probe.httpMethod, "POST")
+            XCTAssertEqual(probe.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
+            let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(probe.httpBody)) as? [String: Any])
+            XCTAssertEqual(body["model"] as? String, model)
+            XCTAssertEqual(body["input"] as? String, "Hi")
+            XCTAssertEqual(body["max_output_tokens"] as? Int, 16)
+            XCTAssertNil(body["messages"])
+
+            status = 404
+            XCTAssertEqual(validator.validateCustom(baseURL: base, model: model, key: nil, api: api), .rejected(CoreL10n.tr("modelConnection.noResponsesAPI", CoreL10n.argument(base))))
+        }
+    }
+
+    func testCustomEndpointWithoutAPIUsesAuto() throws {
+        let config = Data(#"{"provider":"custom-1","customProviders":[{"id":"custom-1","name":"Gateway","baseURL":"https://api.example.com","model":"gpt-6.1-sol","hasKey":false}]}"#.utf8)
+        let decoded = try JSONDecoder().decode(HarnessConfig.self, from: config)
+        XCTAssertEqual(decoded.customEndpoint("custom-1")?.api, .auto)
     }
 
     func testValidKeyPicksTheBestAvailableModel() {
@@ -226,6 +257,27 @@ final class PairingTests: XCTestCase {
             return XCTFail("an unused endpoint is removed")
         }
         XCTAssertEqual(try harness.loadConfig().customProviders.map(\.id), ["custom-1"])
+    }
+
+    func testEditingCustomEndpointValidatesAndKeepsItsAPI() throws {
+        var paths: [String] = []
+        harness.keyValidator = LLMKeyValidator { request in
+            let path = request.url?.path ?? ""
+            paths.append(path)
+            return (path == "/models" ? 404 : 200, Data())
+        }
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom", "baseURL": "https://api.example.com", "model": "gateway-alias", "api": "responses"]).0, 200)
+        XCTAssertEqual(paths.last, "/responses")
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "name": "Renamed"]).0, 200)
+        XCTAssertEqual(paths, ["/models", "/responses", "/models", "/responses"])
+        let saved = try HarnessConfig.load(from: harness.paths.config)
+        XCTAssertEqual(saved.customEndpoint("custom-1")?.api, .responses)
+        XCTAssertEqual(harness.modelAccounts().first { $0.active }?.provider.api, .responses)
+
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "model": "gpt-6.1-sol", "api": "chat"]).0, 200)
+        XCTAssertEqual(paths.last, "/chat/completions")
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "api": "invalid"]).0, 400)
+        XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1")?.api, .chat)
     }
 
     private func accept(models: [String] = ["claude-sonnet-5-5"], status: Int = 200) {

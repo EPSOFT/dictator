@@ -9,6 +9,7 @@ final class ModelPageState {
     var errors: [String: String] = [:]
     var name = ""
     var address = ""
+    var api: CustomLLMEndpoint.API = .auto
     var model = ""
     var key = ""
 }
@@ -32,7 +33,7 @@ enum ModelSettingsPage {
         entries.caption("accountsCaption", L10n.tr("modelPage.accounts.caption"))
         let accounts = ordered(controller.accounts)
         let recommends = !controller.accounts.contains { $0.connected || $0.active }
-        var rows: [(String, AnyHashable, (String, NSColor), String, String, SettingsAccessory)] = []
+        var rows: [SettingsRowSpec] = []
         var hidden: [String] = []
         for account in accounts {
             let provider = account.provider
@@ -44,31 +45,21 @@ enum ModelSettingsPage {
             let recommended = recommends && provider.signIn
             let title = recommended ? L10n.tr("modelPage.recommended", L10n.argument(provider.title)) : provider.title
             let subtitle = recommended ? L10n.tr("modelPage.the.easiest.start.use.your.chatgpt.plus.or") : subtitle(account)
-            let key: [AnyHashable] = [account.active, account.connected, account.model, account.detail, state.expanded == provider.id, state.working.contains(provider.id), recommended]
-            rows.append((provider.id, key, style(provider), title, subtitle, accessory(account, controller, state, invalidate)))
+            let key: [AnyHashable] = [account.active, account.connected, account.model, account.detail, provider.api, state.expanded == provider.id, state.working.contains(provider.id), recommended]
+            rows.append(.init(provider.id, key, icon: style(provider), title: title, subtitle: subtitle, accessory: accessory(account, controller, state, invalidate)))
             if state.expanded == provider.id {
-                for (index, form) in forms(account, controller, state, invalidate).enumerated() {
-                    rows.append(("\(provider.id).form.\(index)", form.0, ("", .clear), "", "", form.1))
-                }
+                rows += forms(account, controller, state, invalidate)
             }
         }
         let folds = !recommends && (state.showsAll || !hidden.isEmpty)
-        let total = rows.count + (folds ? 1 : 0)
-        for (index, row) in rows.enumerated() {
-            let position = SettingsPosition.of(index, in: total)
-            if row.2.0.isEmpty {
-                entries.row(row.0, row.1, title: row.3, accessory: row.5, position: position)
-            } else {
-                entries.row(row.0, row.1, icon: row.2, title: row.3, subtitle: row.4, accessory: row.5, position: position)
-            }
-        }
         if folds {
             let shown = state.showsAll
-            entries.row("moreAccounts", [shown, hidden] as [AnyHashable], icon: (shown ? "chevron.up" : "plus", .systemGray), title: shown ? L10n.tr("modelPage.show.fewer") : L10n.tr("modelPage.add.another.account"), subtitle: shown ? nil : hidden.joined(separator: ", "), titleLines: 1, position: SettingsPosition.of(rows.count, in: total), action: {
+            rows.append(.init("moreAccounts", [shown, hidden] as [AnyHashable], icon: (shown ? "chevron.up" : "plus", .systemGray), title: shown ? L10n.tr("modelPage.show.fewer") : L10n.tr("modelPage.add.another.account"), subtitle: shown ? nil : hidden.joined(separator: ", "), titleLines: 1, action: {
                 state.showsAll = !shown
                 invalidate()
-            })
+            }))
         }
+        entries.block(rows)
         for (id, error) in state.errors.sorted(by: { $0.key < $1.key }) {
             entries.error("error.\(id)", error)
         }
@@ -178,6 +169,7 @@ enum ModelSettingsPage {
         let provider = account.provider
         state.expanded = state.expanded == provider.id ? nil : provider.id
         state.address = provider.baseURL
+        state.api = provider.api
         state.name = account.connected && provider.isCustom ? provider.title : (provider.id == LLMProviders.omniRouteId ? LLMProviders.omniRouteName : "")
         state.model = provider.isCustom ? (account.model ?? provider.defaultModel) : ""
         state.key = ""
@@ -235,7 +227,7 @@ enum ModelSettingsPage {
     }
 
     @MainActor
-    private static func forms(_ account: Harness.ModelAccount, _ controller: HarnessController, _ state: ModelPageState, _ invalidate: @escaping () -> Void) -> [(AnyHashable, SettingsAccessory)] {
+    private static func forms(_ account: Harness.ModelAccount, _ controller: HarnessController, _ state: ModelPageState, _ invalidate: @escaping () -> Void) -> [SettingsRowSpec] {
         let provider = account.provider
         let link: [SettingsInputButton] = URL(string: provider.keyPage).map { url in
             [SettingsInputButton(title: provider.isLocal ? L10n.tr("modelPage.get", L10n.argument(provider.title.replacingOccurrences(of: " (local)", with: ""))) : provider.isCustom ? L10n.tr("modelPage.get", L10n.argument(LLMProviders.omniRouteName)) : L10n.tr("modelPage.get.a.key"), submits: false) { _ in
@@ -248,6 +240,15 @@ enum ModelSettingsPage {
                 SettingsField(placeholder: L10n.tr("modelPage.name.optional"), width: 200, text: state.name, change: { state.name = $0 }),
                 SettingsField(placeholder: L10n.tr("modelPage.address.like.https.api.example.com.v1"), text: state.address, change: { state.address = $0 })
             ], [])
+            let choices: [(api: CustomLLMEndpoint.API, title: String)] = [
+                (.auto, L10n.tr("modelPage.api.auto")),
+                (.chat, L10n.tr("modelPage.api.chat")),
+                (.responses, L10n.tr("modelPage.api.responses"))
+            ]
+            let api: SettingsAccessory = .choice(choices.map(\.title), selected: choices.firstIndex { $0.api == state.api } ?? 0, { index in
+                state.api = choices[index].api
+                invalidate()
+            })
             let second: SettingsAccessory = .input([
                 SettingsField(placeholder: L10n.tr("modelPage.model.empty.picks.the.first"), width: 200, text: state.model, change: { state.model = $0 }),
                 SettingsField(placeholder: account.connected ? L10n.tr("modelPage.api.key.empty.keeps.the.saved.one") : L10n.tr("modelPage.apiKey.optional"), secure: true, text: state.key, change: { state.key = $0 })
@@ -255,7 +256,7 @@ enum ModelSettingsPage {
                 guard !state.working.contains(provider.id), !state.address.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
                 let name = state.name, address = state.address, model = state.model, key = state.key
                 run(provider.id, controller, state, invalidate) { done in
-                    controller.saveCustom(id: provider.id, name: name, baseURL: address, model: model, key: key) { message in
+                    controller.saveCustom(id: provider.id, name: name, baseURL: address, model: model, key: key, api: state.api) { message in
                         if message == nil {
                             state.key = ""
                             state.expanded = nil
@@ -267,7 +268,11 @@ enum ModelSettingsPage {
                 }
                 return false
             }])
-            return [("custom.1", first), ("custom.2", second)]
+            return [
+                .init("\(provider.id).form.0", "custom.1", title: "", accessory: first),
+                .init("\(provider.id).api", state.api, title: L10n.tr("modelPage.api"), accessory: api),
+                .init("\(provider.id).form.1", "custom.2", title: "", accessory: second)
+            ]
         }
         let field = provider.isLocal ? SettingsField(placeholder: L10n.tr("modelPage.address"), text: state.address, change: { state.address = $0 }) : SettingsField(placeholder: L10n.tr("modelPage.paste.your.api.key", L10n.argument(provider.title)), secure: true, text: state.key, change: { state.key = $0 })
         let connect = SettingsInputButton(title: provider.isLocal ? L10n.tr("homePage.connect") : L10n.tr("modelPage.check.connect")) { values in
@@ -288,6 +293,6 @@ enum ModelSettingsPage {
             }
             return false
         }
-        return [("key", .input([field], link + [connect]))]
+        return [.init("\(provider.id).form.0", "key", title: "", accessory: .input([field], link + [connect]))]
     }
 }

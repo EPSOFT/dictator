@@ -107,14 +107,22 @@ public struct LLMPolicy {
         return routes
     }
 
-    static func wantsResponses(provider: String, model: String) -> Bool {
-        guard provider == "openai" || provider == LLMProviders.customId else { return false }
+    static func wantsResponses(provider: String, model: String, api: CustomLLMEndpoint.API = .auto) -> Bool {
+        if LLMProviders.isCustomId(provider) {
+            switch api {
+            case .chat: return false
+            case .responses: return true
+            case .auto: break
+            }
+        } else if provider != "openai" {
+            return false
+        }
         let name = model.lowercased().split(separator: "/").last.map(String.init) ?? ""
         return name.hasPrefix("gpt-6")
     }
 
     static func wantsCompletionTokens(provider: String, model: String) -> Bool {
-        guard provider == "openai" || provider == LLMProviders.customId else { return false }
+        guard provider == "openai" || LLMProviders.isCustomId(provider) else { return false }
         let name = model.lowercased().split(separator: "/").last.map(String.init) ?? ""
         return ["gpt-5", "gpt-6", "o1", "o3", "o4"].contains { name.hasPrefix($0) }
     }

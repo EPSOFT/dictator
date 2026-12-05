@@ -100,6 +100,42 @@ final class ProxyServerTests: XCTestCase {
         XCTAssertEqual((sent["max_tokens"] as? NSNumber)?.intValue, 100)
     }
 
+    func testSavedCustomEndpointRoutesCompletionsUsingItsAPIAndResolvedModel() throws {
+        let cases: [(CustomLLMEndpoint.API, String, String)] = [
+            (.auto, "gpt-6.1-sol", "/responses"),
+            (.chat, "gpt-6.1-sol", "/chat/completions"),
+            (.responses, "gateway-alias", "/responses"),
+            (.auto, "openai/gpt-5", "/chat/completions")
+        ]
+        StubProtocol.respond = { request in
+            if request.url?.path == "/responses" {
+                return (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream)
+            }
+            return (200, ["Content-Type": "application/json"], Data("{}".utf8))
+        }
+        for (api, model, path) in cases {
+            var config = HarnessConfig.default
+            let endpoint = CustomLLMEndpoint(id: "custom-1", name: "Gateway", baseURL: "https://api.example.com", model: model, hasKey: true, api: api)
+            config.store(endpoint)
+            config.use(LLMProviders.custom(endpoint), model: model)
+            let proxy = ProxyServer(config: config, llmKey: "test-key", agentAPIKey: "vm-test-key", journal: Journal(url: nil), usageURL: nil)
+            let body = #"{"max_tokens":80,"messages":[{"role":"user","content":"Hello"}]}"#
+            let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: proxy.serve)
+            XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"), result.head)
+            XCTAssertEqual(StubProtocol.requests.last?.url?.absoluteString, endpoint.baseURL + path)
+            let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(StubProtocol.bodies.last)) as? [String: Any])
+            XCTAssertEqual(sent["model"] as? String, model)
+            if path == "/responses" {
+                XCTAssertNotNil(sent["input"])
+                XCTAssertNil(sent["messages"])
+            } else {
+                XCTAssertNotNil(sent["messages"])
+                XCTAssertEqual(sent["max_completion_tokens"] as? Int, 80)
+                XCTAssertNil(sent["max_tokens"])
+            }
+        }
+    }
+
     func testOnlyOpenCodeGoReceivesOpaqueConversationSessions() throws {
         StubProtocol.respond = { _ in (200, [:], Data("{}".utf8)) }
         var config = HarnessConfig.default

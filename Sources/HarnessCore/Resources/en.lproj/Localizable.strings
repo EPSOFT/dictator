@@ -1472,6 +1472,8 @@
 "modelConnection.needs.an.api.key" = "%1$@ needs an API key.";
 "modelConnection.rejected.this.api.key" = "%1$@ rejected this API key.";
 "modelConnection.doesn.t.list.its.models.http.enter.the.model" = "%1$@ doesn't list its models (HTTP %2$@). Enter the model name.";
+"modelConnection.noResponsesAPI" = "No Responses API was found at %1$@.";
+"modelConnection.unknownAPI" = "Choose a supported API for this endpoint.";
 "modelConnection.there.s.no.openai.compatible.api.at.the.address" = "There's no OpenAI-compatible API at %1$@. The address usually ends in /v1.";
 "modelConnection.is.answering.at.not" = "%1$@ is answering at %2$@, not %3$@.";
 "modelConnection.doesn.t.list.any.models.for.this.api.key" = "%1$@ doesn’t list any models for this API key. Check the key’s access in %2$@.";

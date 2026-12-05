@@ -206,7 +206,16 @@ extension Harness {
         let typedKey = text("apiKey")
         let key = typedKey ?? existing.flatMap { $0.hasKey ? providerKey($0.id) : nil }
         let requested = text("model") ?? existing.flatMap { config.providerModels[$0.id] ?? $0.model } ?? ""
-        switch keyValidator.validateCustom(baseURL: baseURL, model: requested, key: key) {
+        let api: CustomLLMEndpoint.API
+        if let value = object["api"] {
+            guard let raw = value as? String, let choice = CustomLLMEndpoint.API(rawValue: raw) else {
+                return (400, ["error": CoreL10n.tr("modelConnection.unknownAPI")])
+            }
+            api = choice
+        } else {
+            api = existing?.api ?? .auto
+        }
+        switch keyValidator.validateCustom(baseURL: baseURL, model: requested, key: key, api: api) {
         case let .rejected(message):
             journal.log("pairing", "custom endpoint \(baseURL) rejected: \(message)")
             return (400, ["error": message])
@@ -224,7 +233,7 @@ extension Harness {
                         return existing.id
                     }
                     let id = config.nextCustomId
-                    config.store(CustomLLMEndpoint(id: id, name: name, baseURL: baseURL, model: model, hasKey: false))
+                    config.store(CustomLLMEndpoint(id: id, name: name, baseURL: baseURL, model: model, hasKey: false, api: api))
                     return id
                 }
             } catch let failure as HarnessFailure {
@@ -244,7 +253,7 @@ extension Harness {
                 }
                 return (500, ["error": "\(error)"])
             }
-            let endpoint = CustomLLMEndpoint(id: endpointId, name: name, baseURL: baseURL, model: model, hasKey: key != nil)
+            let endpoint = CustomLLMEndpoint(id: endpointId, name: name, baseURL: baseURL, model: model, hasKey: key != nil, api: api)
             do {
                 config = try changeConfig { config in
                     guard config.customEndpoint(endpointId) != nil else {

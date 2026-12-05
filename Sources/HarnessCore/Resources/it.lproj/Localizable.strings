@@ -1463,6 +1463,8 @@
 "modelConnection.needs.an.api.key" = "%1$@ richiede una chiave API.";
 "modelConnection.rejected.this.api.key" = "%1$@ ha rifiutato questa chiave API.";
 "modelConnection.doesn.t.list.its.models.http.enter.the.model" = "%1$@ non elenca modelli (HTTP %2$@). Inserisci il nome del modello.";
+"modelConnection.noResponsesAPI" = "Nessuna API Responses trovata all’indirizzo %1$@.";
+"modelConnection.unknownAPI" = "Seleziona un’API supportata per questo endpoint.";
 "modelConnection.there.s.no.openai.compatible.api.at.the.address" = "Nessuna API compatibile con OpenAI su %1$@. L’indirizzo di solito termina con /v1.";
 "modelConnection.is.answering.at.not" = "%1$@ risponde su %2$@, non su %3$@.";
 "modelConnection.doesn.t.list.any.models.for.this.api.key" = "%1$@ non elenca modelli per questa chiave API. Controlla i permessi in %2$@.";

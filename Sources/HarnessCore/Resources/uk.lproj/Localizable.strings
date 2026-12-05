@@ -1463,6 +1463,8 @@
 "modelConnection.needs.an.api.key" = "Для %1$@ потрібен ключ API.";
 "modelConnection.rejected.this.api.key" = "%1$@ відхилив цей ключ API.";
 "modelConnection.doesn.t.list.its.models.http.enter.the.model" = "%1$@ не повертає список моделей (HTTP %2$@). Введіть назву моделі.";
+"modelConnection.noResponsesAPI" = "За адресою %1$@ не знайдено Responses API.";
+"modelConnection.unknownAPI" = "Виберіть підтримуваний API для цієї кінцевої точки.";
 "modelConnection.there.s.no.openai.compatible.api.at.the.address" = "За адресою %1$@ немає API, сумісного з OpenAI. Зазвичай адреса закінчується на /v1.";
 "modelConnection.is.answering.at.not" = "%1$@ відповідає за адресою %2$@, а не %3$@.";
 "modelConnection.doesn.t.list.any.models.for.this.api.key" = "%1$@ не повертає моделей для цього ключа API. Перевірте права ключа в %2$@.";
