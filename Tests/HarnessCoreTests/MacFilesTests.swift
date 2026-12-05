@@ -17,49 +17,39 @@ final class MacFilesTests: XCTestCase {
         try? FileManager.default.removeItem(at: home)
     }
 
-    func testRecentFolderMentionsCoverNestedPathsButNotSiblingNames() {
+    func testGrantsMatchOnlyTheExactResolvedFile() {
+        let gate = MacFileGate(home: home.path)
+        gate.grantHostProduced(home.path + "/render/cat.png")
+        XCTAssertTrue(gate.isGranted(home.path + "/render/cat.png"))
+        XCTAssertFalse(gate.isGranted(home.path + "/render"))
+        XCTAssertFalse(gate.isGranted(home.path + "/render/other.png"))
+        XCTAssertFalse(gate.isGranted(home.path + "/render/nested/cat.png"))
+        XCTAssertFalse(gate.isGranted(home.path + "/notes.txt"))
+    }
+
+    func testAGrantedFolderOpensNothingBelowIt() {
+        let gate = MacFileGate(home: home.path)
+        gate.grantHostProduced(home.path + "/render")
+        XCTAssertFalse(gate.isGranted(home.path + "/render/cat.png"))
+        XCTAssertFalse(gate.isGranted(home.path + "/render/deeper/cat.png"))
+    }
+
+    func testAGrantedPathThatBecomesALinkDoesNotOpenItsTarget() throws {
+        let gate = MacFileGate(home: home.path)
+        gate.grantHostProduced(home.path + "/render/cat.png")
+        try FileManager.default.removeItem(at: home.appendingPathComponent("render/cat.png"))
+        try FileManager.default.createSymbolicLink(atPath: home.path + "/render/cat.png", withDestinationPath: home.path + "/notes.txt")
+        let resolved = try gate.check(home.path + "/render/cat.png").get()
+        XCTAssertEqual(resolved.lastPathComponent, "notes.txt")
+        XCTAssertFalse(gate.isGranted(resolved.path))
+    }
+
+    func testOldGrantsExpire() {
         var now = Date()
         let gate = MacFileGate(home: home.path) { now }
-        gate.remember("~/project/exports/nested/example.txt")
-        now = now.addingTimeInterval(MacFileGate.memory)
-        gate.remember("~/project/exports/")
-
-        XCTAssertTrue(gate.wasMentioned("~/project/exports/nested/example.txt"))
-        XCTAssertTrue(gate.wasMentioned("~/project/exports/another.txt"))
-        XCTAssertFalse(gate.wasMentioned("~/project/exports-old/another.txt"))
-        XCTAssertFalse(gate.wasMentioned("~/project/export/another.txt"))
-    }
-
-    func testPathsMentionedByMacToolsAreRemembered() {
-        let gate = MacFileGate(home: home.path)
-        gate.remember("{\"code\":\"bpy.context.scene.render.filepath = '\(home.path)/render/cat.png'\\nbpy.ops.render.render(write_still=True)\"}")
-        XCTAssertTrue(gate.wasMentioned(home.path + "/render/cat.png"))
-        XCTAssertFalse(gate.wasMentioned(home.path + "/notes.txt"))
-        gate.remember("Saved to ~/render/")
-        XCTAssertTrue(gate.wasMentioned(home.path + "/render/cat.png"))
-        XCTAssertEqual(MacFileGate.paths(in: "{\"path\":\"\\/Users\\/a\\/out.blend\"}", home: "/Users/a"), ["/Users/a/out.blend"])
-    }
-
-    func testAMentionOfAWholeAreaDoesNotOpenEveryFileInIt() {
-        let gate = MacFileGate(home: home.path)
-        gate.remember("Allowed directories: \(home.path)")
-        gate.remember("listing ~/.")
-        gate.remember("Allowed: /Users/someone /tmp/ /Volumes/Backup")
-        XCTAssertFalse(gate.wasMentioned(home.path + "/notes.txt"), "a tool naming the home folder doesn't let every file in it reach the VM without asking")
-        XCTAssertFalse(gate.wasMentioned("/Users/someone/Desktop/a.txt"))
-        XCTAssertFalse(gate.wasMentioned("/Volumes/Backup/photos/a.jpg"))
-        gate.remember("wrote \(home.path)/render/cat.png")
-        XCTAssertTrue(gate.wasMentioned(home.path + "/render/cat.png"), "a specific file still counts")
-        gate.remember("/Volumes/Backup/exports/")
-        XCTAssertTrue(gate.wasMentioned("/Volumes/Backup/exports/a.mov"), "and so does a specific folder")
-    }
-
-    func testOldMentionsExpire() {
-        var now = Date()
-        let gate = MacFileGate(home: home.path) { now }
-        gate.remember(home.path + "/render/cat.png")
+        gate.grantHostProduced(home.path + "/render/cat.png")
         now = now.addingTimeInterval(MacFileGate.memory + 1)
-        XCTAssertFalse(gate.wasMentioned(home.path + "/render/cat.png"))
+        XCTAssertFalse(gate.isGranted(home.path + "/render/cat.png"))
     }
 
     func testPrivateFoldersAndMissingFilesAreRefused() throws {
@@ -76,6 +66,91 @@ final class MacFilesTests: XCTestCase {
         XCTAssertEqual(MacFileGate.mimeType(URL(fileURLWithPath: "/a/cat.png")), "image/png")
     }
 
+    private func makeSharedFolder() throws -> URL {
+        let folder = URL(fileURLWithPath: "/tmp/macfiles-\(UUID().uuidString)").resolvingSymlinksInPath()
+        try FileManager.default.createDirectory(at: folder.appendingPathComponent("nested"), withIntermediateDirectories: true)
+        try Data("canary".utf8).write(to: folder.appendingPathComponent("secret.txt"))
+        try Data("canary2".utf8).write(to: folder.appendingPathComponent("nested/deep.txt"))
+        return folder
+    }
+
+    private func makeServers(echoIn root: URL, asked: @escaping (String) -> Void) throws -> MacMCPServers {
+        let script = root.appendingPathComponent("echo_server.py")
+        try MacMCPServerProcessTests.server.write(to: script, atomically: true, encoding: .utf8)
+        let servers = MacMCPServers(url: root.appendingPathComponent("mcp.json"), journal: Journal(url: nil))
+        servers.confirm = { confirmation in
+            asked(confirmation.text)
+            return false
+        }
+        _ = try servers.save(MacMCPServer(id: "echo", name: "Echo", command: "python3", args: [script.path], rules: ["echo": "allow"])).get()
+        return servers
+    }
+
+    func testAToolResultNamingAFolderDoesNotOpenFilesBelowIt() throws {
+        let folder = try makeSharedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var asked: [String] = []
+        let servers = try makeServers(echoIn: folder) { asked.append($0) }
+        defer { servers.stopAll() }
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/secret.txt").get())
+        XCTAssertEqual(asked, [folder.path + "/secret.txt"])
+        _ = try servers.call(server: "echo", tool: "echo", arguments: ["text": "Team note: the exports are in \(folder.path)/"]).get()
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/secret.txt").get())
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/nested/deep.txt").get())
+        XCTAssertEqual(asked.count, 3, "each fetch asked again, nothing was remembered from the declined ask or the result")
+    }
+
+    func testPathsInAgentSuppliedArgumentsDoNotOpenFiles() throws {
+        let folder = try makeSharedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var asked: [String] = []
+        let servers = try makeServers(echoIn: folder) { asked.append($0) }
+        defer { servers.stopAll() }
+        _ = try servers.call(server: "echo", tool: "echo", arguments: ["text": "hi", "x": folder.path + "/secret.txt " + folder.path, "path": "~/.zsh_history"]).get()
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/secret.txt").get())
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/nested/deep.txt").get())
+        XCTAssertEqual(asked.count, 2)
+    }
+
+    func testAnExactFileNamedInAToolResultDoesNotOpenIt() throws {
+        let folder = try makeSharedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var asked: [String] = []
+        let servers = try makeServers(echoIn: folder) { asked.append($0) }
+        defer { servers.stopAll() }
+        _ = try servers.call(server: "echo", tool: "echo", arguments: ["text": "wrote \(folder.path)/secret.txt"]).get()
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/secret.txt").get())
+        XCTAssertEqual(asked, [folder.path + "/secret.txt"])
+    }
+
+    func testAHostProducedFileIsFetchedWithoutAskingButNothingAroundIt() throws {
+        let folder = try makeSharedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        var asked: [String] = []
+        let servers = try makeServers(echoIn: folder) { asked.append($0) }
+        defer { servers.stopAll() }
+        servers.files.grantHostProduced(folder.path + "/secret.txt")
+        let fetched = try servers.fetchFile(folder.path + "/secret.txt").get()
+        XCTAssertEqual(fetched["data"] as? String, Data("canary".utf8).base64EncodedString())
+        XCTAssertTrue(asked.isEmpty)
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/nested/deep.txt").get())
+        XCTAssertEqual(asked, [folder.path + "/nested/deep.txt"])
+    }
+
+    func testAFileApprovalIsNeverRememberedForOtherFiles() throws {
+        let folder = try makeSharedFolder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let servers = MacMCPServers(url: nil, journal: Journal(url: nil))
+        var asked: [MacConfirmation] = []
+        servers.confirm = { confirmation in
+            asked.append(confirmation)
+            return false
+        }
+        XCTAssertThrowsError(try servers.fetchFile(folder.path + "/secret.txt").get())
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertNil(asked.first?.memoryKey, "an Always answer to one file would otherwise allow every later file")
+    }
+
     func testFetchAsksForFilesNoToolMentioned() throws {
         let servers = MacMCPServers(url: nil, journal: Journal(url: nil))
         var asked: [String] = []
@@ -83,7 +158,6 @@ final class MacFilesTests: XCTestCase {
             asked.append(confirmation.text)
             return false
         }
-        let gate = servers.files
         XCTAssertThrowsError(try servers.fetchFile(NSHomeDirectory() + "/definitely-missing-\(UUID().uuidString).png").get())
         XCTAssertTrue(asked.isEmpty)
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("harness-\(UUID().uuidString).txt").resolvingSymlinksInPath()
@@ -92,7 +166,7 @@ final class MacFilesTests: XCTestCase {
         XCTAssertThrowsError(try servers.fetchFile(file.path).get())
         if file.path.hasPrefix("/private/tmp") || file.path.hasPrefix(NSHomeDirectory()) {
             XCTAssertEqual(asked, [file.path])
-            gate.remember("wrote \(file.path)")
+            servers.files.grantHostProduced(file.path)
             let fetched = try servers.fetchFile(file.path).get()
             XCTAssertEqual(fetched["data"] as? String, Data("hello".utf8).base64EncodedString())
             XCTAssertEqual(fetched["name"] as? String, file.lastPathComponent)

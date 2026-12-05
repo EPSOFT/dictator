@@ -16,45 +16,25 @@ public final class MacFileGate {
         self.now = now
     }
 
-    public func remember(_ text: String) {
-        let paths = MacFileGate.paths(in: text, home: home).filter { !MacFileGate.tooBroad($0, home: home) }
-        guard !paths.isEmpty else { return }
+    public func grantHostProduced(_ path: String) {
+        let granted = MacFileGate.normalizedResolved(path, home: home)
+        guard granted.hasPrefix("/") else { return }
         lock.lock()
         let date = now()
-        for path in paths {
-            seen[path] = date
-        }
+        seen[granted] = date
         seen = seen.filter { date.timeIntervalSince($0.value) < MacFileGate.memory }
         lock.unlock()
     }
 
-    public func wasMentioned(_ path: String) -> Bool {
+    public func isGranted(_ resolvedPath: String) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        let date = now()
-        var candidate = MacFileGate.normalize(path, home: home)
-        while !candidate.isEmpty {
-            if let mentioned = seen[candidate], date.timeIntervalSince(mentioned) < MacFileGate.memory {
-                return true
-            }
-            guard let slash = candidate.lastIndex(of: "/") else {
-                break
-            }
-            candidate.removeSubrange(slash...)
-        }
-        return false
+        guard let granted = seen[resolvedPath] else { return false }
+        return now().timeIntervalSince(granted) < MacFileGate.memory
     }
 
-    static func tooBroad(_ path: String, home: String) -> Bool {
-        if ["/", home, "/Users", "/tmp", "/private/tmp", "/Volumes"].contains(path) {
-            return true
-        }
-        for root in ["/Users/", "/Volumes/"] where path.hasPrefix(root) {
-            if !path.dropFirst(root.count).contains("/") {
-                return true
-            }
-        }
-        return false
+    static func normalizedResolved(_ path: String, home: String) -> String {
+        return URL(fileURLWithPath: normalize(path, home: home)).resolvingSymlinksInPath().path
     }
 
     static func normalize(_ path: String, home: String) -> String {
@@ -63,17 +43,6 @@ public final class MacFileGate {
             value = home + String(value.dropFirst())
         }
         return (value as NSString).standardizingPath
-    }
-
-    static func paths(in text: String, home: String) -> [String] {
-        guard let pattern = try? NSRegularExpression(pattern: "(?:~|" + NSRegularExpression.escapedPattern(for: home) + #"|/Users|/tmp|/private/tmp|/Volumes)/[^\s"'`<>|,;:)\]}]+"#) else {
-            return []
-        }
-        let unescaped = text.replacingOccurrences(of: "\\/", with: "/")
-        let range = NSRange(unescaped.startIndex..., in: unescaped)
-        return pattern.matches(in: unescaped, range: range).compactMap { match in
-            Range(match.range, in: unescaped).map { normalize(String(unescaped[$0]).trimmingCharacters(in: CharacterSet(charactersIn: ".")), home: home) }
-        }
     }
 
     public func check(_ path: String) -> Result<URL, HarnessFailure> {
@@ -101,6 +70,19 @@ public final class MacFileGate {
             return .failure(HarnessFailure("files are at most 40 MB"))
         }
         return .success(URL(fileURLWithPath: resolved))
+    }
+
+    public static func readWithoutFollowingLinks(_ url: URL) -> Data? {
+        let descriptor = open(url.path, O_RDONLY | O_NOFOLLOW)
+        guard descriptor >= 0 else {
+            return nil
+        }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        let data = handle.readData(ofLength: MacFileGate.sizeLimit + 1)
+        guard data.count <= MacFileGate.sizeLimit else {
+            return nil
+        }
+        return data
     }
 
     public static func mimeType(_ url: URL) -> String {

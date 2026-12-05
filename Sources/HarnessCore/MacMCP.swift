@@ -1004,10 +1004,6 @@ public final class MacMCPServers {
                 result = ("Opened. Xcode is still loading the project; the other Xcode tools work now.", false)
             }
             let text = result.text.count > 60000 ? String(result.text.prefix(60000)) + "\n[truncated]" : result.text
-            if !result.isError {
-                files.remember(summary)
-                files.remember(text)
-            }
             return result.isError ? .failure(HarnessFailure(text.isEmpty ? "\(tool) failed" : text)) : .success(text)
         } catch {
             return .failure((error as? HarnessFailure) ?? HarnessFailure(error))
@@ -1083,13 +1079,13 @@ public final class MacMCPServers {
         case let .success(value):
             url = value
         }
-        if !files.wasMentioned(url.path) && !files.wasMentioned(path) {
-            guard confirm(MacConfirmation(script: "macfile", title: CoreL10n.tr("macMCP.give.the.agent.a.file.from.your.mac"), text: url.path)) else {
+        if !files.isGranted(url.path) {
+            guard confirm(MacConfirmation(script: "macfile", title: CoreL10n.tr("macMCP.give.the.agent.a.file.from.your.mac"), text: url.path, remembers: false)) else {
                 journal.log("mcp", "fetching \(url.lastPathComponent) from the Mac declined")
                 return .failure(HarnessFailure("the user declined sharing \(url.path)"))
             }
         }
-        guard let data = try? Data(contentsOf: url) else {
+        guard case let .success(recheckedURL) = files.check(url.path), recheckedURL.path == url.path, let data = MacFileGate.readWithoutFollowingLinks(url) else {
             return .failure(HarnessFailure("couldn't read \(url.path)"))
         }
         journal.log("mcp", "copied \(url.lastPathComponent) (\(data.count) bytes) from the Mac to the VM")
