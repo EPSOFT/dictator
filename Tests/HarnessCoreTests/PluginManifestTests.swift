@@ -40,6 +40,19 @@ final class PluginManifestTests: XCTestCase {
         XCTAssertNil(manifest.integration)
     }
 
+    func testACommandWithQuotedArgumentsSurvivesExportAndImport() throws {
+        func command(_ line: String) throws -> [String] {
+            return try PluginManifest.parse("---\nid: tool\nname: Tool\nkind: mcp\ncommand: \(line)\n---\nRun it.").get().command
+        }
+        XCTAssertEqual(try command(#""/Applications/My Tool/server" --root "/Users/me/My Docs""#), ["/Applications/My Tool/server", "--root", "/Users/me/My Docs"], "the quotes belong to the first and the last argument, not to the line")
+        XCTAssertEqual(try command(#""npx -y some-mcp-server""#), ["npx", "-y", "some-mcp-server"], "a whole line in quotes is still read as the line")
+        XCTAssertEqual(try command(#"'uvx "blender mcp"'"#), ["uvx", "blender mcp"])
+        for arguments in [["/Applications/My Tool/server"], ["/Applications/My Tool/server", "--root", "/Users/me/My Docs"], ["uvx", "blender mcp", "--port", "1"], ["npx", "-y", "server"]] {
+            let manifest = PluginManifest(id: "tool", name: "Tool", summary: "", kind: .mcp, command: arguments, guide: "Run it.")
+            XCTAssertEqual(try PluginManifest.parse(manifest.markdown).get().command, arguments, "exported as: \(manifest.markdown.components(separatedBy: "\n").first { $0.hasPrefix("command:") } ?? "")")
+        }
+    }
+
     func testRejectsBrokenFiles() {
         XCTAssertThrowsError(try PluginManifest.parse("# no front matter").get())
         XCTAssertThrowsError(try PluginManifest.parse("---\nid: Bad Id\nname: x\n---\nguide").get())

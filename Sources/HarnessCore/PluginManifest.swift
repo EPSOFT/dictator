@@ -67,7 +67,8 @@ public struct PluginManifest: Equatable {
                 return .failure(HarnessFailure("front matter line \"\(trimmed)\" needs key: value"))
             }
             let key = item[..<colon].trimmingCharacters(in: .whitespaces)
-            let value = unquote(item[item.index(after: colon)...].trimmingCharacters(in: .whitespaces))
+            let written = item[item.index(after: colon)...].trimmingCharacters(in: .whitespaces)
+            let value = !indented && key == "command" ? unquoteCommand(written) : unquote(written)
             if indented, section == "secrets" {
                 secrets.append(HarnessIntegration.Secret(name: key, reason: value))
             } else if indented, section == "commands" {
@@ -123,7 +124,8 @@ public struct PluginManifest: Equatable {
             lines.append("kind: \(kind.rawValue)")
         }
         if !command.isEmpty {
-            lines.append("command: \(command.map { $0.contains(" ") ? "\"\($0)\"" : $0 }.joined(separator: " "))")
+            let line = command.map { $0.contains(" ") ? "\"\($0)\"" : $0 }.joined(separator: " ")
+            lines.append("command: \(PluginManifest.unquoteCommand(line) == line ? line : "'\(line)'")")
         }
         if !secrets.isEmpty {
             lines.append("secrets:")
@@ -184,6 +186,13 @@ public struct PluginManifest: Equatable {
             return String(value.dropFirst().dropLast())
         }
         return value
+    }
+
+    static func unquoteCommand(_ value: String) -> String {
+        if let quote = value.first, value.dropFirst().dropLast().contains(quote) {
+            return value
+        }
+        return unquote(value)
     }
 
     public static func split(_ line: String) -> [String] {
