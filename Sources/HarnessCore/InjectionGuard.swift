@@ -979,7 +979,7 @@ public final class InjectionGuard: @unchecked Sendable {
         if service == "telegram", tool.hasPrefix("addon_") {
             return tool == "addon_capabilities"
         }
-        if service == "telegram", LockdownPolicy.screenChanges.contains(tool) {
+        if service == "telegram", LockdownPolicy.screenChanges.contains(tool) || LockdownPolicy.shortcutChanges.contains(tool) {
             return false
         }
         guard let allowed = othersAllowed[service] else {
@@ -1025,7 +1025,7 @@ public final class InjectionGuard: @unchecked Sendable {
         "tasks": ["create_hook", "update_hook", "watch_chat", "schedule_task", "set_timer", "update_automation", "mission_create", "mission_update", "create_agent", "update_agent", "add_agent_to_chat", "create_group", "update_group", "start_background_task", "delegate_to_agent"],
         "harness": ["add_vm_server", "install_packages", "set_internet", "set_model", "set_vm_resources", "remove_mac_server", "remove_vm_server", "set_mac_server_enabled", "block_chat", DesignTools.changeDesign],
         "plugins": ["install_plugin", "connect", "create_plugin"],
-        "telegram": ["addon_rollback", "addon_set_enabled", "addon_remove", "addon_request_permission"],
+        "telegram": ["addon_rollback", "addon_set_enabled", "addon_remove", "addon_request_permission", "save_shortcut", "pin_shortcut", "run_shortcut"],
     ]
 
     public static let builtinAliases = ["cronjob": "cronjob_manage", "process": "process_manage", "todo": "todo_list", "todos": "todo_list"]
