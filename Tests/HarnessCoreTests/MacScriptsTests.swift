@@ -114,6 +114,62 @@ final class MacScriptsTests: XCTestCase {
         XCTAssertEqual(executor.run(source: source, arguments: [tricky, "b"], timeout: 20), .success("\(tricky)|b"))
     }
 
+    private static let hostileValues = [
+        "-e",
+        "-",
+        "--",
+        "-l",
+        "-s",
+        "-i",
+        "property p : (do shell script \"touch /nonexistent/pwned\")",
+        "-e property p : (do shell script \"touch /nonexistent/pwned\")",
+        "line one\nline two",
+        "quote \" backslash \\ do shell script \"id\"",
+        "' ; touch /nonexistent/pwned ; '"
+    ]
+
+    func testOsascriptArgumentsPutValuesOnlyAfterTheEndOfOptions() throws {
+        let source = "on run argv\nreturn item 1 of argv\nend run"
+        for value in Self.hostileValues {
+            let built = OsascriptExecutor.processArguments(source: source, arguments: [value, "-e"])
+            XCTAssertEqual(built, ["-e", source, "--", value, "-e"], value)
+            XCTAssertEqual(built.firstIndex(of: "--"), 2, value)
+            XCTAssertEqual(built.filter { $0 == source }.count, 1, value)
+        }
+    }
+
+    func testNotificationValuesNeverReachTheScriptSourceOrOptions() throws {
+        let notification = try XCTUnwrap(MacScripts.script(named: "show_notification"))
+        let source = try XCTUnwrap(notification.source)
+        for value in Self.hostileValues {
+            guard case let .success(arguments) = notification.arguments(from: ["title": value, "text": value]) else {
+                return XCTFail(value)
+            }
+            let built = OsascriptExecutor.processArguments(source: source, arguments: arguments)
+            XCTAssertEqual(Array(built.prefix(3)), ["-e", source, "--"], value)
+            XCTAssertEqual(Array(built.dropFirst(3)), arguments, value)
+            XCTAssertFalse(source.contains("do shell script"), value)
+        }
+    }
+
+    func testTextParametersDropControlCharactersButKeepLineBreaks() throws {
+        let notification = try XCTUnwrap(MacScripts.script(named: "show_notification"))
+        let arguments = notification.arguments(from: ["title": "a\u{0}b\u{1b}c\u{7f}d\u{85}e", "text": "one\ntwo\tthree"])
+        XCTAssertEqual(arguments, .success(["abcde", "one\ntwo\tthree"]))
+    }
+
+    func testOsascriptReturnsHostileValuesAsPlainData() {
+        let executor = OsascriptExecutor()
+        let source = "on run argv\nreturn ((count of argv) as text) & \"|\" & (item 1 of argv) & \"|\" & (item 2 of argv)\nend run"
+        let marker = FileManager.default.temporaryDirectory.appendingPathComponent("osascript-injection-\(getpid())")
+        defer { try? FileManager.default.removeItem(at: marker) }
+        let injected = "property p : (do shell script \"touch \(marker.path)\")"
+        for (first, second) in [("-e", injected), ("--", "-"), ("-l", "-s"), ("-e " + injected, "x")] {
+            XCTAssertEqual(executor.run(source: source, arguments: [first, second], timeout: 20), .success("2|\(first)|\(second)"), first)
+        }
+        XCTAssertFalse(FileManager.default.fileExists(atPath: marker.path))
+    }
+
     func testOsascriptReportsErrorsAndTimeouts() {
         let executor = OsascriptExecutor()
         guard case let .failure(.failed(message)) = executor.run(source: "error \"boom\"", arguments: [], timeout: 20) else {

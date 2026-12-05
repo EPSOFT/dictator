@@ -23,6 +23,15 @@ public struct MacScriptParameter {
         }
     }
 
+    static func withoutControlCharacters(_ text: String) -> String {
+        let kept = text.unicodeScalars.filter { scalar in
+            scalar == "\n" || scalar == "\t" || !(scalar.value < 0x20 || (0x7f ... 0x9f).contains(scalar.value))
+        }
+        var scalars = String.UnicodeScalarView()
+        scalars.append(contentsOf: kept)
+        return String(scalars)
+    }
+
     func value(from params: [String: Any]) -> Result<String, MacScriptError> {
         let raw = params[name]
         if raw == nil || raw is NSNull || (raw as? String)?.isEmpty == true {
@@ -32,7 +41,7 @@ public struct MacScriptParameter {
         case let .text(maxLength):
             guard let text = raw as? String else { return .failure(.invalid("\(name) must be text")) }
             guard text.count <= maxLength else { return .failure(.invalid("\(name) is longer than \(maxLength) characters")) }
-            return .success(text)
+            return .success(MacScriptParameter.withoutControlCharacters(text))
         case let .integer(range):
             let number = (raw as? Int) ?? (raw as? String).flatMap { Int($0) }
             guard let number, range.contains(number) else {
@@ -292,10 +301,16 @@ public struct OsascriptExecutor: MacScriptExecutor {
     public init() {
     }
 
+    static let endOfOptions = "--"
+
+    static func processArguments(source: String, arguments: [String]) -> [String] {
+        return ["-e", source, endOfOptions] + arguments
+    }
+
     public func run(source: String, arguments: [String], timeout: TimeInterval) -> Result<String, MacScriptError> {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-        process.arguments = ["-e", source] + arguments
+        process.arguments = Self.processArguments(source: source, arguments: arguments)
         let output = Pipe()
         let errors = Pipe()
         process.standardOutput = output
