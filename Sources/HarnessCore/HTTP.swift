@@ -6,6 +6,7 @@ public struct HTTPRequest {
     public var headers: [(String, String)]
     public var body: Data
     public var privileged = false
+    public var origin: EgressProcess?
 
     public init(method: String, target: String, headers: [(String, String)], body: Data) {
         self.method = method
@@ -120,6 +121,24 @@ public final class HTTPRequestReader {
         var request = HTTPRequest(method: String(requestLine[0]), target: String(requestLine[1]), headers: headers, body: Data())
         request.body = try readBody(request.header, untilClose: false)
         return request
+    }
+
+    public func readPrefixedLine(prefix: String, limit: Int = 1024) throws -> String? {
+        let marker = Array(prefix.utf8)
+        while buffer.count < marker.count {
+            guard zip(buffer, marker).allSatisfy({ $0 == $1 }), pull() else {
+                return nil
+            }
+        }
+        guard buffer.starts(with: marker) else {
+            return nil
+        }
+        guard let end = try fill(until: { $0.firstIndex(of: 10).map { $0 ..< $0 + 1 } }, limit: limit) else {
+            throw HTTPParseError.malformed("origin line not finished")
+        }
+        let line = String(bytes: buffer[buffer.startIndex + marker.count ..< end.lowerBound], encoding: .utf8) ?? ""
+        buffer.removeFirst(end.upperBound - buffer.startIndex)
+        return line
     }
 
     public func readResponse() throws -> HTTPResponse {

@@ -774,6 +774,7 @@ if __name__ == "__main__":
         printf 'kernel.yama.ptrace_scope = 1\\n' > /etc/sysctl.d/99-harness-ptrace.conf
         sysctl -q -w kernel.yama.ptrace_scope=1 >/dev/null 2>&1 || echo "guardian: couldn't restrict ptrace" | /usr/local/bin/harness-log
         \(resolverScript)
+        \(CallerBridge.bootScript)
         rm -f /run/harness-guardian.ready
         systemctl daemon-reload
         \(resolverStart)

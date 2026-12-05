@@ -356,12 +356,18 @@ public final class AgentLink {
             if chats.count == 1 {
                 return ActiveCaller(session: nil, chat: chats.first)
             }
+            if let hook = candidates.first(where: { InjectionGuard.triggeredByOthers($0.session) }) {
+                return ActiveCaller(session: hook.session, chat: hook.chat)
+            }
             if candidates.contains(where: { CustomAgents.groupChat(forSession: $0.session) != nil }) {
                 return ActiveCaller(ambiguous: true)
             }
             return ActiveCaller(session: last, chat: last.map(deliver))
         }
         let scope = ToolCallScope.current
+        if let pinned = scope?.pinned {
+            return ActiveCaller(session: pinned, chat: deliver(pinned), exact: true)
+        }
         if let chosen = scope?.key(identity) {
             guard let found = named(chosen) else {
                 return ActiveCaller()

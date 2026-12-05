@@ -6,12 +6,14 @@ final class ToolCallScope {
     private static var issued = 0
 
     let id: Int
+    let pinned: String?
     private var chosen: [String: String] = [:]
     private var exact: Set<String> = []
     private var unattributed: [String: (keys: [String], last: String?, orphaned: Bool)] = [:]
     private var endings: [() -> Void] = []
 
-    private init() {
+    private init(pinned: String?) {
+        self.pinned = pinned
         ToolCallScope.lock.lock()
         ToolCallScope.issued += 1
         id = ToolCallScope.issued
@@ -22,10 +24,10 @@ final class ToolCallScope {
         return Thread.current.threadDictionary[threadKey] as? ToolCallScope
     }
 
-    static func run<Value>(_ body: () throws -> Value) rethrows -> Value {
+    static func run<Value>(pinned: String? = nil, _ body: () throws -> Value) rethrows -> Value {
         let dictionary = Thread.current.threadDictionary
         let outer = dictionary[threadKey]
-        let scope = ToolCallScope()
+        let scope = ToolCallScope(pinned: pinned ?? (outer as? ToolCallScope)?.pinned)
         dictionary[threadKey] = scope
         defer {
             scope.endings.forEach { $0() }
