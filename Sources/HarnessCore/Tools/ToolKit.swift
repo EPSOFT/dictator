@@ -194,7 +194,7 @@ public final class ToolRouter {
         }
         return (fallback, fallback == InjectionGuard.unattributed ? nil : fallback)
     }
-    public static let hostOnlyParameters: Set<String> = [InjectionGuard.taintedParameter, InjectionGuard.saidParameter, InjectionGuard.sourceParameter, "_host", RedirectGates.parameter]
+    public static let hostOnlyParameters: Set<String> = [InjectionGuard.taintedParameter, InjectionGuard.saidParameter, InjectionGuard.sourceParameter, InjectionGuard.hostRunParameter, "_host", RedirectGates.parameter]
 
     public init() {}
 
@@ -225,7 +225,8 @@ public final class ToolRouter {
         }
         let started = Date()
         guard let guardian, !fromUser else {
-            let reply = handler.call(tool, body: ToolRouter.marked(ToolSchemas.fit(body, tool: tool, in: spec), [:]))
+            let trusted: [String: Any] = InjectionGuard.needsHostTrust(service: service, tool: tool) ? [InjectionGuard.hostRunParameter: ClaudeCodeTrust.owner.rawValue] : [:]
+            let reply = handler.call(tool, body: ToolRouter.marked(ToolSchemas.fit(body, tool: tool, in: spec), trusted))
             onCall?(service, tool, Date().timeIntervalSince(started), reply)
             return reply
         }
@@ -243,6 +244,8 @@ public final class ToolRouter {
             extra = guardian.telegramMarks(session: session)
         } else if service == "memory" {
             extra[InjectionGuard.sourceParameter] = guardian.source(session: session)
+        } else if InjectionGuard.needsHostTrust(service: service, tool: tool) {
+            extra[InjectionGuard.hostRunParameter] = guardian.hostRunTrust(sessions: [session] + (caller.exact ? [] : busy)).rawValue
         }
         var redirectGate: String?
         if service == "web", tool == "web_fetch" || tool == "web_download", session == InjectionGuard.unattributed || guardian.isTainted(session) {

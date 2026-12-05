@@ -114,6 +114,9 @@
 "chatTimers.due.at.telegram.wasn.t.open.then" = "%1$@\n\n(Время: %2$@; Telegram тогда был закрыт.)";
 "claudeCode.in" = "В %1$@\n\n";
 "claudeCode.run.claude.code.on.this.mac" = "Запустить Claude Code на этом Mac?";
+"claudeCode.shell.off" = "В этой задаче Claude Code только изменит файлы. Выполнять команды оболочки он не сможет.";
+"claudeCode.shell.on" = "В этой задаче Claude Code может выполнять команды оболочки на этом Mac, а не только изменять файлы.";
+"claudeCode.task.too.long" = "Эта задача слишком длинная, чтобы пользователь мог просмотреть её перед запуском. Дайте более короткую.";
 "clientServer.Goals.goal.cleared" = "Цель удалена: %1$@";
 "clientServer.Goals.goal.resumed" = "Цель возобновлена: %1$@";
 "clientServer.Goals.goals.aren.t.available.in.this.version.of" = "Цели недоступны в этой версии Dictator.";

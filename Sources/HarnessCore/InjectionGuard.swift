@@ -89,6 +89,7 @@ public final class InjectionGuard: @unchecked Sendable {
     public static let taintedParameter = "_tainted"
     public static let saidParameter = "_said"
     public static let sourceParameter = "_source"
+    public static let hostRunParameter = "_hostrun"
     public static let fenceField = "fence"
 
     public static let unattributed = "unattributed-call"
@@ -987,6 +988,38 @@ public final class InjectionGuard: @unchecked Sendable {
         return allowed.map { $0.contains(tool) } ?? true
     }
 
+    public static let hostRunningTools: [String: Set<String>] = [
+        "macmcp": ["claude_code"],
+    ]
+
+    public static func runsOnHost(service: String, tool: String) -> Bool {
+        return hostRunningTools[service]?.contains(tool) ?? false
+    }
+
+    public static let hostTrustTools: [String: Set<String>] = [
+        "macmcp": ["claude_code", "call_mac_tool"],
+    ]
+
+    public static func needsHostTrust(service: String, tool: String) -> Bool {
+        return hostTrustTools[service]?.contains(tool) ?? false
+    }
+
+    public func hostRunTrust(sessions: [String]) -> ClaudeCodeTrust {
+        let found = sessions.map { hostRunTrust(session: $0) }
+        if found.isEmpty || found.contains(.filesOnly) {
+            return .filesOnly
+        }
+        return found.contains(.asked) ? .asked : .owner
+    }
+
+    public func hostRunTrust(session: String?) -> ClaudeCodeTrust {
+        guard let session, session != InjectionGuard.unattributed else {
+            return .filesOnly
+        }
+        let seen = exposure(session)
+        return isTainted(session) || seen?.readOutside == true || seen?.untrusted == true ? .asked : .owner
+    }
+
     public static let persistingTools: [String: Set<String>] = [
         "memory": ["remember", "update_memory", "forget"],
         "tasks": ["create_hook", "update_hook", "watch_chat", "schedule_task", "set_timer", "update_automation", "mission_create", "mission_update", "create_agent", "update_agent", "add_agent_to_chat", "create_group", "update_group", "start_background_task", "delegate_to_agent"],
@@ -1567,6 +1600,10 @@ public final class InjectionGuard: @unchecked Sendable {
             return .fail("This answer goes into a chat other people read, so only reading that chat, its attached images and the web is allowed here; \(service)/\(tool) is turned off. Answer without it.")
         }
         noteCommandRead(session, "\(service)/\(tool)", public: InjectionGuard.commandPublicTools[service]?.contains(tool) ?? false)
+        if InjectionGuard.runsOnHost(service: service, tool: tool), hostRunTrust(session: session) != .owner, let session, unattended(session) {
+            log("\(session) is an evaluation chat, so \(service)/\(tool) was refused without asking")
+            return .fail("\(service)/\(tool) runs programs on the user's Mac and isn't available in this conversation.")
+        }
         let persisting = InjectionGuard.persistingTools[service]?.contains(tool) ?? false
         guard let session, session == InjectionGuard.unattributed || isTainted(session) || (persisting && exposure(session)?.readOutside == true) else {
             if persisting, let session {

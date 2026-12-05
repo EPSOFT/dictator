@@ -951,7 +951,7 @@ public final class MacMCPServers {
         }
     }
 
-    public func call(server id: String, tool: String, arguments: [String: Any]) -> Result<String, HarnessFailure> {
+    public func call(server id: String, tool: String, arguments: [String: Any], askAllowed: Bool = false) -> Result<String, HarnessFailure> {
         var arguments = arguments
         arguments.removeValue(forKey: MacControl.agentArgument)
         guard let server = find(id) else {
@@ -980,8 +980,9 @@ public final class MacMCPServers {
             journal.log("mcp", "Accessibility is on for Dictator")
         }
         let summary = (try? JSONSerialization.data(withJSONObject: arguments, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? "{}"
-        if rule == "confirm" {
-            guard confirm(MacConfirmation(script: "mcp:\(server.id).\(tool)", title: "\(server.name): \(tool)", text: summary)) else {
+        let declaredReadOnly = cachedTools(server.id)?.first { $0.name == tool }?.readOnly ?? false
+        if rule == "confirm" || (askAllowed && !declaredReadOnly) {
+            guard confirm(MacConfirmation(script: "mcp:\(server.id).\(tool)", title: "\(server.name): \(tool)", text: summary, remembers: !askAllowed)) else {
                 journal.log("mcp", "\(server.id).\(tool) declined")
                 return .failure(HarnessFailure("the user declined \(server.name) → \(tool)"))
             }

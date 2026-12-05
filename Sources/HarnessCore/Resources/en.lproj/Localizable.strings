@@ -114,6 +114,9 @@
 "chatTimers.due.at.telegram.wasn.t.open.then" = "%1$@\n\n(Due at %2$@; Telegram wasn't open then.)";
 "claudeCode.in" = "In %1$@\n\n";
 "claudeCode.run.claude.code.on.this.mac" = "Run Claude Code on this Mac?";
+"claudeCode.shell.off" = "In this task Claude Code will only edit files. It can't run shell commands.";
+"claudeCode.shell.on" = "In this task Claude Code can run shell commands on this Mac, not just edit files.";
+"claudeCode.task.too.long" = "This task is too long for the user to review before it runs. Give a shorter one.";
 "clientServer.Goals.goal.cleared" = "Goal cleared: %1$@";
 "clientServer.Goals.goal.resumed" = "Goal resumed: %1$@";
 "clientServer.Goals.goals.aren.t.available.in.this.version.of" = "Goals aren't available in this version of Dictator.";

@@ -484,6 +484,10 @@ final class MacMCPToolHandler: ToolHandler {
         self.calendar = calendar
     }
 
+    static func hostTrust(_ arguments: ToolArguments) -> ClaudeCodeTrust {
+        return arguments.optionalString(InjectionGuard.hostRunParameter).flatMap(ClaudeCodeTrust.init(rawValue:)) ?? .filesOnly
+    }
+
     private func waitReporting(_ job: MacRenderer.Job) -> MacRenderer.Job {
         let renderer = servers.renderer
         let stop = ToolProgress.poll(MacRenderer.progressTools) { renderer.progress(job.id) }
@@ -529,7 +533,7 @@ final class MacMCPToolHandler: ToolHandler {
             if server == GoogleCalendarTools.serverID {
                 return calendar()?.call(name, ToolArguments(input)) ?? .fail("Open Dictator → Plugins → Calendar → Connect.")
             }
-            switch servers.call(server: server, tool: name, arguments: input) {
+            switch servers.call(server: server, tool: name, arguments: input, askAllowed: MacMCPToolHandler.hostTrust(arguments).forcesAsking) {
             case let .success(text):
                 return .ok(text)
             case let .failure(error):
@@ -553,7 +557,7 @@ final class MacMCPToolHandler: ToolHandler {
         case "claude_code":
             let runner = servers.claudeCode
             ToolProgress.report(ClaudeCodeRunner.progressTools, ToolProgressUpdate(text: CoreL10n.tr("plugin.mac.starting"), title: ClaudeCodeRunner.progressTitle))
-            switch runner.start(task: arguments.string("task"), folder: arguments.string("folder"), session: arguments.optionalString("session")) {
+            switch runner.start(task: arguments.string("task"), folder: arguments.string("folder"), session: arguments.optionalString("session"), trust: MacMCPToolHandler.hostTrust(arguments)) {
             case let .success(job):
                 return .ok(runner.result(runner.wait(job.id) ?? job))
             case let .failure(error):

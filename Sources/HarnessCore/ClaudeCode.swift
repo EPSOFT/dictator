@@ -10,6 +10,23 @@ public struct ClaudeCodeSettings: Codable, Equatable {
     public init() {}
 }
 
+public enum ClaudeCodeTrust: String {
+    case owner
+    case asked
+    case filesOnly
+
+    public static let taskLimit = 2000
+    public static let promptLimit = 2900
+
+    public var forcesAsking: Bool {
+        return self != .owner
+    }
+
+    public var allowsShell: Bool {
+        return self != .filesOnly
+    }
+}
+
 public struct ClaudeCodeStatus: Equatable {
     public var binary: String?
     public var version: String?
@@ -93,6 +110,18 @@ public final class ClaudeCodeRunner {
     static func normalized(_ path: String) -> String {
         let expanded = (path as NSString).expandingTildeInPath
         return URL(fileURLWithPath: expanded).standardizedFileURL.path
+    }
+
+    static func canonical(_ path: String) -> String {
+        let resolved = URL(fileURLWithPath: normalized(path)).resolvingSymlinksInPath()
+        if let real = (try? resolved.resourceValues(forKeys: [.canonicalPathKey]))?.canonicalPath {
+            return real
+        }
+        return resolved.path
+    }
+
+    static func sameFolder(_ first: String, _ second: String) -> Bool {
+        return canonical(first) == canonical(second)
     }
 
     public static var candidates: [String] {
@@ -181,9 +210,11 @@ public final class ClaudeCodeRunner {
         guard FileManager.default.fileExists(atPath: folder, isDirectory: &isDirectory), isDirectory.boolValue else {
             return .failure(HarnessFailure("\(folder) isn't a folder on the Mac"))
         }
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        let forbidden = ["/", home, "\(home)/Library", "\(home)/Desktop", "\(home)/Documents", "\(home)/Downloads", "/Applications", "/System", "/Users"]
-        guard !forbidden.contains(folder), !folder.hasPrefix("\(home)/Library/"), !folder.hasPrefix("/System/") else {
+        folder = ClaudeCodeRunner.canonical(folder)
+        let home = ClaudeCodeRunner.canonical(FileManager.default.homeDirectoryForCurrentUser.path)
+        let forbidden = ["/", home, "\(home)/Library", "\(home)/Desktop", "\(home)/Documents", "\(home)/Downloads", "/Applications", "/System", "/Users"].map { $0.lowercased() }
+        let lowered = folder.lowercased()
+        guard !forbidden.contains(lowered), !lowered.hasPrefix("\(home.lowercased())/library/"), !lowered.hasPrefix("/system/") else {
             return .failure(HarnessFailure("Claude Code works in a project folder, not \(folder); ask the user for the project's folder"))
         }
         return .success(folder)
@@ -191,10 +222,13 @@ public final class ClaudeCodeRunner {
 
     static let drainWait: TimeInterval = 5
 
-    public func start(task: String, folder requested: String, session: String?) -> Result<Job, HarnessFailure> {
+    public func start(task: String, folder requested: String, session: String?, trust: ClaudeCodeTrust = .owner) -> Result<Job, HarnessFailure> {
         let task = task.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !task.isEmpty else {
             return .failure(HarnessFailure("task is empty; describe what Claude Code should do"))
+        }
+        guard task.count <= ClaudeCodeTrust.taskLimit || !trust.forcesAsking else {
+            return .failure(HarnessFailure(CoreL10n.message("claudeCode.task.too.long")))
         }
         let settings = self.settings
         guard settings.enabled else {
@@ -211,8 +245,9 @@ public final class ClaudeCodeRunner {
         if let busy = running.first(where: { $0.folder == folder }) {
             return .failure(HarnessFailure("Claude Code is already working in this folder (job \(busy.id)); wait for it with claude_code_status or stop it"))
         }
+        let shell = settings.allowShell && trust.allowsShell
         var arguments = ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits"]
-        arguments += settings.allowShell ? ["--allowedTools", "Bash"] : ["--disallowedTools", "Bash"]
+        arguments += shell ? ["--allowedTools", "Bash"] : ["--disallowedTools", "Bash"]
         if !settings.model.isEmpty {
             arguments += ["--model", settings.model]
         }
@@ -222,15 +257,23 @@ public final class ClaudeCodeRunner {
         arguments += ["--append-system-prompt", "You are run by Dictator for the user's Telegram assistant, without a person watching. Stay inside \(folder). When you are done, end with a short plain summary: what you changed (files), and the build or test result if you ran one."]
         arguments += ["--", task]
 
-        let known = settings.folders.contains(folder)
-        if settings.askEachTask || !known {
-            let text = CoreL10n.tr("claudeCode.in", CoreL10n.argument(folder)) + ([binary] + arguments).map(MacCommandLine.argument).joined(separator: " ")
-            guard confirm(MacConfirmation(script: "claude-code", title: CoreL10n.tr("claudeCode.run.claude.code.on.this.mac"), text: text)) else {
+        let known = settings.folders.contains { ClaudeCodeRunner.sameFolder($0, folder) }
+        if settings.askEachTask || !known || trust.forcesAsking {
+            let text: String
+            if trust.forcesAsking {
+                text = CoreL10n.tr(shell ? "claudeCode.shell.on" : "claudeCode.shell.off") + "\n\n" + CoreL10n.tr("claudeCode.in", CoreL10n.argument(folder)) + task
+                guard text.count <= ClaudeCodeTrust.promptLimit else {
+                    return .failure(HarnessFailure(CoreL10n.message("claudeCode.task.too.long")))
+                }
+            } else {
+                text = CoreL10n.tr("claudeCode.in", CoreL10n.argument(folder)) + ([binary] + arguments).map(MacCommandLine.argument).joined(separator: " ")
+            }
+            guard confirm(MacConfirmation(script: "claude-code", title: CoreL10n.tr("claudeCode.run.claude.code.on.this.mac"), text: text, remembers: !trust.forcesAsking)) else {
                 journal.log("claude", "task declined by the user")
                 return .failure(HarnessFailure("the user declined running Claude Code"))
             }
-            if !known {
-                var updated = settings
+            if !known, !trust.forcesAsking {
+                var updated = self.settings
                 updated.folders.append(folder)
                 save(updated)
             }
