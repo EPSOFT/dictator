@@ -1,10 +1,11 @@
 import Foundation
+import IdentifiedEquatable
 import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
 
-public struct LocalAgentNetworkUsage: Equatable {
+public struct LocalAgentNetworkUsage: ValueEquatable {
     public let categories: [String: (received: Int64, sent: Int64)]
     public let since: Int32?
 
@@ -13,8 +14,8 @@ public struct LocalAgentNetworkUsage: Equatable {
         self.since = since
     }
 
-    public static func == (lhs: LocalAgentNetworkUsage, rhs: LocalAgentNetworkUsage) -> Bool {
-        return lhs.since == rhs.since && lhs.categories.mapValues { [$0.received, $0.sent] } == rhs.categories.mapValues { [$0.received, $0.sent] }
+    public func isValueEqual(to rhs: LocalAgentNetworkUsage) -> Bool {
+        return self.since == rhs.since && self.categories.mapValues { [$0.received, $0.sent] } == rhs.categories.mapValues { [$0.received, $0.sent] }
     }
 
     var json: [String: Any] {

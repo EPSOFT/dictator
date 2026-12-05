@@ -1,10 +1,11 @@
 import Foundation
+import IdentifiedEquatable
 import Localization
 import Postbox
 import SwiftSignalKit
 import TelegramCore
 
-public struct LocalAgentPersonalChannels: Equatable {
+public struct LocalAgentPersonalChannels: ValueEquatable {
     public let current: String?
     public let channels: [(chat: LocalAgentChat, subscribers: Int?)]
 
@@ -13,8 +14,8 @@ public struct LocalAgentPersonalChannels: Equatable {
         self.channels = channels
     }
 
-    public static func == (lhs: LocalAgentPersonalChannels, rhs: LocalAgentPersonalChannels) -> Bool {
-        return lhs.current == rhs.current && lhs.channels.map(\.chat) == rhs.channels.map(\.chat)
+    public func isValueEqual(to rhs: LocalAgentPersonalChannels) -> Bool {
+        return self.current == rhs.current && self.channels.map(\.chat) == rhs.channels.map(\.chat)
     }
 }
 

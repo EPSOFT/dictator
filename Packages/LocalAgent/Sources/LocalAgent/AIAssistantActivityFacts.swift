@@ -1,4 +1,5 @@
 import Foundation
+import IdentifiedEquatable
 
 public struct AIAssistantActivityFacts: Equatable {
     public let state: String?
@@ -37,7 +38,7 @@ public struct AIAssistantActivityFacts: Equatable {
         return ((try? JSONSerialization.jsonObject(with: Data(data.utf8))) as? [String: Any]).map(AIAssistantActivityFacts.init)
     }
 
-    private struct Key: Hashable {
+    private struct Key: Hashable, ValueEquatable {
         let data: String
 
         func hash(into hasher: inout Hasher) {
@@ -51,7 +52,8 @@ public struct AIAssistantActivityFacts: Equatable {
             }
         }
 
-        static func == (left: Key, right: Key) -> Bool {
+        func isValueEqual(to right: Key) -> Bool {
+            let left = self
             let same = left.data.utf8.withContiguousStorageIfAvailable { first in
                 right.data.utf8.withContiguousStorageIfAvailable { second -> Bool in
                     guard first.count == second.count else {

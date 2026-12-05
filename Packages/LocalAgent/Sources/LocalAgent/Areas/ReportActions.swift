@@ -1,4 +1,5 @@
 import Foundation
+import IdentifiedEquatable
 import Localization
 import Postbox
 import SwiftSignalKit
@@ -28,13 +29,13 @@ public enum LocalAgentReportSubject: Equatable {
     }
 }
 
-public enum LocalAgentReportStep: Equatable {
+public enum LocalAgentReportStep: ValueEquatable {
     case options(title: String, options: [(text: String, option: Data)])
     case comment(optional: Bool, option: Data)
     case reported
 
-    public static func == (lhs: LocalAgentReportStep, rhs: LocalAgentReportStep) -> Bool {
-        switch (lhs, rhs) {
+    public func isValueEqual(to rhs: LocalAgentReportStep) -> Bool {
+        switch (self, rhs) {
         case let (.options(lt, lo), .options(rt, ro)):
             return lt == rt && lo.map(\.text) == ro.map(\.text) && lo.map(\.option) == ro.map(\.option)
         case let (.comment(lo, ld), .comment(ro, rd)):

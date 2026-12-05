@@ -1,4 +1,5 @@
 import Foundation
+import IdentifiedEquatable
 import Localization
 
 public enum LocalAgentError: Error, Equatable {
@@ -46,7 +47,7 @@ public struct LocalAgentGroupResult: Equatable {
     }
 }
 
-public enum LocalAgentGroupEvent: Equatable {
+public enum LocalAgentGroupEvent: ValueEquatable {
     case transcript(String)
     case start(agent: Int, round: Int?, summary: Bool)
     case delta(agent: Int, text: String)
@@ -107,8 +108,8 @@ public enum LocalAgentGroupEvent: Equatable {
         }
     }
 
-    public static func == (lhs: LocalAgentGroupEvent, rhs: LocalAgentGroupEvent) -> Bool {
-        switch (lhs, rhs) {
+    public func isValueEqual(to rhs: LocalAgentGroupEvent) -> Bool {
+        switch (self, rhs) {
         case let (.transcript(a), .transcript(b)):
             return a == b
         case let (.start(a, x, p), .start(b, y, q)):

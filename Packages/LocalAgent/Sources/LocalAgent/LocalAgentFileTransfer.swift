@@ -1,7 +1,8 @@
 import Foundation
 import CommonCrypto
+import IdentifiedEquatable
 
-public final class LocalAgentPayload: Equatable {
+public final class LocalAgentPayload: ValueEquatable {
     public let count: Int
     private let reader: (UnsafeMutableRawPointer, Int, Int64) -> Int
 
@@ -23,8 +24,8 @@ public final class LocalAgentPayload: Equatable {
         self.reader = read
     }
 
-    public static func == (lhs: LocalAgentPayload, rhs: LocalAgentPayload) -> Bool {
-        return lhs === rhs
+    public func isValueEqual(to rhs: LocalAgentPayload) -> Bool {
+        return self === rhs
     }
 
     func chunks(size: Int, _ body: (UnsafeRawBufferPointer) -> Bool) -> Bool {
