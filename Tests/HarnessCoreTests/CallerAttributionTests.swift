@@ -386,4 +386,19 @@ print("ok")
         XCTAssertTrue(CallerBridge.script.contains("connection = Privileged(10)"), "decisions travel from a reserved vsock port")
         XCTAssertFalse(CallerBridge.script.contains("{{"))
     }
+
+    func testAnUnattributedCallIsRefusedWhileAnIncomingMessageMayStillBeAtWork() {
+        let guardian = InjectionGuard()
+        guardian.ask = { _ in true }
+        let body = Data(#"{"title":"hi","text":"there"}"#.utf8)
+        XCTAssertNil(guardian.check(session: InjectionGuard.unattributed, chat: nil, service: "mac", tool: "show_notification", body: body), "nothing tainted ever ran: the usual rules")
+        guardian.turnBegan("hook-1-5550001")
+        guardian.turnEnded("hook-1-5550001")
+        let refused = guardian.check(session: InjectionGuard.unattributed, chat: nil, service: "mac", tool: "show_notification", body: body)
+        XCTAssertEqual(refused?.body["ok"] as? Bool, false)
+        XCTAssertTrue((refused?.body["error"] as? String ?? "").contains("started by an incoming message"))
+        XCTAssertNotNil(guardian.check(session: InjectionGuard.unattributed, chat: nil, service: "tasks", tool: "create_hook", body: Data("{}".utf8)))
+        XCTAssertNil(guardian.check(session: InjectionGuard.unattributed, chat: nil, service: "tasks", tool: "list_hooks", body: Data("{}".utf8)), "reading stays open")
+        XCTAssertNil(guardian.check(session: "owner-chat", chat: "owner-chat", service: "mac", tool: "show_notification", body: body), "an attributed owner chat is unaffected")
+    }
 }

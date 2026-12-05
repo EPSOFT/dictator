@@ -1595,6 +1595,10 @@ public final class InjectionGuard: @unchecked Sendable {
             log("\(session ?? "?") was started by an incoming message, so \(service)/\(tool) was refused")
             return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
         }
+        if session == InjectionGuard.unattributed, !InjectionGuard.othersMayUse(service: service, tool: tool), taintedAnywhere() || outsideRecently() || latestWindow() != nil {
+            log("a call Dictator couldn't tie to a conversation came while an incoming message may still be at work, so \(service)/\(tool) was refused")
+            return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
+        }
         if isGuest(session), !InjectionGuard.publicMayUse(service: service, tool: tool) {
             log("\(session ?? "?") answers in a chat others read, so \(service)/\(tool) was refused")
             return .fail("This answer goes into a chat other people read, so only reading that chat, its attached images and the web is allowed here; \(service)/\(tool) is turned off. Answer without it.")
