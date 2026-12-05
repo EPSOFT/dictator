@@ -231,8 +231,15 @@ public struct LLMPolicy {
             rewrittenModel = requested
         }
         for key in ["max_tokens", "max_completion_tokens"] {
-            if let value = (object[key] as? NSNumber)?.intValue, value > maxTokens {
-                object[key] = maxTokens
+            guard let limit = object[key] else {
+                continue
+            }
+            if let value = (limit as? NSNumber)?.intValue {
+                if value > maxTokens {
+                    object[key] = maxTokens
+                }
+            } else {
+                object.removeValue(forKey: key)
             }
         }
         if object["max_tokens"] == nil && object["max_completion_tokens"] == nil {

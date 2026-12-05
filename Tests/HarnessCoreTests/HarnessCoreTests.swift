@@ -54,6 +54,31 @@ final class LLMPolicyTests: XCTestCase {
         XCTAssertEqual((object["max_tokens"] as? NSNumber)?.intValue, 1000)
     }
 
+    func testATokenLimitThatIsNotANumberGetsTheCap() throws {
+        func forwarded(_ request: [String: Any], policy: LLMPolicy) throws -> [String: Any] {
+            let body = try JSONSerialization.data(withJSONObject: request.merging(["messages": []]) { sent, _ in sent })
+            guard case let .forward(_, data, _) = policy.decide(path: "/llm/v1/chat/completions", method: "POST", body: body) else {
+                throw HarnessFailure("expected forward")
+            }
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        }
+        let model = "anthropic/claude-haiku-5.5"
+        for limit in [NSNull(), "50000", ["value": 50000]] as [Any] {
+            let object = try forwarded(["model": model, "max_tokens": limit], policy: policy)
+            XCTAssertEqual((object["max_tokens"] as? NSNumber)?.intValue, 1000, "\(limit) is not a limit, so the request gets the cap like one that sent none")
+        }
+        let both = try forwarded(["model": model, "max_tokens": NSNull(), "max_completion_tokens": 400], policy: policy)
+        XCTAssertEqual((both["max_completion_tokens"] as? NSNumber)?.intValue, 400)
+        XCTAssertNil(both["max_tokens"])
+
+        let openAI = LLMPolicy(defaultModel: "gpt-5.5", allowedModels: [], maxTokens: 1000, provider: "openai")
+        let renamed = try forwarded(["model": "gpt-5.5", "max_tokens": 500, "max_completion_tokens": NSNull()], policy: openAI)
+        XCTAssertEqual((renamed["max_completion_tokens"] as? NSNumber)?.intValue, 500, "a null beside a real limit doesn't replace it")
+        XCTAssertNil(renamed["max_tokens"])
+        let empty = try forwarded(["model": "gpt-5.5", "max_completion_tokens": NSNull()], policy: openAI)
+        XCTAssertEqual((empty["max_completion_tokens"] as? NSNumber)?.intValue, 1000)
+    }
+
     func testOpenRouterNormalizesReasoningAcrossModels() throws {
         func forwarded(_ model: String, request: [String: Any], effort: String = "", lanes: [AgentLane: LLMPolicy.LaneRoute] = [:]) throws -> [String: Any] {
             let policy = LLMPolicy(defaultModel: model, allowedModels: [], maxTokens: 16384, effort: effort, provider: "openrouter", lanes: lanes)
