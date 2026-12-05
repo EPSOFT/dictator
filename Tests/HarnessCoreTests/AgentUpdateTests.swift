@@ -171,7 +171,7 @@ final class AgentUpdateTests: XCTestCase {
         XCTAssertNil(HermesRelease(tag: "v0.22.7", commit: "main", url: "").commit, "a branch name isn't a commit")
 
         let userData = GuestScripts.userData(config: .default, hermes: release)
-        XCTAssertTrue(userData.contains("hermes-agent/v0.22.7/scripts/install.sh -o /tmp/hermes-install.sh"))
+        XCTAssertTrue(userData.contains("hermes-agent/v0.22.7/scripts/install.sh -o \"$installer/hermes-install.sh\""))
         XCTAssertTrue(userData.contains("--commit b200f5bc60e31588ba2cb60e288029c4a54ba5fa"))
         XCTAssertTrue(GuestScripts.userData(config: .default).contains("hermes-agent/main/scripts/install.sh"), "without a release lookup the setup falls back to main")
 

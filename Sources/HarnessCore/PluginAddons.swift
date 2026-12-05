@@ -156,11 +156,14 @@ if __name__ == "__main__":
             report "plugin speech: downloading English and Russian voices"
             /usr/local/bin/speak --prepare en ru >>"$LOG" 2>&1 || fail "voices"
             chmod -R a+rX /opt/harness-voice
-            su - hermes -c 'speak -o /tmp/harness-speech-test.ogg "Voice replies are ready."' >>"$LOG" 2>&1 || fail "test voice"
-            [ -s /tmp/harness-speech-test.ogg ] || fail "test voice is empty"
-            rm -f /tmp/harness-speech-test.ogg
+            testdir=$(mktemp -d)
+            chown hermes "$testdir"
+            su - hermes -c "speak -o $testdir/speech-test.ogg 'Voice replies are ready.'" >>"$LOG" 2>&1 || fail "test voice"
+            [ -s "$testdir/speech-test.ogg" ] || fail "test voice is empty"
+            rm -rf "$testdir"
             report "plugin speech: ready"
             """,
+            previousSignatures: ["19882269ca423946"],
             guide: """
 
             Voice replies:
@@ -203,13 +206,14 @@ if __name__ == "__main__":
             python3 -m pip install --no-cache-dir --disable-pip-version-check --break-system-packages python-pptx python-docx openpyxl >>"$LOG" 2>&1 || missing="$missing python-pptx"
             [ -z "$missing" ] || report "plugin office: could not install$missing"
             report "plugin office: testing a conversion"
-            rm -rf /tmp/harness-office-test && mkdir -p /tmp/harness-office-test && chmod 777 /tmp/harness-office-test
-            printf 'Office is ready.\\n' > /tmp/harness-office-test/test.txt
-            su - hermes -c 'cd /tmp/harness-office-test && timeout 300 soffice --headless --convert-to pdf --outdir /tmp/harness-office-test /tmp/harness-office-test/test.txt' >>"$LOG" 2>&1 || true
-            [ -s /tmp/harness-office-test/test.pdf ] || fail "test conversion"
-            rm -rf /tmp/harness-office-test
+            testdir=$(mktemp -d)
+            chown hermes "$testdir"
+            su - hermes -c "printf 'Office is ready.\\n' > $testdir/test.txt && cd $testdir && timeout 300 soffice --headless --convert-to pdf --outdir $testdir $testdir/test.txt" >>"$LOG" 2>&1 || true
+            [ -s "$testdir/test.pdf" ] || fail "test conversion"
+            rm -rf "$testdir"
             report "plugin office: $(soffice --version 2>/dev/null | head -n 1)"
             """,
+            previousSignatures: ["0f34a00ada71ea69"],
             guide: """
 
             Office files:
@@ -631,10 +635,13 @@ if __name__ == "__main__":
             chmod -R a+rX /opt/harness-search
             chown -R hermes /opt/harness-search/models
             report "plugin search: testing"
-            su - hermes -c 'rm -rf /tmp/harness-search-test && mkdir -p /tmp/harness-search-test && echo "The invoice for the flat is due on Friday." > /tmp/harness-search-test/note.txt && HOME=/tmp/harness-search-test docsearch index /tmp/harness-search-test && HOME=/tmp/harness-search-test docsearch query when is the rent due' >>"$LOG" 2>&1 || fail "test search"
-            rm -rf /tmp/harness-search-test
+            testdir=$(mktemp -d)
+            chown hermes "$testdir"
+            su - hermes -c "echo 'The invoice for the flat is due on Friday.' > $testdir/note.txt && HOME=$testdir docsearch index $testdir && HOME=$testdir docsearch query when is the rent due" >>"$LOG" 2>&1 || fail "test search"
+            rm -rf "$testdir"
             report "plugin search: ready with $(cat /opt/harness-search/model)"
             """,
+            previousSignatures: ["2445a36c1763c624"],
             guide: """
 
             File search:

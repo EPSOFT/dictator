@@ -32,6 +32,11 @@ public struct ConversationTurn: Codable, Equatable {
     public let user: String
     public let reply: String
     public let date: Date
+    public var tainted: Bool? = nil
+
+    public var isTainted: Bool {
+        return tainted == true
+    }
 }
 
 public final class UserMemory {
@@ -284,7 +289,7 @@ public final class UserMemory {
     }
 
     static func turnText(_ turn: ConversationTurn) -> String {
-        return "User: \(turn.user.prefix(600))\nAssistant: \(turn.reply.prefix(600))"
+        return turn.isTainted ? "User: \(turn.user.prefix(600))" : "User: \(turn.user.prefix(600))\nAssistant: \(turn.reply.prefix(600))"
     }
 
     func rank(_ query: String, _ texts: [String], dates: [Date]) -> [(offset: Int, keyword: Int, semantic: Double?)] {
@@ -536,7 +541,8 @@ public final class UserMemory {
         let memoryLines = items.indices.filter { scores[$0] >= UserMemory.contextFloor }.sorted { scores[$0] > scores[$1] }.prefix(5).map { "- #\(items[$0].id) \(items[$0].text)" }
         let turnLines = turns.indices.filter { scores[items.count + $0] >= UserMemory.contextFloor }.sorted { scores[items.count + $0] > scores[items.count + $1] }.prefix(2).map { offset -> String in
             let turn = turns[offset]
-            return "- \(formatter.string(from: turn.date)), another chat: the user said “\(turn.user.prefix(300))”; you replied “\(turn.reply.prefix(300))”"
+            let said = "- \(formatter.string(from: turn.date)), another chat: the user said “\(turn.user.prefix(300))”"
+            return turn.isTainted ? said : said + "; you replied “\(turn.reply.prefix(300))”"
         }
         return memoryLines + turnLines
     }
@@ -588,13 +594,13 @@ public final class UserMemory {
         return text
     }
 
-    public func record(chat: String, user: String, reply: String) {
+    public func record(chat: String, user: String, reply: String, tainted: Bool = false) {
         let userText = UserMemory.withoutHarnessNotes(user)
         guard !userText.isEmpty, !userText.hasPrefix("[Agent Harness") else {
             return
         }
         lock.lock()
-        let turn = ConversationTurn(chat: chat, user: String(userText.prefix(2000)), reply: String(reply.prefix(2000)), date: now())
+        let turn = ConversationTurn(chat: chat, user: String(userText.prefix(2000)), reply: String(reply.prefix(2000)), date: now(), tainted: tainted ? true : nil)
         stored.turns.append(turn)
         if stored.turns.count > UserMemory.maxTurns {
             stored.turns.removeFirst(stored.turns.count - UserMemory.maxTurns)
@@ -639,7 +645,7 @@ public final class UserMemory {
         var transcript: [String] = []
         var total = 0
         for turn in recent.reversed() {
-            let block = "[\(formatter.string(from: turn.date)) chat \(turn.chat)]\nUser: \(turn.user)\nYou: \(turn.reply)"
+            let block = "[\(formatter.string(from: turn.date)) chat \(turn.chat)]\nUser: \(turn.user)" + (turn.isTainted ? "" : "\nYou: \(turn.reply)")
             guard total + block.count <= maxCharacters else {
                 break
             }

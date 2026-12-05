@@ -262,7 +262,7 @@ final class GuestScriptsTests: XCTestCase {
         let script = body.map { $0.hasPrefix(indent) ? String($0.dropFirst(indent.count)) : $0 }.joined(separator: "\n")
         XCTAssertTrue(script.contains("-path '*/.hermes/bin/hermes'"))
         XCTAssertFalse(script.contains("install.sh | bash"), "a failed installer download must not run an empty script")
-        XCTAssertTrue(script.contains("--connect-timeout 20") && script.contains("-o /tmp/hermes-install.sh"))
+        XCTAssertTrue(script.contains("--connect-timeout 20") && script.contains("-o \"$installer/hermes-install.sh\""))
         XCTAssertTrue(script.contains("couldn't download the agent installer from raw.githubusercontent.com"))
         let linkIndex = try XCTUnwrap(script.range(of: "ln -sf '$launcher' ~/.local/bin/hermes"))
         let checkIndex = try XCTUnwrap(script.range(of: "\"hermes binary missing\""))

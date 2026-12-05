@@ -25,6 +25,9 @@ public enum GuestScripts {
 
     public static func userData(config: HarnessConfig, hermes: HermesRelease? = nil, golden: Bool = false) -> String {
         let installArgs = HermesInstaller.arguments(channel: config.hermesChannel, release: hermes)
+        let installerFolder = golden ? "" : "installer=$(mktemp -d)\n      chmod 755 \"$installer\"\n      "
+        let installerFile = golden ? "/tmp/hermes-install.sh" : "\"$installer/hermes-install.sh\""
+        let installerCommand = golden ? "'bash /tmp/hermes-install.sh \(installArgs)'" : "\"bash $installer/hermes-install.sh \(installArgs)\""
         let installerURL = HermesInstaller.scriptURL(hermes)
         return """
         #cloud-config
@@ -217,19 +220,19 @@ public enum GuestScripts {
               update-grub >/var/log/harness-grub.log 2>&1 || report "provision: update-grub failed, console stays default"
               systemctl mask systemd-networkd-wait-online.service >/dev/null 2>&1 || true
               report "provision: installing the agent (\(hermes?.tag ?? config.hermesChannel))"
-              curl -fsSL --connect-timeout 20 --max-time 180 --retry 3 --retry-delay 5 \(installerURL) -o /tmp/hermes-install.sh 2>/var/log/hermes-download.log
+              \(installerFolder)curl -fsSL --connect-timeout 20 --max-time 180 --retry 3 --retry-delay 5 \(installerURL) -o \(installerFile) 2>/var/log/hermes-download.log
               code=$?
               if [ "$code" != 0 ]; then
                 netfail "$code" raw.githubusercontent.com
                 fail /var/log/hermes-download.log "couldn't download the agent installer from raw.githubusercontent.com ($(tail -n 1 /var/log/hermes-download.log)). The VM reaches the internet through this Mac: if GitHub is blocked on this network, turn on a VPN that covers the whole Mac, not just the browser, and set up the VM again"
               fi
               \(golden ? GoldenBuilder.shallowCheckout : "")
-              chmod 644 /tmp/hermes-install.sh
+              chmod 644 \(installerFile)
               : > /var/log/hermes-install.log
               ( tail -n +1 -F /var/log/hermes-install.log 2>/dev/null | grep --line-buffered -E '^(→|✓) ' | while IFS= read -r line; do report "provision: agent: ${line#* }"; done ) &
               watcher=$!
               for attempt in 1 2 3; do
-                su - hermes -c 'bash /tmp/hermes-install.sh \(installArgs)' >>/var/log/hermes-install.log 2>&1 && break
+                su - hermes -c \(installerCommand) >>/var/log/hermes-install.log 2>&1 && break
                 [ "$attempt" = 3 ] && { pkill -P "$watcher"; reach github.com; reach pypi.org; reach files.pythonhosted.org; fail /var/log/hermes-install.log "hermes install"; }
                 report "provision: agent: the installer failed, trying again ($((attempt + 1)) of 3)"
                 waitlater

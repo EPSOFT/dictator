@@ -187,6 +187,9 @@ extension HarnessPlugins {
             apt-get install -y --no-install-recommends postgresql postgresql-contrib python3-venv socat openssl curl >>"$LOG" 2>&1 || fail "packages"
             pgversion=$(ls /usr/lib/postgresql | sort -n | tail -n 1)
             apt-get install -y --no-install-recommends "postgresql-$pgversion-pgvector" >>"$LOG" 2>&1 || fail "pgvector"
+            command -v nft >/dev/null 2>&1 || apt-get install -y --no-install-recommends nftables >>"$LOG" 2>&1 || true
+            \(EgressGuest.serviceInstallScript)
+            \(EgressGuest.serviceApplyCommand) >>"$LOG" 2>&1 || fail "service guard"
             systemctl enable --now postgresql >>"$LOG" 2>&1 || fail "postgresql"
             id hindsight >/dev/null 2>&1 || useradd --system --home-dir /var/lib/harness-hindsight --create-home --shell /usr/sbin/nologin hindsight >>"$LOG" 2>&1 || fail "user"
             mkdir -p /etc/harness-hindsight /var/lib/harness-hindsight
@@ -203,18 +206,22 @@ extension HarnessPlugins {
             report "plugin memory: installing Hindsight"
             rm -rf /opt/harness-hindsight
             python3 -m venv /opt/harness-hindsight >>"$LOG" 2>&1 || fail "venv"
+            uvwork=/var/lib/harness/hindsight-install
+            mkdir -p /var/lib/harness
+            rm -rf "$uvwork"
+            install -d -m 700 -o root -g root "$uvwork" || fail "work folder"
             uv=$(command -v uv || true)
-            if [ -z "$uv" ] && python3 -m venv /tmp/harness-uv >>"$LOG" 2>&1 && /tmp/harness-uv/bin/pip install --no-cache-dir --disable-pip-version-check uv >>"$LOG" 2>&1; then uv=/tmp/harness-uv/bin/uv; fi
+            if [ -z "$uv" ] && python3 -m venv "$uvwork/venv" >>"$LOG" 2>&1 && "$uvwork/venv/bin/pip" install --no-cache-dir --disable-pip-version-check uv >>"$LOG" 2>&1; then uv="$uvwork/venv/bin/uv"; fi
             if [ -n "$uv" ]; then
               installed=0
               for attempt in 1 2 3; do
-                UV_HTTP_TIMEOUT=30 UV_CACHE_DIR=/tmp/harness-uv-cache "$uv" pip install --python /opt/harness-hindsight/bin/python --compile-bytecode \(GuestScripts.shellQuote(hindsightPackage)) flashrank \(hindsightPins.map(GuestScripts.shellQuote).joined(separator: " ")) >>"$LOG" 2>&1 &
+                UV_HTTP_TIMEOUT=30 UV_CACHE_DIR="$uvwork/cache" "$uv" pip install --python /opt/harness-hindsight/bin/python --compile-bytecode \(GuestScripts.shellQuote(hindsightPackage)) flashrank \(hindsightPins.map(GuestScripts.shellQuote).joined(separator: " ")) >>"$LOG" 2>&1 &
                 job=$!
                 last=-1
                 quiet=0
                 while kill -0 "$job" 2>/dev/null; do
                   sleep 3
-                  cache=$(du -sb /tmp/harness-uv-cache 2>/dev/null | cut -f1)
+                  cache=$(du -sb "$uvwork/cache" 2>/dev/null | cut -f1)
                   venv=$(du -sb /opt/harness-hindsight 2>/dev/null | cut -f1)
                   size=$((${cache:-0} + ${venv:-0}))
                   if [ "$size" != "$last" ]; then
@@ -236,7 +243,7 @@ extension HarnessPlugins {
             else
               /opt/harness-hindsight/bin/pip install --no-cache-dir --disable-pip-version-check \(GuestScripts.shellQuote(hindsightPackage)) flashrank \(hindsightPins.map(GuestScripts.shellQuote).joined(separator: " ")) >>"$LOG" 2>&1 || fail "pip install hindsight"
             fi
-            rm -rf /tmp/harness-uv /tmp/harness-uv-cache
+            rm -rf "$uvwork"
             [ -x /opt/harness-hindsight/bin/hindsight-api ] || fail "hindsight-api is missing"
             chmod -R a+rX /opt/harness-hindsight
             report "plugin memory: downloading the search models"
@@ -274,13 +281,13 @@ extension HarnessPlugins {
             systemctl stop harness-hindsight.service
             report "plugin memory: ready with Hindsight $(/opt/harness-hindsight/bin/pip show hindsight-api-slim 2>/dev/null | sed -n 's/^Version: //p')"
             """,
-            previousSignatures: ["c54147ab6f661da7", "898c4f3308bd5d41", "dca8aca97f68d873"],
+            previousSignatures: ["c54147ab6f661da7", "898c4f3308bd5d41", "dca8aca97f68d873", "48065d2f32bcf784"],
             aptFirst: """
             report "plugin memory: installing the database"
             apt-get install -y --no-install-recommends postgresql postgresql-contrib python3-venv socat openssl curl >>"$LOG" 2>&1 && apt-get install -y --no-install-recommends "postgresql-$(ls /usr/lib/postgresql | sort -n | tail -n 1)-pgvector" >>"$LOG" 2>&1
             """,
             failureLog: "/var/log/harness-hindsight/hindsight.log",
-            startsRunning: "[ -x \(EgressGuest.serviceGuardPath) ] && \(EgressGuest.serviceGuardPath); systemctl start harness-hindsight.service harness-hindsight-listener.service"
+            startsRunning: "\(EgressGuest.serviceApplyCommand) && systemctl start harness-hindsight.service harness-hindsight-listener.service"
         )
     }
 }
@@ -720,7 +727,8 @@ public final class DeepMemory {
         var blocks: [String] = []
         var current = ""
         for turn in turns {
-            let block = "[\(formatter.string(from: turn.date))] User: \(redact(String(turn.user.prefix(3000))))\nAssistant: \(redact(String(turn.reply.prefix(1500))))\n\n"
+            let reply = turn.isTainted ? "" : "\nAssistant: \(redact(String(turn.reply.prefix(1500))))"
+            let block = "[\(formatter.string(from: turn.date))] User: \(redact(String(turn.user.prefix(3000))))\(reply)\n\n"
             if !current.isEmpty && current.count + block.count > maximumItemCharacters {
                 blocks.append(current)
                 current = ""

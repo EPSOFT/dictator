@@ -123,11 +123,15 @@ final class RequestContextTests: XCTestCase {
 
     func testOnlyDeliveredMemoriesCountAsShown() throws {
         let memory = UserMemory(url: nil, journal: Journal(url: nil))
-        let facts = ["- " + String(repeating: "旅", count: 500), "- first", "- second", "- third", "- fourth"]
+        let oversized = "- " + String(repeating: "🧳", count: 500)
+        let facts = [oversized, "- first", "- second", "- third", "- fourth"]
         let context = memory.context(for: "which trips did I plan", chat: "trip", includeMemories: true, deep: { _ in facts })
         XCTAssertTrue(try XCTUnwrap(context).contains("- third"))
         XCTAssertFalse(try XCTUnwrap(context).contains("- fourth"))
+        XCTAssertGreaterThan(UserMemory.inertLine(oversized).utf8.count + 1, 1200, "even capped, the long line is over the budget")
+        XCTAssertFalse(try XCTUnwrap(context).contains("🧳"))
         let next = memory.context(for: "which other trips did I plan", chat: "trip", includeMemories: true, deep: { _ in facts })
         XCTAssertTrue(try XCTUnwrap(next).contains("- fourth"))
+        XCTAssertFalse(try XCTUnwrap(next).contains("🧳"))
     }
 }

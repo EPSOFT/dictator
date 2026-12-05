@@ -201,7 +201,7 @@ final class BackgroundPluginTests: XCTestCase {
         XCTAssertFalse(script.contains("package_update"))
         let first = try XCTUnwrap(script.range(of: "aptget install -y \(GuestScripts.firstPackages.joined(separator: " "))"))
         let later = try XCTUnwrap(script.range(of: "aptget install -y \(GuestScripts.laterPackages.joined(separator: " "))"))
-        let agent = try XCTUnwrap(script.range(of: "su - hermes -c 'bash /tmp/hermes-install.sh"))
+        let agent = try XCTUnwrap(script.range(of: "su - hermes -c \"bash $installer/hermes-install.sh"))
         let wait = try XCTUnwrap(script.range(of: "if ! waitlater; then"))
         XCTAssertLessThan(first.lowerBound, later.lowerBound)
         XCTAssertLessThan(later.lowerBound, agent.lowerBound)

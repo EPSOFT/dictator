@@ -727,9 +727,14 @@ extension Harness {
             link.memoryLost = { chat in
                 memory.forgetShown(chat: chat)
             }
-            link.onTurn = { [weak self] chat, user, reply in
+            link.onTurn = { [weak self, weak guardian] chat, user, reply in
                 self?.settleUpdateRestorePoint(realTurn: true)
-                memory.record(chat: chat, user: user, reply: reply)
+                let session = self?.tasks?.guardSession(forRunKey: chat) ?? chat
+                let seen = guardian?.exposure(session)
+                let exposed = guardian?.isTainted(session) == true || guardian?.isRestricted(session) == true || seen?.readOutside == true || seen?.untrusted == true
+                if guardian?.isGuest(session) != true && !InjectionGuard.triggeredByOthers(session) {
+                    memory.record(chat: chat, user: user, reply: reply, tainted: exposed)
+                }
                 deep.scheduleSync(memory: memory, usage: appUsage)
             }
             stateLock.lock()

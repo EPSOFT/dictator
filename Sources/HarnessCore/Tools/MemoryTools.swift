@@ -46,7 +46,13 @@ final class MemoryToolHandler: ToolHandler {
             let scored = memory.searchScored(query, limit: limit)
             let hits = scored.map(\.item)
             let formatter = ISO8601DateFormatter()
-            let conversations = memory.searchConversations(query, limit: 3).map { ["chat": $0.chat, "date": formatter.string(from: $0.date), "user": String($0.user.prefix(800)), "you": String($0.reply.prefix(800))] }
+            let conversations = memory.searchConversations(query, limit: 3).map { turn -> [String: String] in
+                var found = ["chat": turn.chat, "date": formatter.string(from: turn.date), "user": String(turn.user.prefix(800))]
+                if !turn.isTainted {
+                    found["you"] = String(turn.reply.prefix(800))
+                }
+                return found
+            }
             let meaning = memory.index?.isEnabled == true
             var result: [String: Any] = ["memories": scored.map { hit in hit.relevance.map { hit.item.json.merging(["relevance": NSDecimalNumber(string: String(format: "%.2f", $0))]) { $1 } } ?? hit.item.json }, "count": hits.count, "conversations": conversations, "search": meaning ? "meaning and words" : "words only"]
             if !meaning {
