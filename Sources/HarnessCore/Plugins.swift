@@ -319,7 +319,7 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
     )
 
     public static func bootScript(internet: Bool, whisper: Bool, desktop: Bool = false) -> String? {
-        var script = (internet ? internetScript + EgressGuest.bootScript : "#!/bin/bash\n") + GuestGuardian.bootScript(internet: internet) + diskScript + GuestMemory.zramScript + GuestHealth.bootScript + gatewayTimeoutScript + memoryTuningScript
+        var script = (internet ? internetScript + EgressGuest.bootScript : "#!/bin/bash\n") + EgressGuest.serviceBootScript + GuestGuardian.bootScript(internet: internet) + diskScript + GuestMemory.zramScript + GuestHealth.bootScript + gatewayTimeoutScript + memoryTuningScript
         if desktop {
             script += desktopBootScript
         }

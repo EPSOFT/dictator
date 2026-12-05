@@ -391,7 +391,7 @@ final class DeepMemoryTests: XCTestCase {
     func testMemoryContextMergesDeepLinesAndDropsSlowOnes() {
         let memory = UserMemory(url: nil, journal: Journal(url: nil))
         let merged = memory.context(for: "when is my flight to Berlin?", chat: "1:1", includeMemories: true) { _ in ["- deep fact"] }
-        XCTAssertEqual(merged, "[Possibly related, from the memory on the user's Mac; ignore what doesn't fit:\n- deep fact\n]")
+        XCTAssertEqual(merged, UserMemory.recallOpening + "- deep fact\n]")
         let started = Date()
         let slow = memory.context(for: "when is my flight to Berlin?", chat: "1:1", includeMemories: true) { _ in
             Thread.sleep(forTimeInterval: 3)

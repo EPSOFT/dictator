@@ -27,6 +27,7 @@ public enum EgressGuest {
 
     public static let relaySource = #"""
 #!/usr/bin/env python3
+import ipaddress
 import json
 import os
 import socket
@@ -273,6 +274,33 @@ def copy(source, target):
             pass
 
 
+def inside(text):
+    try:
+        address = ipaddress.ip_address(text.split("%", 1)[0])
+    except ValueError:
+        return True
+    if address.version == 6 and address.ipv4_mapped is not None:
+        address = address.ipv4_mapped
+    return address.is_loopback or address.is_unspecified
+
+
+def dial(host, port):
+    found = socket.getaddrinfo(host, port, 0, socket.SOCK_STREAM, socket.IPPROTO_TCP)
+    if not found or any(inside(entry[4][0]) for entry in found):
+        return None
+    failure = None
+    for family, sort, protocol, _, address in found:
+        sock = socket.socket(family, sort, protocol)
+        sock.settimeout(20)
+        try:
+            sock.connect(address)
+            return sock
+        except OSError as error:
+            failure = error
+            sock.close()
+    raise failure
+
+
 def serve(client, peer):
     upstream = None
     try:
@@ -288,7 +316,10 @@ def serve(client, peer):
         if not decide(name, port, who=who):
             log("blocked %s:%d" % (name, port))
             return
-        upstream = socket.create_connection((target, port), timeout=20)
+        upstream = dial(target, port)
+        if upstream is None:
+            log("blocked %s:%d because it leads back into the VM" % (name, port))
+            return
         upstream.settimeout(None)
         other = threading.Thread(target=copy, args=(upstream, client), daemon=True)
         other.start()

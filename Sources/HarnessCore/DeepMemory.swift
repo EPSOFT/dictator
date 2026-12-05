@@ -91,7 +91,8 @@ extension HarnessPlugins {
     rm -f /run/harness-hindsight-env.new
     if [ -x /opt/harness-hindsight/bin/python ] && ! grep -qx \(GuestScripts.shellQuote(memoryEmbeddingFilePair)) /etc/harness-hindsight/env; then
     (
-    if runuser -u hindsight -- env HF_HOME=/var/lib/harness-hindsight/hf HF_HUB_DISABLE_TELEMETRY=1 timeout 900 /opt/harness-hindsight/bin/python -c 'import sys; from huggingface_hub import hf_hub_download; hf_hub_download(sys.argv[1], sys.argv[2])' \(GuestScripts.shellQuote(memoryEmbedding)) \(GuestScripts.shellQuote(memoryEmbeddingFile)); then
+    if env HF_HOME=/var/lib/harness-hindsight/hf HF_HUB_DISABLE_TELEMETRY=1 timeout 900 /opt/harness-hindsight/bin/python -c 'import sys; from huggingface_hub import hf_hub_download; hf_hub_download(sys.argv[1], sys.argv[2])' \(GuestScripts.shellQuote(memoryEmbedding)) \(GuestScripts.shellQuote(memoryEmbeddingFile)); then
+    chown -R hindsight /var/lib/harness-hindsight/hf 2>/dev/null || true
     grep -v "^HINDSIGHT_API_EMBEDDINGS_ONNX_FILE=" /etc/harness-hindsight/env > /run/harness-hindsight-env.q || true
     echo \(GuestScripts.shellQuote(memoryEmbeddingFilePair)) >> /run/harness-hindsight-env.q
     install -m 640 -o root -g hindsight /run/harness-hindsight-env.q /etc/harness-hindsight/env
@@ -279,7 +280,7 @@ extension HarnessPlugins {
             apt-get install -y --no-install-recommends postgresql postgresql-contrib python3-venv socat openssl curl >>"$LOG" 2>&1 && apt-get install -y --no-install-recommends "postgresql-$(ls /usr/lib/postgresql | sort -n | tail -n 1)-pgvector" >>"$LOG" 2>&1
             """,
             failureLog: "/var/log/harness-hindsight/hindsight.log",
-            startsRunning: "systemctl start harness-hindsight.service harness-hindsight-listener.service"
+            startsRunning: "[ -x \(EgressGuest.serviceGuardPath) ] && \(EgressGuest.serviceGuardPath); systemctl start harness-hindsight.service harness-hindsight-listener.service"
         )
     }
 }
@@ -382,6 +383,7 @@ public final class DeepMemory {
     private var syncing = false
     private var checkedBank = false
     private var checkedFailuresAt: Date?
+    private var sweptWebhooksAt: Date?
     public var redact: (String) -> String = { $0 }
     public var isEnabled: () -> Bool = { true }
     public var readLog: (Int) -> Result<String, HarnessFailure> = { _ in .failure(HarnessFailure("the log is not available")) }
@@ -829,6 +831,56 @@ public final class DeepMemory {
         return nil
     }
 
+    static let webhookSweepInterval: TimeInterval = 10 * 60
+    static let webhookPageSize = 100
+    static let webhookSweepPages = 10
+
+    static func webhookIDs(from object: [String: Any]) -> [String] {
+        return (object["items"] as? [[String: Any]] ?? []).compactMap { $0["id"] as? String }.filter { UUID(uuidString: $0) != nil }
+    }
+
+    @discardableResult
+    func removeWebhooks(now: Date = Date()) -> Int {
+        lock.lock()
+        let recent = sweptWebhooksAt.map { now.timeIntervalSince($0) < DeepMemory.webhookSweepInterval } ?? false
+        if !recent {
+            sweptWebhooksAt = now
+        }
+        lock.unlock()
+        guard !recent else {
+            return 0
+        }
+        var removed = 0
+        for _ in 0 ..< DeepMemory.webhookSweepPages {
+            guard case let .success(object) = request("GET", DeepMemory.bankPath("/webhooks?limit=\(DeepMemory.webhookPageSize)"), timeout: 10) else {
+                break
+            }
+            let ids = DeepMemory.webhookIDs(from: object)
+            guard !ids.isEmpty else {
+                break
+            }
+            var deleted = 0
+            for id in ids {
+                switch request("DELETE", DeepMemory.bankPath("/webhooks/\(id)"), timeout: 10) {
+                case .success:
+                    deleted += 1
+                case let .failure(error) where error.message.contains("(404)"):
+                    deleted += 1
+                case .failure:
+                    break
+                }
+            }
+            removed += deleted
+            if deleted == 0 {
+                break
+            }
+        }
+        if removed > 0 {
+            journal.log("memory", "removed \(removed) webhook\(removed == 1 ? "" : "s") from deep memory; Dictator never uses them")
+        }
+        return removed
+    }
+
     func retain(_ items: [[String: Any]]) -> HarnessFailure? {
         guard !items.isEmpty else {
             return nil
@@ -880,6 +932,7 @@ public final class DeepMemory {
             result.failureMessage = error.message
             return result
         }
+        removeWebhooks()
         if retryCrashedRetains() > 0 {
             result.didWork = true
         }
@@ -986,5 +1039,6 @@ public final class DeepMemory {
         encoder.dateEncodingStrategy = .iso8601
         try? FileManager.default.createDirectory(at: stateURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try? encoder.encode(state).write(to: stateURL, options: .atomic)
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: stateURL.path)
     }
 }
