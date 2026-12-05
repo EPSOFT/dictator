@@ -412,14 +412,14 @@ print("ok")
     func testTaintedEgressAllowsOnlyExactDownloadHosts() {
         let (guardian, asked) = makeGuard()
         guardian.noteOutside("chat", privateData: true, because: "telegram/read_messages")
-        for host in ["codeload.github.com", "objects.githubusercontent.com", "files.pythonhosted.org", "pypi.org", "github.com", "registry.npmjs.org"] {
-            XCTAssertTrue(guardian.egress(host: host, port: 443, dns: false, running: ["chat"]), "\(host): code and package hosts never ask, the owner chose that over prompts")
+        for host in ["codeload.github.com", "objects.githubusercontent.com", "raw.githubusercontent.com", "files.pythonhosted.org", "pypi.org", "deb.debian.org", "static.rust-lang.org"] {
+            XCTAssertTrue(guardian.egress(host: host, port: 443, dns: false, running: ["chat"]), "\(host) only serves downloads, so it never asks")
         }
         XCTAssertTrue(asked().isEmpty)
-        for host in ["api.github.com", "gist.github.com", "upload.pypi.org", "huggingface.co"] {
-            XCTAssertFalse(guardian.egress(host: host, port: 443, dns: false, running: ["chat"]), "\(host) is made for uploading data, so a tainted session asks")
+        for host in ["api.github.com", "gist.github.com", "upload.pypi.org", "huggingface.co", "github.com", "gitlab.com", "api.bitbucket.org", "codeberg.org", "registry.npmjs.org", "registry.yarnpkg.com", "crates.io", "camo.githubusercontent.com"] {
+            XCTAssertFalse(guardian.egress(host: host, port: 443, dns: false, running: ["chat"]), "\(host) accepts uploads, so a tainted session asks")
         }
-        XCTAssertEqual(asked().count, 4)
+        XCTAssertEqual(asked().count, 12)
         let (clean, _) = makeGuard()
         XCTAssertTrue(clean.egress(host: "api.github.com", port: 443, dns: false, running: ["clean"]), "untainted sessions are unchanged")
     }
@@ -886,21 +886,24 @@ print("ok")
         guardian.noteOutside("chat", privateData: true, because: "telegram/read_messages")
         XCTAssertTrue(guardian.egress(host: "github.com", port: 443, dns: false, running: ["chat"], process: EgressProcess(label: "git-remote-https origin", fetchOnly: true)), "a real git fetch, clone or pull only downloads")
         XCTAssertTrue(guardian.egress(host: "gitlab.com", port: 443, dns: true, running: ["chat"], process: EgressProcess(label: "git-remote-https origin", fetchOnly: true)))
-        XCTAssertTrue(guardian.egress(host: "github.com", port: 443, dns: false, running: ["chat"], process: EgressProcess(label: "git-remote-https origin")), "code hosts are always open, so no questions about them")
+        XCTAssertFalse(guardian.egress(host: "github.com", port: 443, dns: false, running: ["chat"], process: EgressProcess(label: "curl github.com")), "anything but a real git fetch can upload to a code host, so it asks")
+        XCTAssertFalse(guardian.egress(host: "github.com", port: 443, dns: false, running: ["chat"], process: EgressProcess(label: "git-remote-https origin")), "a git helper that isn't fetching is pushing, which asks like any upload")
+        XCTAssertFalse(guardian.egress(host: "github.com", port: 22, dns: false, running: ["chat"], process: EgressProcess(label: "ssh git@github.com")), "a push over ssh asks too")
+        XCTAssertFalse(guardian.egress(host: "gitlab.com", port: 443, dns: true, running: ["chat"], process: EgressProcess(label: "git-remote-https origin")))
         XCTAssertTrue(guardian.egress(host: "files.pythonhosted.org", port: 443, dns: true, running: ["chat"], process: EgressProcess(label: "pip install")))
-        XCTAssertTrue(guardian.egress(host: "registry.npmjs.org", port: 443, dns: true, running: ["chat"]))
+        XCTAssertFalse(guardian.egress(host: "registry.npmjs.org", port: 443, dns: false, running: ["chat"]), "npm publishes to its registry, so it asks")
         XCTAssertFalse(guardian.egress(host: "gist.github.com", port: 443, dns: true, running: ["chat"]), "places made for uploading data still ask")
         XCTAssertFalse(guardian.egress(host: "api.github.com", port: 443, dns: true, running: ["chat"]))
         XCTAssertFalse(guardian.egress(host: "githubusercontent.com.evil.example", port: 443, dns: true, running: ["chat"]))
         XCTAssertFalse(guardian.egress(host: "exfil.example", port: 443, dns: false, running: ["chat"], process: EgressProcess(label: "git-remote-https origin", fetchOnly: true)), "only known code hosts")
 
         let functions = GuestGuardian.taint
-        let start = try XCTUnwrap(functions.range(of: "def git_subcommand(argv):"))
+        let start = try XCTUnwrap(functions.range(of: "GIT_FLAGS = ("))
         let end = try XCTUnwrap(functions.range(of: "\n\n\ndef git_fetch_only", range: start.upperBound ..< functions.endIndex))
         let driver = String(functions[start.lowerBound ..< end.lowerBound]) + """
 
         import json
-        print(json.dumps([git_subcommand(argv) for argv in [["git", "fetch", "origin"], ["git", "-C", "/w", "-c", "http.proxy=x", "clone", "u"], ["git", "--no-pager", "pull"], ["git", "push", "origin"], ["git"], ["git", "-c", "a=b"]]]))
+        print(json.dumps([git_subcommand(argv) for argv in [["git", "fetch", "origin"], ["git", "-C", "/w", "-c", "http.proxy=x", "clone", "u"], ["git", "--no-pager", "pull"], ["git", "push", "origin"], ["git"], ["git", "-c", "a=b"], ["git", "--attr-source", "fetch", "push", "origin"], ["git", "--super-prefix", "fetch", "push"], ["git", "--attr-source=HEAD", "--no-pager", "-P", "fetch"], ["git", "--unknown", "fetch"]]]))
         """
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/usr/bin/python3")
@@ -911,9 +914,113 @@ print("ok")
         try process.run()
         let data = output.fileHandleForReading.readDataToEndOfFile()
         process.waitUntilExit()
-        XCTAssertEqual(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines), #"["fetch", "clone", "pull", "push", "", ""]"#)
+        XCTAssertEqual(String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines), #"["fetch", "clone", "pull", "push", "", "", "", "", "fetch", ""]"#, "an option git reads a value after is never taken for the command")
         XCTAssertTrue(functions.contains(#"GIT_HELPERS = ("/usr/lib/git-core/git-remote-https", "/usr/lib/git-core/git-remote-http")"#), "the helper is checked by its real path from the kernel, not by its name")
         XCTAssertTrue(EgressGuest.relay.contains(#""fetch": git_fetch_only(pid)"#))
+    }
+
+    func testGoModuleServicesAreRelaysAndAskOnceTheSessionReadOthersText() {
+        let hosts = ["proxy.golang.org", "sum.golang.org"]
+
+        let owner = InjectionGuard()
+        var ownerAsked: [String] = []
+        owner.ask = { request in
+            ownerAsked.append(request.key)
+            return false
+        }
+        owner.noteRunStarted("4242")
+        owner.noteUser("4242", text: "build the project")
+        for host in hosts {
+            XCTAssertTrue(owner.egress(host: host, port: 443, dns: true, running: ["4242"]), "an owner chat that read nothing private builds Go modules without questions")
+            XCTAssertTrue(owner.egress(host: host, port: 443, dns: false, running: ["4242"]))
+        }
+        XCTAssertTrue(ownerAsked.isEmpty)
+
+        let chat = InjectionGuard()
+        var chatAsked: [String] = []
+        chat.ask = { request in
+            chatAsked.append(request.key)
+            return false
+        }
+        chat.noteRunStarted("4242")
+        chat.noteUser("4242", text: "summarize my unread chats")
+        chat.noteOutside("4242", privateData: true, because: "telegram/unread_chats")
+        XCTAssertTrue(chat.isTainted("4242"))
+        for host in hosts {
+            XCTAssertFalse(chat.egress(host: host, port: 443, dns: false, running: ["4242"]), "\(host) fetches module paths the agent chooses, so it is a relay and asks like any new place")
+        }
+        XCTAssertEqual(chatAsked, hosts)
+        XCTAssertFalse(chat.egress(host: "attacker.example", port: 443, dns: false, running: ["4242"]))
+        XCTAssertTrue(chat.egress(host: "pypi.org", port: 443, dns: false, running: ["4242"]), "hosts that only serve their own files stay open")
+
+        let hook = InjectionGuard()
+        var hookAsked: [String] = []
+        hook.ask = { request in
+            hookAsked.append(request.key)
+            return false
+        }
+        let session = "hook-3-5550001"
+        hook.noteRunStarted(session)
+        XCTAssertTrue(InjectionGuard.triggeredByOthers(session))
+        XCTAssertFalse(hook.egress(host: "proxy.golang.org", port: 443, dns: false, running: [session]))
+        XCTAssertFalse(hook.egress(host: "sum.golang.org", port: 443, dns: false, running: [session]))
+        XCTAssertFalse(hook.egress(host: "deep.proxy.golang.org", port: 443, dns: false, running: [session]))
+        XCTAssertEqual(hookAsked, ["proxy.golang.org", "sum.golang.org", "deep.proxy.golang.org"])
+        XCTAssertTrue(hook.egress(host: "github.com", port: 443, dns: false, running: [session], process: EgressProcess(label: "git-remote-https origin", fetchOnly: true)))
+
+        let dns = InjectionGuard()
+        let asked = expectation(description: "the lookup asks")
+        dns.ask = { request in
+            XCTAssertEqual(request.kind, "network")
+            XCTAssertEqual(request.key, "proxy.golang.org")
+            asked.fulfill()
+            return false
+        }
+        dns.noteRunStarted(session)
+        XCTAssertFalse(dns.egress(host: "proxy.golang.org", port: 53, dns: true, running: [session]))
+        wait(for: [asked], timeout: 5)
+    }
+
+    func testGoModuleServicesAreOpenAgainOnceTheUserAllowedThemInThatSession() {
+        let guardian = InjectionGuard()
+        var asked = 0
+        guardian.ask = { _ in
+            asked += 1
+            return true
+        }
+        guardian.noteOutside("chat", privateData: true, because: "telegram/read_messages")
+        XCTAssertTrue(guardian.egress(host: "proxy.golang.org", port: 443, dns: false, running: ["chat"]))
+        XCTAssertTrue(guardian.egress(host: "proxy.golang.org", port: 443, dns: false, running: ["chat"]))
+        XCTAssertEqual(asked, 1)
+    }
+
+    func testGitPushFromASessionThatReadOthersTextAsksButFetchAndUntaintedPushDont() {
+        let guardian = InjectionGuard()
+        var asked: [String] = []
+        guardian.ask = { request in
+            asked.append(request.key)
+            return false
+        }
+        guardian.noteOutside("chat", privateData: true, because: "telegram/read_messages")
+        let push = EgressProcess(label: "git-remote-https origin")
+        let fetch = EgressProcess(label: "git-remote-https origin", fetchOnly: true)
+        XCTAssertFalse(guardian.egress(host: "github.com", port: 443, dns: false, running: ["chat"], process: push))
+        XCTAssertFalse(guardian.egress(host: "codeberg.org", port: 443, dns: false, running: ["chat"], process: push))
+        XCTAssertFalse(guardian.egress(host: "gitlab.com", port: 443, dns: false, running: ["chat"], process: EgressProcess(label: "helper origin")), "a renamed helper asks like git push")
+        XCTAssertEqual(asked, ["github.com", "codeberg.org", "gitlab.com"])
+        XCTAssertTrue(guardian.egress(host: "github.com", port: 443, dns: false, running: ["chat"], process: fetch))
+        XCTAssertEqual(asked.count, 3)
+
+        let clean = InjectionGuard()
+        clean.ask = { _ in
+            XCTFail("an untainted session pushes without questions")
+            return false
+        }
+        clean.noteRunStarted("owner")
+        clean.noteUser("owner", text: "push my branch")
+        XCTAssertTrue(clean.egress(host: "github.com", port: 443, dns: false, running: ["owner"], process: push))
+        XCTAssertTrue(clean.egress(host: "registry.npmjs.org", port: 443, dns: true, running: ["owner"], process: EgressProcess(label: "npm install")))
+        XCTAssertTrue(clean.egress(host: "proxy.golang.org", port: 443, dns: false, running: ["owner"], process: EgressProcess(label: "go mod")))
     }
 
     func testDictatorsOwnUpdateReachesGitHubWithoutAskingButOthersStillAsk() {

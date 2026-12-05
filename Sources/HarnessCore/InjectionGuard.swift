@@ -1803,7 +1803,9 @@ public final class InjectionGuard: @unchecked Sendable {
             log("Dictator's own update reached \(host):\(port) without asking")
             return true
         }
-        if (process?.fetchOnly == true && InjectionGuard.gitHosts.contains(where: { InjectionGuard.covers($0, host) })) || InjectionGuard.isDeveloperHost(host) {
+        let fetchingFromGitHost = process?.fetchOnly == true && InjectionGuard.gitHosts.contains(where: { InjectionGuard.covers($0, host) })
+        let taintedContext = !tainted.isEmpty || unclaimed || window != nil
+        if fetchingFromGitHost || (!taintedContext && InjectionGuard.isDeveloperHost(host)) {
             lock.lock()
             let now = clock()
             let shouldLog = backgroundLoggedAt["dev:" + host].map { now.timeIntervalSince($0) >= 300 } ?? true

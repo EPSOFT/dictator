@@ -139,6 +139,7 @@ def parent_of(pid):
 GIT_READS = ("fetch", "clone", "pull", "ls-remote")
 GIT_HELPERS = ("/usr/lib/git-core/git-remote-https", "/usr/lib/git-core/git-remote-http")
 GIT_BINARIES = ("/usr/bin/git", "/usr/lib/git-core/git")
+GIT_FLAGS = ("-p", "-P", "--paginate", "--no-pager", "--bare", "--no-replace-objects", "--no-lazy-fetch", "--no-optional-locks", "--no-advice", "--literal-pathspecs", "--glob-pathspecs", "--noglob-pathspecs", "--icase-pathspecs")
 
 
 def git_subcommand(argv):
@@ -148,9 +149,11 @@ def git_subcommand(argv):
         if part in ("-C", "-c", "--git-dir", "--work-tree", "--namespace", "--exec-path", "--config-env") and index + 1 < len(argv):
             index += 2
             continue
-        if part.startswith("-"):
+        if part in GIT_FLAGS or (part.startswith("--") and "=" in part):
             index += 1
             continue
+        if part.startswith("-"):
+            return ""
         return part
     return ""
 
