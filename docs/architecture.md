@@ -4,7 +4,7 @@ The pieces, what isolates the agent, and the VM's storage.
 
 ## Pieces
 
-To add a plugin, a tool, a chat control or a Telegram action, see [CONTRIBUTING.md](../CONTRIBUTING.md). What the agent can do in Telegram is the catalog `packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json`; `scripts/telegram-coverage.py` prints it as a table.
+To add a plugin, a tool, a chat control or a Telegram action, see [CONTRIBUTING.md](../CONTRIBUTING.md). What the agent can do in Telegram is the catalog `Packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json`; `scripts/telegram-coverage.py` prints it as a table.
 
 Dictator loads the bundled Telegram action catalog and derives its MCP schemas once per process.
 
@@ -32,7 +32,7 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
     Labs (Apache-2.0). `build.sh` builds it and ships it inside the app with its license, and the built-in Mac apps
     plugin runs it to see and operate apps on the Mac. Mac app commands keep up to 256 KiB of helper stdout.
     Larger output is drained and reported with the same truncation marker used for the 60,000-character limit.
-- `packages/LocalAgent` is the Telegram transport:
+- `Packages/LocalAgent` is the Telegram transport:
   - `LocalAgentClient` talks to the socket (status, providers, pairing, credentials, messages, voice) and refuses any
     socket that isn't served by a binary signed as `org.telegram.agent-harness` by team `6N38VWS5BX`.
   - `LocalAgentActionService` runs the agent's Telegram actions.

@@ -28,7 +28,7 @@ service symbolicates these reports like other builds; `dry_run=1` prints the fil
 
 ```sh
 swift test                                   # this package: HTTP, policies, proxy, sockets, MCP, Mac scripts (real osascript)
-cd ../../packages/LocalAgent && swift test   # client, signature check, permissions, dispatcher, action service
+cd Packages/LocalAgent && swift test   # client, signature check, permissions, dispatcher, action service
 
 # end-to-end against the real VM and model, with a fake Telegram account.
 # The agent must be running (app or CLI). Quit Telegram first so it doesn't pick up the test's actions.

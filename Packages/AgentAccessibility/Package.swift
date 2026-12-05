@@ -9,7 +9,7 @@ let package = Package(
         .library(name: "AgentAccessibility", targets: ["AgentAccessibility"]),
     ],
     dependencies: [
-        .package(name: "SharedCore", path: "../SharedCore"),
+        .package(name: "SharedCore", path: "../../../../packages/SharedCore"),
     ],
     targets: [
         .target(

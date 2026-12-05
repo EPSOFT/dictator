@@ -95,7 +95,7 @@ for key in NSCalendarsFullAccessUsageDescription NSRemindersFullAccessUsageDescr
 done
 embed_compiler "$CLI"
 embed_golden_decoder "$CLI"
-CATALOG="../../packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json"
+CATALOG="Packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json"
 [ -f "$CATALOG" ] || CATALOG="Resources/telegram-tools.json"
 cp "$CATALOG" bin/telegram-tools.json
 rm -rf bin/plugins

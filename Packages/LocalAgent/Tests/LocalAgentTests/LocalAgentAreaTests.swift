@@ -1926,7 +1926,7 @@ final class LocalAgentLoomTests: LocalAgentTestCase {
 
     func testTheSpacingToolNamesEveryPreludeConstant() throws {
         let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        let prelude = try String(contentsOf: root.appendingPathComponent("LoomTelegram/Sources/LoomTelegram/Resources/prelude.loom"), encoding: .utf8)
+        let prelude = try String(contentsOf: root.appendingPathComponent("../../../packages/LoomTelegram/Sources/LoomTelegram/Resources/prelude.loom"), encoding: .utf8)
         let constants = prelude.split(separator: "\n").filter { $0.hasPrefix("let ") }.compactMap { $0.dropFirst(4).split(separator: " ").first.map(String.init) }
         XCTAssertFalse(constants.isEmpty)
         let catalog = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: root.appendingPathComponent("LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json"))) as? [String: Any])

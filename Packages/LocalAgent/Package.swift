@@ -3,11 +3,11 @@
 import PackageDescription
 
 let deps: [(String, String)] = [
-    ("DocumentXPC", "../DocumentXPC"),
-    ("TelegramContext", "../TelegramContext"),
+    ("DocumentXPC", "../../../../packages/DocumentXPC"),
+    ("TelegramContext", "../../../../packages/TelegramContext"),
     ("AgentAccessibility", "../AgentAccessibility"),
-    ("LockdownMode", "../LockdownMode"),
-    ("TelegramLinks", "../TelegramLinks"),
+    ("LockdownMode", "../../../../packages/LockdownMode"),
+    ("TelegramLinks", "../../../../packages/TelegramLinks"),
 ]
 
 let package = Package(
@@ -17,10 +17,10 @@ let package = Package(
         .library(name: "LocalAgent", targets: ["LocalAgent"]),
     ],
     dependencies: [
-        .package(name: "SharedCore", path: "../SharedCore"),
-        .package(name: "HiddenChats", path: "../HiddenChats"),
-        .package(name: "ImageDecodeXPC", path: "../ImageDecodeXPC"),
-        .package(name: "Loom", path: "../Loom"),
+        .package(name: "SharedCore", path: "../../../../packages/SharedCore"),
+        .package(name: "HiddenChats", path: "../../../../packages/HiddenChats"),
+        .package(name: "ImageDecodeXPC", path: "../../../../packages/ImageDecodeXPC"),
+        .package(name: "Loom", path: "../../../../packages/Loom"),
     ] + deps.map { .package(name: $0.0, path: $0.1) },
     targets: [
         .target(

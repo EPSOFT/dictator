@@ -46,9 +46,9 @@ Hermes in the VM ──mcp__telegram__addon_*──▶ Dictator (HarnessCore)   
 | Where | What |
 |---|---|
 | `packages/AssistantStudio` | The tool implementation, the capability guide generator, starters, the fixture account, the sandbox, the ledger, the scenario tests |
-| `packages/LocalAgent/Sources/LocalAgent/Areas/AddonActions.swift` | The add-on action area: refuses when locked or in Lockdown, sets the host-only `_reads`, waits for the studio, turns preview PNGs into a file payload |
-| `packages/LocalAgent/Sources/LocalAgent/Areas/LoomActions.swift` | The `loom_*` screen tools: locked screens, the confirmation card, approved redos |
-| `packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json` | The `addon_*` and `loom_*` tools; Dictator reads its tool schemas and rules from here |
+| `Packages/LocalAgent/Sources/LocalAgent/Areas/AddonActions.swift` | The add-on action area: refuses when locked or in Lockdown, sets the host-only `_reads`, waits for the studio, turns preview PNGs into a file payload |
+| `Packages/LocalAgent/Sources/LocalAgent/Areas/LoomActions.swift` | The `loom_*` screen tools: locked screens, the confirmation card, approved redos |
+| `Packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json` | The `addon_*` and `loom_*` tools; Dictator reads its tool schemas and rules from here |
 | `Telegram-Mac/packages-integration/hooks/LoomPluginsInstall.swift` | Creates one studio per account next to `loom-plugins/` (`assistant-studio/`), the presenter, and the Settings hooks |
 | `Telegram-Mac/packages-integration/hooks/LoomUpdatesInstall.swift` | Screen versions (`LoomScreenVersions`), the `loom_macos` update channel, reconciling changes after updates |
 | `packages/LoomPlugins` | `installReviewed`, `installReviewedInChat`, `confirmAction`, `requestGrant`, `LoomPluginLimits`, live sessions for inspection, the "Made by Dictator" rows in Settings → Plugins |

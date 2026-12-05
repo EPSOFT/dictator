@@ -40,7 +40,7 @@ public enum TelegramCatalog {
             urls.append(executable.deletingLastPathComponent().appendingPathComponent(fileName))
         }
         let source = URL(fileURLWithPath: #filePath)
-        urls.append(source.deletingLastPathComponent().appendingPathComponent("../../../../packages/LocalAgent/Sources/LocalAgent/Resources/\(fileName)").standardizedFileURL)
+        urls.append(source.deletingLastPathComponent().appendingPathComponent("../../Packages/LocalAgent/Sources/LocalAgent/Resources/\(fileName)").standardizedFileURL)
         urls.append(source.deletingLastPathComponent().appendingPathComponent("../../Resources/\(fileName)").standardizedFileURL)
         return urls
     }

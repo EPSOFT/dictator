@@ -189,8 +189,8 @@ final class LocalizationTests: XCTestCase {
 
     func testBuiltInMetadataCoverage() throws {
         let base = try strings(directory("HarnessCore", "en").appendingPathComponent("Localizable.strings"))
-        let repository = package.deletingLastPathComponent().deletingLastPathComponent()
-        let data = try Data(contentsOf: repository.appendingPathComponent("packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json"))
+        let repository = package
+        let data = try Data(contentsOf: repository.appendingPathComponent("Packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json"))
         let catalogue = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
         let tools = try XCTUnwrap(catalogue["tools"] as? [[String: Any]])
         for tool in tools {

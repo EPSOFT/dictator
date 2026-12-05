@@ -25,8 +25,8 @@ From the Telegram checkout, `tools/tgdocs/tgdocs search "<words>"` searches thes
 | A plugin (CLI, API, MCP server) | one `.md` file in `plugins/` | `PluginManifestTests` |
 | A tool the agent can call | a `ToolService` + `ToolHandler` in `Sources/HarnessCore/Tools/` | `ToolServicesTests` |
 | A setting the agent can change from chat | `HarnessControls` + `HarnessTools.swift` | `ToolServicesTests` |
-| A Telegram action | `telegram-tools.json` and its area file in `packages/LocalAgent/Sources/LocalAgent/Areas/` | `LocalAgentEngineActionTests` |
-| A chat feature in Telegram | `packages/AIAssistantUI`, records in `packages/LocalAgent/Sources/LocalAgent/AIAssistantHistory.swift` | `AIAssistantConversationsTests` |
+| A Telegram action | `telegram-tools.json` and its area file in `Packages/LocalAgent/Sources/LocalAgent/Areas/` | `LocalAgentEngineActionTests` |
+| A chat feature in Telegram | `packages/AIAssistantUI`, records in `Packages/LocalAgent/Sources/LocalAgent/AIAssistantHistory.swift` | `AIAssistantConversationsTests` |
 | What the agent can build in Telegram (add-ons, starters, the add-on guide) | `packages/AssistantStudio` in Telegram, then regenerate `GuestAddons.generated.swift` and `docs/assistant-capability-guide.md` ([docs/building-ui.md](docs/building-ui.md#knowledge)) | `StarterTests`, `AddonToolsTests` |
 | Changes to Telegram's own screens | the fast design lane `change_design` in `Sources/HarnessCore/Design`, the `loom_*` tools in `packages/Loom/Sources/LoomTools/Agent` and `Areas/LoomActions.swift`, the guide in `GuestFiles.screenChangeGuide` | `DesignLaneTests`, `AgentToolsTests` (LoomTelegram), `AddonToolsTests` |
 | Message widgets and games | `Sources/LoomWidgetKit`, `GuestWidgets.swift` | `LoomWidgetTests` |
@@ -121,7 +121,7 @@ that as the tool result. The schema and the default rule come from `telegram-too
 dispatcher and Settings → Telegram always agree. Telegram reports the actions it really has
 (`POST /v1/telegram-tools`); the broker refuses any other one with "this Telegram build doesn't offer it".
 
-Actions are grouped by area, one file each in `packages/LocalAgent/Sources/LocalAgent/Areas/` (accounts, bots,
+Actions are grouped by area, one file each in `Packages/LocalAgent/Sources/LocalAgent/Areas/` (accounts, bots,
 gifts, live locations, the Mac's location, QR codes, storage and network usage, ...; `ls` the folder). An area file holds
 everything for its actions: the environment protocol with "unsupported" defaults, the dispatcher cases that validate
 arguments and ask for consent, and the Telegram implementation. Chats, messages and news use the core
@@ -132,7 +132,7 @@ links and moderation cases are in `LocalAgentEngineActions.swift`. `batch` stays
 
 To add an action to an existing area:
 
-1. Describe it in `packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json`: name, group, title,
+1. Describe it in `Packages/LocalAgent/Sources/LocalAgent/Resources/telegram-tools.json`: name, group, title,
    default rule, description and JSON-schema parameters. The harness and the Telegram settings UI both read it.
 2. In the area file, add the method to the area's protocol and its default, a `case` in the area's `perform…`
    function, and the implementation in the `TelegramAgentEnvironment` extension.
@@ -291,7 +291,9 @@ changes Lockdown or loosens a rule; `SetupScopeTests` lists routes that must sta
 
 Dictator ships in English, Russian, Ukrainian, Spanish, Italian and Persian. User-facing text lives in
 `Sources/AgentHarnessApp/Resources/<lang>.lproj` and `Sources/HarnessCore/Resources/<lang>.lproj`; lookups follow the
-preferred app language and fall back to English. `CoreL10n.diagnostic` translates diagnostics where they are shown,
+preferred app language and fall back to English. `Packages/LocalAgent` and `Packages/AgentAccessibility` run inside Telegram, so their text
+is Telegram's: keys in Telegram's `Telegram-Mac/en.lproj/Localizable.strings`, accessors in `Strings+<Target>.swift`
+written by Telegram's `python3 -B tools/l10n gen`, translations from Telegram's language packs. `CoreL10n.diagnostic` translates diagnostics where they are shown,
 while `HarnessMessage.diagnostic` keeps English for the journal, the model and retry logic. CLI usage, debug routes,
 tool payloads for the model and evaluation fixtures stay English and are never reused as UI labels.
 `LocalizationTests` runs `Tests/LocalizationLint.py`, which finds hard-coded UI text, and checks every language has
@@ -325,7 +327,7 @@ every key.
 
 ```
 cd tools/agent-harness && swift test
-cd packages/LocalAgent && swift test
+cd Packages/LocalAgent && swift test
 ```
 
 Every plugin file is parsed and its setup is checked with `bash -n`. Every tool service must have instructions and
