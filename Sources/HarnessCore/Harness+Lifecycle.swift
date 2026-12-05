@@ -51,7 +51,7 @@ extension Harness {
             completion(.failure(error))
             return
         }
-        let firstGolden = useGolden && attempt == 1 && !paths.isProvisioned
+        let firstGolden = GuestArchitecture.usesGoldenImage && useGolden && attempt == 1 && !paths.isProvisioned
         let background = firstGolden || Harness.installsDefaultsInBackground(config)
         let defaults = background ? [] : setupDefaults()
         setPhase(.provisioning, CoreL10n.tr("setup.downloadDebian"))

@@ -5,7 +5,7 @@ final class DesktopTests: XCTestCase {
     func testDesktopPluginSetsUpAutologinKernelAndComputerUse() throws {
         let plugin = try XCTUnwrap(HarnessPlugins.plugin(id: HarnessPlugins.desktopId))
         XCTAssertTrue(plugin.installScript.contains("autologin-user=hermes"))
-        XCTAssertTrue(plugin.installScript.contains("linux-image-arm64"), "the cloud kernel has no screen or USB input drivers")
+        XCTAssertTrue(plugin.installScript.contains("linux-image-\(GuestArchitecture.debian)"), "the cloud kernel has no screen or USB input drivers")
         XCTAssertTrue(plugin.installScript.contains("GRUB_DEFAULT="))
         XCTAssertTrue(plugin.installScript.contains("Environment=DISPLAY=:0"))
         XCTAssertTrue(plugin.installScript.contains("touch \(HarnessPlugins.computerUseMarker)"))

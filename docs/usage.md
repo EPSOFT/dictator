@@ -135,7 +135,7 @@ client):
 The app starts provisioning in the background when it opens without a VM, so it runs while the user connects
 Telegram and chooses a model. Removing the VM turns that off until the user sets one up again.
 
-1. Downloads `debian-13-genericcloud-arm64.tar.xz` and checks it against Debian's `SHA512SUMS`.
+1. Downloads `debian-13-genericcloud-arm64.tar.xz` (`-amd64` on an Intel Mac) and checks it against Debian's `SHA512SUMS`.
 2. Builds a cloud-init `NoCloud` seed ISO with `hdiutil` (`GuestScripts.userData`).
 3. Boots over EFI with NAT networking (up to 6 CPUs and 6 GB, `HarnessResources.setup`), while the provision script:
    - installs the packages the agent's installer needs (`GuestScripts.firstPackages`: `socat`, `git`, `libatomic1`

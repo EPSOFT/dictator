@@ -270,7 +270,7 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
     public static let desktopHeight = 900
 
     static let desktopApt = [
-        "linux-image-arm64", "xserver-xorg-core", "xserver-xorg-input-libinput", "x11-xserver-utils", "xinit", "lightdm", "lightdm-gtk-greeter",
+        "linux-image-\(GuestArchitecture.debian)", "xserver-xorg-core", "xserver-xorg-input-libinput", "x11-xserver-utils", "xinit", "lightdm", "lightdm-gtk-greeter",
         "xfce4", "xfce4-terminal", "xfce4-taskmanager", "thunar", "mousepad", "ristretto", "dbus-x11", "at-spi2-core", "adwaita-icon-theme",
         "fonts-dejavu", "fonts-noto-core", "fonts-noto-color-emoji", "chromium", "xdotool", "wmctrl", "scrot", "xclip"
     ]
@@ -298,7 +298,7 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         systemctl set-default graphical.target >>"$LOG" 2>&1 || fail "graphical target"
         systemctl enable lightdm.service >>"$LOG" 2>&1 || true
         report "plugin desktop: switching to a kernel with screen and input drivers"
-        generic=$(ls /boot/vmlinuz-*-arm64 2>/dev/null | grep -v cloud | sed 's|/boot/vmlinuz-||' | sort -V | tail -n 1)
+        generic=$(ls /boot/vmlinuz-*-\(GuestArchitecture.debian) 2>/dev/null | grep -v cloud | sed 's|/boot/vmlinuz-||' | sort -V | tail -n 1)
         [ -n "$generic" ] || fail "no desktop kernel"
         update-grub >>"$LOG" 2>&1 || fail "update-grub"
         menu=$(grep -o "gnulinux-advanced-[0-9a-fA-F-]*" /boot/grub/grub.cfg | head -n 1)

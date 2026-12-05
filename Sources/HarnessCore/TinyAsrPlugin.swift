@@ -8,11 +8,19 @@ extension HarnessPlugins {
     public static let tinyasrRepository = "https://github.com/dkaraush/tinyasr.git"
     public static let tinyasrRust = "1.100.1"
     static let tinyasrRustRelease = "2026-11-27"
+    #if arch(x86_64)
+    static let tinyasrRustChecksums = """
+    e8e8f0a79da23a7526aea34f2da59e96ea8f51e4ef5e5a3831f71f41e63a495e  rustc
+    f0a81f7ea2e3238e85fadb3b9f5bc03111ed368697a04dd350567f6ed836d638  cargo
+    27c6ff8ce7d6a968dc98c74e0c214a92a1e7b61d7c2b027189040bc649a4bdc1  rust-std
+    """
+    #else
     static let tinyasrRustChecksums = """
     1c195c642704e29d908f784e4df6b3fd90bc792f8ac8a1b222b1dfa36c8f9e40  rustc
     c1996df187de68a3b637a211424ad17988c78eed483199067333081f38989ee9  cargo
     0d3133492cb063e54073458f05dc59d7ec05a944f6942f47854b6aef74b6ec26  rust-std
     """
+    #endif
 
     public static func tinyasr(latest: Bool = false) -> HarnessPlugin {
         let sources = "/opt/tinyasr/service-source"
@@ -106,7 +114,7 @@ extension HarnessPlugins {
     report "plugin tinyasr: installing the Rust toolchain"
     export DEBIAN_FRONTEND=noninteractive
     apt-get install -y --no-install-recommends build-essential curl xz-utils git ca-certificates socat >>"$LOG" 2>&1 || fail "apt packages"
-    case "$(uname -m)" in aarch64) RUST_TARGET=aarch64-unknown-linux-gnu ;; *) fail "no Rust $RUST_VERSION for $(uname -m)" ;; esac
+    case "$(uname -m)" in aarch64) RUST_TARGET=aarch64-unknown-linux-gnu ;; x86_64) RUST_TARGET=x86_64-unknown-linux-gnu ;; *) fail "no Rust $RUST_VERSION for $(uname -m)" ;; esac
     TOOLCHAIN="$ROOT/rust/$RUST_VERSION"
     if [ "$("$TOOLCHAIN/bin/rustc" --version 2>/dev/null | awk '{print $2}')" != "$RUST_VERSION" ]; then
       rm -rf "$ROOT/rust"

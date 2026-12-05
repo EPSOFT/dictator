@@ -3,7 +3,7 @@ import CryptoKit
 
 public struct ImageStore {
     public static let imageDirectory = "https://cloud.debian.org/images/cloud/trixie/latest"
-    public static let archiveName = "debian-13-genericcloud-arm64.tar.xz"
+    public static let archiveName = "debian-13-genericcloud-\(GuestArchitecture.debian).tar.xz"
 
     private let paths: HarnessPaths
     private let journal: Journal

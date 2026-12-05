@@ -111,7 +111,7 @@ public struct HarnessPaths {
     }
 
     public var cache: URL { storageRoot.appendingPathComponent("cache", isDirectory: true) }
-    public var imageArchive: URL { cache.appendingPathComponent("debian-genericcloud-arm64.tar.xz") }
+    public var imageArchive: URL { cache.appendingPathComponent("debian-genericcloud-\(GuestArchitecture.debian).tar.xz") }
 
     public var vm: URL { storageRoot.appendingPathComponent("vm", isDirectory: true) }
     public var baseDisk: URL { vm.appendingPathComponent("base.raw") }

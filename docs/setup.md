@@ -86,7 +86,8 @@ Debug builds.
 
 ## Install
 
-Needs an Apple silicon Mac on macOS 14 or later. Building requires Xcode 26 or later to compile the Icon Composer app icon
+Needs a Mac on macOS 14 or later. On an Intel Mac the VM is Debian amd64 and the first setup provisions it from Debian's
+cloud image, because the golden image is arm64 only. Building requires Xcode 26 or later to compile the Icon Composer app icon
 (`App/Teleharness.icon`). Its red BETA corner ribbon is `BetaRibbon.svg`, drawn with the lettering as outlined paths by
 `swift scripts/beta-ribbon.swift` run from this folder.
 
