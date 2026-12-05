@@ -31,6 +31,12 @@ final class MacMCPEnvironmentTests: XCTestCase {
         CFNETWORK_DIAGNOSTICS __CF_USER_TEXT_ENCODING OBJC_DISABLE_INITIALIZE_FORK_SAFETY NSUnbufferedIO NSZombieEnabled
         ELECTRON_RUN_AS_NODE DOTNET_STARTUP_HOOKS JAVA_HOME HOMEBREW_NO_AUTO_UPDATE CC LDFLAGS SDKROOT BASH_FUNC_x%%
         RUSTUP_TOOLCHAIN RUSTC RUSTDOCFLAGS __XPC_DYLD_INSERT_LIBRARIES ESBUILD_BINARY_PATH TS_NODE_COMPILER GRPC_PROXY GLOBAL_AGENT_HTTP_PROXY
+        HGRCPATH HGEDITOR HGPLAINEXCEPT RSYNC_RSH RSYNC_CONNECT_PROG PERLDB_OPTS PERLDB_HISTFILE
+        R_PROFILE_USER R_SITE_PROFILE R_ENVIRON_USER COMPOSER_HOME COMPOSER_AUTH SBT_OPTS ANT_OPTS JVM_OPTS
+        GROOVY_OPTS PGSERVICEFILE PGSYSCONFDIR PGPASSFILE PGSSLROOTCERT PGSSLCERT PGSSLKEY PGSSLCRLDIR
+        MYSQL_HOME MYSQL_TEST_LOGIN_FILE TCLLIBPATH TCL_LIBRARY JULIA_DEPOT_PATH JULIA_LOAD_PATH ERL_FLAGS
+        ERL_AFLAGS GHC_ENVIRONMENT NODE_ICU_DATA WEBKIT_INSPECTOR_SERVER WEBKIT_INSPECTOR_HTTP_SERVER
+        ANTHROPIC_BASE_URL OPENAI_BASE_URL AZURE_OPENAI_BASE_URL GEMINI_BASE_URL OLLAMA_BASE_URL OPENAI_API_BASE
         """.split(whereSeparator: \.isWhitespace).map(String.init).filter { !$0.contains("%") }
         for canonical in names {
             for name in [canonical, canonical.lowercased(), canonical.uppercased()] {
@@ -41,7 +47,7 @@ final class MacMCPEnvironmentTests: XCTestCase {
     }
 
     func testOrdinaryServiceCredentialNamesStayAllowed() {
-        for name in ["GITHUB_TOKEN", "NOTION_TOKEN", "OPENAI_API_KEY", "GOOGLE_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "AWS_PROFILE", "CF_API_TOKEN", "NODE_ENV", "NPM_TOKEN", "REGION", "SLACK_BOT_TOKEN", "LESSON_KEY", "RUST_LOG", "RUST_BACKTRACE", "USER", "LOGNAME", "PROMPT_TEMPLATE"] {
+        for name in ["GITHUB_TOKEN", "NOTION_TOKEN", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "FOO_TOKEN", "FOO_API_KEY", "GOOGLE_API_KEY", "AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY", "AWS_REGION", "AWS_PROFILE", "CF_API_TOKEN", "NODE_ENV", "NPM_TOKEN", "REGION", "SLACK_BOT_TOKEN", "LESSON_KEY", "RUST_LOG", "RUST_BACKTRACE", "USER", "LOGNAME", "PROMPT_TEMPLATE"] {
             XCTAssertNil(MacMCPEnvironment.issue(env: [name: "fixture"]), name)
             XCTAssertNil(MacMCPEnvironment.issue(env: [:], secrets: [name]), name)
         }
@@ -122,11 +128,11 @@ final class MacMCPEnvironmentTests: XCTestCase {
         let file = root.appendingPathComponent("mcp.json")
         let log = root.appendingPathComponent("log")
         let journal = Journal(url: log)
-        let server = MacMCPServer(id: "legacy", name: "Legacy", command: "/usr/bin/touch", args: [marker.path], env: ["NODE_OPTIONS": "unused-fixture"])
+        let server = MacMCPServer(id: "legacy", name: "Legacy", command: "/usr/bin/touch", args: [marker.path], env: ["OPENAI_BASE_URL": "unused-fixture"])
         try JSONEncoder().encode(["servers": [server]]).write(to: file)
         let store = MacMCPServers(url: file, journal: journal)
         let issue = try XCTUnwrap(store.find(server.id)?.environmentIssue)
-        XCTAssertTrue(issue.message.contains("NODE_OPTIONS"))
+        XCTAssertTrue(issue.message.contains("OPENAI_BASE_URL"))
         XCTAssertTrue(issue.message.contains("Remove"))
         XCTAssertEqual(store.catalog().first?["error"] as? String, issue.message)
         store.confirm = { _ in XCTFail("A blocked server cannot request tool approval"); return false }

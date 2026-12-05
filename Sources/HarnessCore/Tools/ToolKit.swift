@@ -230,9 +230,15 @@ public final class ToolRouter {
             onCall?(service, tool, Date().timeIntervalSince(started), reply)
             return reply
         }
-        let caller = attribute(tool)
+        let scope = ToolCallScope.current
+        var caller = scope?.pinnedCaller(deliver: deliver) ?? attribute(tool)
         let busy = running()
         guardian.noteActive(busy)
+        if let scope, scope.legacyBridge, !caller.exact,
+           guardian.taintedAnywhere() || guardian.outsideRecently(excluding: busy) || guardian.latestWindow() != nil {
+            scope.discardCallerGuess()
+            caller = ActiveCaller(session: InjectionGuard.unattributed)
+        }
         let session = guardian.session(for: caller, running: busy, deliver: deliver)
         let botWebsite = service == "web" && caller.ownsBotRequest(running: busy)
         if let refusal = guardian.check(session: session, chat: caller.chat, service: service, tool: tool, body: body, botWebsite: botWebsite) {

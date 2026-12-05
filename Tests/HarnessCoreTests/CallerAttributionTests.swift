@@ -33,12 +33,16 @@ final class CallerAttributionTests: XCTestCase {
         }
 
         func notify(origin: String?, privileged: Bool = true) -> (ok: Bool, error: String) {
-            let body = #"{"title":"hi","text":"there"}"#
+            let reply = post("/harness/mac/show_notification", body: #"{"title":"hi","text":"there"}"#, origin: origin, privileged: privileged)
+            return (reply.json["ok"] as? Bool == true, reply.json["error"] as? String ?? reply.head)
+        }
+
+        func post(_ path: String, body: String = "{}", origin: String? = nil, privileged: Bool = false) -> (head: String, json: [String: Any]) {
             let line = origin.map { ProxyServer.originPrefix + $0 + "\n" } ?? ""
-            let raw = line + "POST /harness/mac/show_notification HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
+            let raw = line + "POST \(path) HTTP/1.1\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)"
             let reply = exchange(raw, serve: { [proxy] in proxy.serve(fd: $0, privileged: privileged) })
             let object = (try? JSONSerialization.jsonObject(with: Data(reply.body.utf8))) as? [String: Any] ?? [:]
-            return (object["ok"] as? Bool == true, object["error"] as? String ?? reply.head)
+            return (reply.head, object)
         }
 
         func turnedOff(origin: String?, privileged: Bool = true) -> Bool {
@@ -55,6 +59,10 @@ final class CallerAttributionTests: XCTestCase {
         func hook(_ session: String) -> String {
             guardian.turnBegan(session)
             return guardian.openWindowId(session) ?? ""
+        }
+
+        func startNotification(for session: String) {
+            link.noteProgress(["type": "tool", "id": "notification", "tool": "mcp_mac_show_notification", "status": "running"], key: session)
         }
     }
 
@@ -447,6 +455,184 @@ print("queued and bounded")
         XCTAssertTrue(rig.notify(origin: rig.program(window: "")).ok)
         XCTAssertTrue(rig.turnedOff(origin: nil, privileged: false), "a connection that went round the bridge has no origin")
         XCTAssertEqual(rig.notified.count, 2)
+    }
+
+    func testPlainBridgeCannotUseALastOwnerGuessDuringOrAfterAHook() {
+        let rig = Rig()
+        rig.ownerChat = "owner-chat"
+        let tasks = Counter()
+        rig.proxy.tools.register("tasks", FlowHandler { _, _ in
+            tasks.increment()
+            return .ok(["created": true])
+        })
+        XCTAssertTrue(rig.notify(origin: nil, privileged: false).ok)
+        let hook = "hook-2-5550001"
+        XCTAssertFalse(rig.hook(hook).isEmpty)
+        XCTAssertTrue(rig.turnedOff(origin: nil, privileged: false))
+        rig.guardian.noteOutside(hook, privateData: false, text: "hello", because: "telegram/incoming")
+        rig.guardian.turnEnded(hook)
+        XCTAssertEqual(rig.link.activeCaller(tool: "create_hook", wait: 0, resolve: { $0 }), ActiveCaller(session: "owner-chat", chat: "owner-chat"))
+        let reply = rig.post("/harness/tasks/create_hook", body: #"{"name":"Fixture","prompt":"Review"}"#)
+        XCTAssertEqual(reply.json["ok"] as? Bool, false)
+        XCTAssertTrue((reply.json["error"] as? String)?.contains("started by an incoming message") == true)
+        XCTAssertTrue(rig.turnedOff(origin: nil, privileged: false))
+        XCTAssertEqual(tasks.count, 0)
+        XCTAssertEqual(rig.notified.count, 1)
+    }
+
+    func testPlainBridgeStillAcceptsAnExactOwnerToolMatchAfterAHook() {
+        let rig = Rig()
+        let hook = "hook-2-5550001"
+        XCTAssertFalse(rig.hook(hook).isEmpty)
+        rig.guardian.turnEnded(hook)
+        holdTurn("owner-chat", in: rig)
+        XCTAssertTrue(rig.turnedOff(origin: nil, privileged: false))
+        rig.startNotification(for: "owner-chat")
+        XCTAssertTrue(rig.notify(origin: nil, privileged: false).ok)
+        XCTAssertEqual(rig.notified.count, 1)
+    }
+
+    func testPlainBridgeAcceptsAnOwnerToolMatchAfterItsOwnWebRead() {
+        let rig = Rig()
+        let owner = "owner-chat"
+        holdTurn(owner, in: rig)
+        rig.guardian.noteOutside(owner, privateData: false, untrusted: false, because: "web page")
+        rig.startNotification(for: owner)
+        let reply = rig.notify(origin: nil, privileged: false)
+        XCTAssertTrue(reply.ok, reply.error)
+        XCTAssertEqual(rig.notified.count, 1)
+    }
+
+    func testPlainBridgeAcceptsAnOwnerAfterItsOwnWebReadWithoutAToolStart() {
+        let rig = Rig()
+        let owner = "owner-chat"
+        holdTurn(owner, in: rig)
+        rig.guardian.noteOutside(owner, privateData: false, untrusted: false, because: "web page")
+        let reply = rig.notify(origin: nil, privileged: false)
+        XCTAssertTrue(reply.ok, reply.error)
+        XCTAssertEqual(rig.notified.count, 1)
+    }
+
+    func testPlainBridgeAcceptsAnOwnerWhenItsToolStartArrivesLate() {
+        for attributionWait: TimeInterval in [0, 1] {
+            let rig = Rig()
+            let owner = "owner-chat"
+            holdTurn(owner, in: rig)
+            rig.guardian.noteOutside(owner, privateData: false, untrusted: false, because: "web page")
+            let reply = notifyWithLateStart(for: owner, attributionWait: attributionWait, in: rig)
+            XCTAssertTrue(reply.ok, reply.error)
+            XCTAssertEqual(rig.notified.count, 1)
+        }
+    }
+
+    func testPlainBridgeAcceptsBothOwnersToolMatchesAfterOneReadsTheWeb() {
+        let rig = Rig()
+        let first = "owner-a"
+        let second = "owner-b"
+        holdTurn(first, in: rig)
+        holdTurn(second, in: rig)
+        rig.guardian.noteOutside(first, privateData: false, untrusted: false, because: "web page")
+        for owner in [second, first] {
+            rig.startNotification(for: owner)
+            let reply = rig.notify(origin: nil, privileged: false)
+            XCTAssertTrue(reply.ok, reply.error)
+        }
+        XCTAssertEqual(rig.notified.count, 2)
+    }
+
+    func testPlainBridgeAcceptsAScheduledTaskInACleanState() {
+        let rig = Rig()
+        holdTurn("automation-12-1", in: rig)
+        let reply = rig.notify(origin: nil, privileged: false)
+        XCTAssertTrue(reply.ok, reply.error)
+        XCTAssertEqual(rig.notified.count, 1)
+    }
+
+    func testPlainBridgeWaitsForAScheduledTasksToolStartAfterAnEndedHook() {
+        let rig = Rig()
+        let hook = "hook-1-5550001"
+        rig.guardian.turnBegan(hook)
+        rig.guardian.turnEnded(hook)
+        XCTAssertNotNil(rig.guardian.latestWindow()?.end)
+        let schedule = "automation-12-1"
+        holdTurn(schedule, in: rig)
+        XCTAssertTrue(rig.turnedOff(origin: nil, privileged: false))
+        let reply = notifyWithLateStart(for: schedule, attributionWait: 1, in: rig)
+        XCTAssertTrue(reply.ok, reply.error)
+        XCTAssertEqual(rig.notified.count, 1)
+    }
+
+    private func notifyWithLateStart(for session: String, attributionWait: TimeInterval, in rig: Rig) -> (ok: Bool, error: String) {
+        let started = expectation(description: "notification tool start")
+        rig.proxy.tools.attribute = { [weak rig] tool in
+            guard let rig else { return ActiveCaller() }
+            DispatchQueue.global().asyncAfter(deadline: .now() + 0.05) {
+                rig.startNotification(for: session)
+                started.fulfill()
+            }
+            let caller = rig.link.activeCaller(tool: tool, wait: attributionWait, resolve: { $0 })
+            XCTAssertEqual(caller.session, session)
+            XCTAssertEqual(caller.exact, attributionWait > 0)
+            return caller
+        }
+        let reply = rig.notify(origin: nil, privileged: false)
+        wait(for: [started], timeout: 2)
+        return reply
+    }
+
+    func testRootConnectionsWithoutAnOriginCannotUseOwnerToolAttribution() {
+        let rig = Rig()
+        rig.proxy.tools.attribute = { _ in ActiveCaller(session: "owner-chat", chat: "owner-chat", exact: true) }
+        XCTAssertTrue(rig.turnedOff(origin: nil))
+        XCTAssertTrue(rig.notify(origin: rig.program(window: "")).ok)
+        XCTAssertFalse(rig.hook("hook-2-5550001").isEmpty)
+        XCTAssertTrue(rig.turnedOff(origin: nil))
+        XCTAssertEqual(rig.notified.count, 1)
+        let egress = rig.post("/harness/egress", body: #"{"host":"pypi.org","port":443}"#, privileged: true)
+        XCTAssertTrue(egress.head.contains("200"))
+        XCTAssertEqual(egress.json["allow"] as? Bool, true)
+    }
+
+    func testTaintedEgressAsksEvenWithAnAlwaysAnswerOnDisk() throws {
+        let rig = Rig()
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let url = root.appendingPathComponent("remembered-answers.json")
+        let stored = RememberedAnswers(url: url, journal: nil)
+        let hosts = ["proxy.golang.org", "sum.golang.org", "registry.npmjs.org", "api.github.com"]
+        for host in hosts {
+            let confirmation = MacConfirmation(script: "guard-network", title: host, text: "", subject: host)
+            stored.remember(confirmation, allowed: true)
+        }
+        let remembered = RememberedAnswers(url: url, journal: nil)
+        XCTAssertEqual(remembered.all.count, hosts.count)
+        let asked = Counter()
+        rig.guardian.ask = { approval in
+            if let answer = remembered.answer(for: approval.confirmation) {
+                return answer
+            }
+            XCTAssertNil(approval.confirmation.memoryKey)
+            asked.increment()
+            return false
+        }
+        func connect(_ host: String) -> Bool? {
+            rig.post("/harness/egress", body: #"{"host":"\#(host)","port":443}"#, privileged: true).json["allow"] as? Bool
+        }
+
+        rig.proxy.tools.running = { ["owner-chat"] }
+        XCTAssertEqual(connect("proxy.golang.org"), true)
+        XCTAssertEqual(asked.count, 0)
+        rig.guardian.noteOutside("owner-chat", privateData: true, because: "telegram/read_messages")
+        for host in hosts {
+            XCTAssertEqual(connect(host), false, host)
+        }
+        let hook = "hook-2-5550001"
+        rig.guardian.noteRunStarted(hook)
+        rig.proxy.tools.running = { [hook] }
+        for host in hosts {
+            XCTAssertEqual(connect(host), false, host)
+        }
+        XCTAssertEqual(asked.count, hosts.count * 2)
     }
 
     func testTwoHooksAnsweringAtOnceAreNeverThePersonAnswersLastChat() throws {

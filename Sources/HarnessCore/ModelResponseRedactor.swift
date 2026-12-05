@@ -2,38 +2,157 @@ import Foundation
 
 struct SecretRedactionPatterns {
     typealias Entry = (needle: Data, replacement: Data)
+    private let entries: [Entry]
     private let byFirstByte: [UInt8: [Entry]]
 
-    init(entries: [Entry]) {
-        let longestFirst = entries.sorted { $0.needle.count > $1.needle.count }
-        byFirstByte = Dictionary(grouping: longestFirst) { $0.needle[$0.needle.startIndex] }
+    init(values: [String: String]) {
+        let entries: [Entry] = values.sorted { $0.key < $1.key }.flatMap { name, value -> [Entry] in
+            guard value.count >= SecretVault.minimumRedactedLength else { return [] }
+            let replacement = Data("[secret \(name)]".utf8)
+            let variants = [value] + SecretEncodings.variants(of: value)
+            let forms = Set(variants.flatMap { [$0] + Self.jsonEscaped($0) })
+            return forms.map { (Data($0.utf8), replacement) }
+        }
+        self.entries = entries.sorted { $0.needle.count > $1.needle.count }
+        byFirstByte = Dictionary(grouping: self.entries) { $0.needle[$0.needle.startIndex] }
+    }
+
+    var isEmpty: Bool { entries.isEmpty }
+
+    func redact(_ data: Data) -> Data {
+        guard !isEmpty,
+              data.range(of: Self.percentSign) != nil || entries.contains(where: { data.range(of: $0.needle) != nil }) else {
+            return data
+        }
+        var pending = data
+        return take(from: &pending, final: true)
+    }
+
+    private static let percent: UInt8 = 37
+    private static let percentSign = Data([percent])
+
+    private enum Match {
+        case none
+        case partial
+        case complete(end: Int, replacement: Data)
     }
 
     func take(from pending: inout Data, final: Bool) -> Data {
+        let lastPercent = pending.range(of: Self.percentSign, options: .backwards)?.lowerBound
         var output = Data()
         var cursor = pending.startIndex
         var literalStart = cursor
         scan: while cursor < pending.endIndex {
-            if let candidates = byFirstByte[pending[cursor]] {
-                let rest = pending[cursor...]
-                for (needle, replacement) in candidates {
-                    if !final && rest.count < needle.count && needle.starts(with: rest) {
-                        break scan
-                    }
-                    if rest.starts(with: needle) {
-                        output.append(pending[literalStart..<cursor])
-                        output.append(replacement)
-                        cursor += needle.count
-                        literalStart = cursor
-                        continue scan
-                    }
+            var match = literalMatch(pending, at: cursor, final: final)
+            if let lastPercent, cursor <= lastPercent {
+                switch percentMatch(pending, at: cursor, final: final) {
+                case .partial:
+                    break scan
+                case let .complete(end, replacement):
+                    if case .partial = match { break scan }
+                    if case let .complete(literalEnd, _) = match, literalEnd >= end { break }
+                    match = .complete(end: end, replacement: replacement)
+                case .none:
+                    break
                 }
             }
-            cursor += 1
+            switch match {
+            case .none:
+                cursor += 1
+            case .partial:
+                if let start = Self.escapeStart(containing: cursor, in: pending) {
+                    cursor = max(literalStart, start)
+                }
+                break scan
+            case let .complete(end, replacement):
+                output.append(pending[literalStart..<cursor])
+                output.append(replacement)
+                cursor = end
+                literalStart = end
+            }
         }
         output.append(pending[literalStart..<cursor])
         pending = Data(pending[cursor...])
         return output
+    }
+
+    private func literalMatch(_ data: Data, at start: Int, final: Bool) -> Match {
+        guard let candidates = byFirstByte[data[start]] else { return .none }
+        let rest = data[start...]
+        for (needle, replacement) in candidates {
+            if !final && rest.count < needle.count && needle.starts(with: rest) {
+                return .partial
+            }
+            if rest.starts(with: needle) {
+                return .complete(end: start + needle.count, replacement: replacement)
+            }
+        }
+        return .none
+    }
+
+    private func percentMatch(_ data: Data, at start: Int, final: Bool) -> Match {
+        guard let first = Self.decodedByte(in: data, at: start, final: final) else { return .partial }
+        guard let candidates = byFirstByte[first.byte], Self.escapeStart(containing: start, in: data) == nil else { return .none }
+        for (needle, replacement) in candidates {
+            var position = first.end
+            var matches = true
+            for expected in needle.dropFirst() {
+                guard position < data.endIndex, let next = Self.decodedByte(in: data, at: position, final: final) else {
+                    if !final { return .partial }
+                    matches = false
+                    break
+                }
+                guard next.byte == expected else {
+                    matches = false
+                    break
+                }
+                position = next.end
+            }
+            if matches {
+                return .complete(end: position, replacement: replacement)
+            }
+        }
+        return .none
+    }
+
+    private static func escapeStart(containing position: Int, in data: Data) -> Int? {
+        for start in max(data.startIndex, position - 2) ..< position where data[start] == percent {
+            if let decoded = decodedByte(in: data, at: start, final: true), decoded.end > position {
+                return start
+            }
+        }
+        return nil
+    }
+
+    private static func decodedByte(in data: Data, at start: Int, final: Bool) -> (byte: UInt8, end: Int)? {
+        let byte = data[start]
+        let next = start + 1
+        guard byte == percent else { return (byte, next) }
+        if !final && (next == data.endIndex || (next + 1 == data.endIndex && hexDigit(data[next]) != nil)) {
+            return nil
+        }
+        guard next + 1 < data.endIndex, let high = hexDigit(data[next]), let low = hexDigit(data[next + 1]) else {
+            return (byte, next)
+        }
+        return (high * 16 + low, next + 2)
+    }
+
+    private static func hexDigit(_ byte: UInt8) -> UInt8? {
+        switch byte {
+        case 48 ... 57: return byte - 48
+        case 65 ... 70: return byte - 55
+        case 97 ... 102: return byte - 87
+        default: return nil
+        }
+    }
+
+    private static func jsonEscaped(_ value: String) -> [String] {
+        return [JSONSerialization.WritingOptions.withoutEscapingSlashes, []].compactMap { options in
+            guard let data = try? JSONSerialization.data(withJSONObject: [value], options: options), let text = String(data: data, encoding: .utf8) else {
+                return nil
+            }
+            return String(text.dropFirst(2).dropLast(2))
+        }
     }
 }
 

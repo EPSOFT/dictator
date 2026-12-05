@@ -6,16 +6,18 @@ final class ToolCallScope {
     private static var issued = 0
 
     let id: Int
-    let pinned: String?
+    private(set) var pinned: String?
     let windowlessTaint: Bool?
+    let legacyBridge: Bool
     private var chosen: [String: String] = [:]
     private var exact: Set<String> = []
     private var unattributed: [String: (keys: [String], last: String?, orphaned: Bool)] = [:]
     private var endings: [() -> Void] = []
 
-    private init(pinned: String?, windowlessTaint: Bool?) {
+    private init(pinned: String?, windowlessTaint: Bool?, legacyBridge: Bool) {
         self.pinned = pinned
         self.windowlessTaint = windowlessTaint
+        self.legacyBridge = legacyBridge
         ToolCallScope.lock.lock()
         ToolCallScope.issued += 1
         id = ToolCallScope.issued
@@ -26,11 +28,11 @@ final class ToolCallScope {
         return Thread.current.threadDictionary[threadKey] as? ToolCallScope
     }
 
-    static func run<Value>(pinned: String? = nil, windowlessTaint: Bool? = nil, _ body: () throws -> Value) rethrows -> Value {
+    static func run<Value>(pinned: String? = nil, windowlessTaint: Bool? = nil, legacyBridge: Bool = false, _ body: () throws -> Value) rethrows -> Value {
         let dictionary = Thread.current.threadDictionary
         let outer = dictionary[threadKey]
         let previous = outer as? ToolCallScope
-        let scope = ToolCallScope(pinned: pinned ?? previous?.pinned, windowlessTaint: windowlessTaint ?? (pinned == nil ? previous?.windowlessTaint : nil))
+        let scope = ToolCallScope(pinned: pinned ?? previous?.pinned, windowlessTaint: windowlessTaint ?? (pinned == nil ? previous?.windowlessTaint : nil), legacyBridge: legacyBridge || previous?.legacyBridge == true)
         dictionary[threadKey] = scope
         defer {
             scope.endings.forEach { $0() }
@@ -42,6 +44,14 @@ final class ToolCallScope {
             }
         }
         return try body()
+    }
+
+    func discardCallerGuess() {
+        pinned = InjectionGuard.unattributed
+    }
+
+    func pinnedCaller(deliver: (String) -> String) -> ActiveCaller? {
+        pinned.map { ActiveCaller(session: $0, chat: $0 == InjectionGuard.unattributed ? nil : deliver($0), exact: true) }
     }
 
     func key(_ link: String) -> String? {

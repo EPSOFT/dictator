@@ -11,10 +11,11 @@ public struct GuardApproval: Equatable {
     public var detail = ""
     public var alone = false
     var botWebsite = false
+    var remembers = true
 
     public var confirmation: MacConfirmation {
         let subject = kind == "web" || kind == "network" ? key : nil
-        return MacConfirmation(script: "guard-\(kind)", title: title, text: text, subject: subject, remembers: kind != "combined", botWebsite: botWebsite)
+        return MacConfirmation(script: "guard-\(kind)", title: title, text: text, subject: subject, remembers: remembers && kind != "combined", botWebsite: botWebsite)
     }
 }
 
@@ -483,6 +484,10 @@ public final class InjectionGuard: @unchecked Sendable {
         let now = clock()
         let fresh = { (date: Date) in now.timeIntervalSince(date) < InjectionGuard.lifetime }
         return exposures.contains { fresh($0.value.touched) && ($0.value.tainted || InjectionGuard.triggeredByOthers($0.key)) } || activeOthers.values.contains(where: fresh) || scopes.values.contains { $0.active }
+    }
+
+    func couldBeUntrustedToolCaller() -> Bool {
+        taintedAnywhere() || outsideRecently() || latestWindow() != nil
     }
 
     public func noteActive(_ sessions: [String]) {
@@ -1627,7 +1632,7 @@ public final class InjectionGuard: @unchecked Sendable {
             return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
         }
         if session == InjectionGuard.unattributed, !InjectionGuard.othersMayUse(service: service, tool: tool),
-           ToolCallScope.current?.windowlessTaint ?? (taintedAnywhere() || outsideRecently() || latestWindow() != nil) {
+           ToolCallScope.current?.windowlessTaint ?? couldBeUntrustedToolCaller() {
             log("a call Dictator couldn't tie to a conversation came while an incoming message may still be at work, so \(service)/\(tool) was refused")
             return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
         }
@@ -1941,7 +1946,7 @@ public final class InjectionGuard: @unchecked Sendable {
         let reason = program.map { (InjectionGuard.isHermesProcess($0) ? CoreL10n.tr("injectionGuard.confirm.network.hermes") + "\n\n" : "") + CoreL10n.tr("injectionGuard.confirm.network.program", CoreL10n.argument(host), CoreL10n.argument(suffix), CoreL10n.argument($0)) } ?? (session == InjectionGuard.unattributed ? CoreL10n.tr(running.isEmpty ? "injectionGuard.confirm.network.detached" : "injectionGuard.confirm.network.recent", CoreL10n.argument(host), CoreL10n.argument(suffix)) : guest ? CoreL10n.tr("injectionGuard.confirm.network.guest", CoreL10n.argument(host), CoreL10n.argument(suffix)) : CoreL10n.tr("injectionGuard.confirm.network.description", CoreL10n.argument(host), CoreL10n.argument(suffix)))
         let attributed = process.map { $0.known && !$0.window.isEmpty && $0.window != InjectionGuard.ambiguousWindow && $0.window == window?.id } ?? false
         let paired = session == TelegramBotRunner.chat && (attributed || (process?.window != InjectionGuard.ambiguousWindow && Set(running) == [session]))
-        let approval = GuardApproval(kind: "network", key: host, title: CoreL10n.tr("injectionGuard.let.the.agent.s.computer.connect.to", CoreL10n.argument(host)), text: reason, session: shown, chat: shown, alone: true, botWebsite: paired)
+        let approval = GuardApproval(kind: "network", key: host, title: CoreL10n.tr("injectionGuard.let.the.agent.s.computer.connect.to", CoreL10n.argument(host)), text: reason, session: shown, chat: shown, alone: true, botWebsite: paired, remembers: !taintedContext)
         if dns {
             let key = shown + "|" + host
             lock.lock()

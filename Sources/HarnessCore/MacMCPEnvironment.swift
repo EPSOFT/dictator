@@ -23,7 +23,9 @@ enum MacMCPEnvironment {
         "WGETRC", "NETRC", "KUBECONFIG", "CONTAINER_HOST", "GH_CONFIG_DIR", "GH_HOST", "VIRTUAL_ENV",
         "AWS_CONFIG_FILE", "AWS_SHARED_CREDENTIALS_FILE", "AWS_CA_BUNDLE", "AZURE_CONFIG_DIR",
         "CC", "CXX", "CPP", "AR", "AS", "NM", "LD", "CFLAGS", "CXXFLAGS", "CPPFLAGS", "LDFLAGS", "MAKEFLAGS", "MAKEFILES",
-        "MFLAGS", "CPATH", "LIBRARY_PATH", "SDKROOT", "DEVELOPER_DIR", "TOOLCHAINS", "CFFIXED_USER_HOME"
+        "MFLAGS", "CPATH", "LIBRARY_PATH", "SDKROOT", "DEVELOPER_DIR", "TOOLCHAINS", "CFFIXED_USER_HOME",
+        "RSYNC_RSH", "RSYNC_PROXY", "RSYNC_CONNECT_PROG", "R_ENVIRON", "R_ENVIRON_USER",
+        "PGPASSFILE", "PGSYSCONFDIR", "PGOPTIONS", "NODE_ICU_DATA", "NODE_COMPILE_CACHE"
     ]
     private static let reservedPrefixes = [
         "DYLD_", "LD_", "NPM_CONFIG_", "YARN_", "PNPM_", "COREPACK_", "BUN_", "DENO_", "PYTHON",
@@ -35,8 +37,27 @@ enum MacMCPEnvironment {
         "NSZOMBIE", "NSDEBUG", "NSUNBUFFERED", "NSAUTORELEASE", "NSDEALLOCATE",
         "DOCKER_", "COMPOSE_", "PODMAN_", "KUBE_", "KUBERNETES_", "TF_", "ANSIBLE_", "CLOUDSDK_", "HOMEBREW_",
         "NVM_", "RBENV_", "PYENV_", "ASDF_", "VOLTA_", "FNM_", "MISE_", "SDKMAN_", "CONDA_", "POETRY_", "PIPENV_",
-        "AWS_ENDPOINT_URL", "AWS_CONTAINER_", "AWS_EC2_METADATA", "AWS_WEB_IDENTITY", "AWS_CONFIG", "AWS_SHARED"
+        "AWS_ENDPOINT_URL", "AWS_CONTAINER_", "AWS_EC2_METADATA", "AWS_WEB_IDENTITY", "AWS_CONFIG", "AWS_SHARED",
+        "HG", "PERLDB", "COMPOSER_", "SBT_", "ANT_", "JVM_", "JAVAC_", "KOTLIN_", "SCALA_", "GROOVY_",
+        "PGSERVICE", "PGSSL", "PGGSS", "MYSQL_", "TCLLIBPATH", "TCL_LIBRARY", "TK_LIBRARY", "JULIA_", "ERL_",
+        "ERLANG_", "ELIXIR_", "GHC_", "WEBKIT_INSPECTOR_"
     ]
+    private static let modelProviders = [
+        "ANTHROPIC", "OPENAI", "AZURE_OPENAI", "GEMINI", "GOOGLE", "GROQ", "MISTRAL", "COHERE", "DEEPSEEK",
+        "OLLAMA", "OPENROUTER", "PERPLEXITY", "TOGETHER", "FIREWORKS", "XAI", "HUGGINGFACE", "HF",
+        "BEDROCK", "AWS_BEDROCK", "VERTEX", "GOOGLE_VERTEX", "CEREBRAS", "DASHSCOPE", "MOONSHOT", "ZHIPU"
+    ]
+
+    private static func isReserved(_ name: String) -> Bool {
+        if reserved.contains(name) || reservedPrefixes.contains(where: name.hasPrefix) {
+            return true
+        }
+        if name.hasPrefix("R_"), name.contains("PROFILE") {
+            return true
+        }
+        return (name.hasSuffix("_BASE_URL") || name.hasSuffix("_API_BASE"))
+            && modelProviders.contains { name.hasPrefix($0 + "_") }
+    }
 
     static func issue(env: [String: String], secrets: [String] = [], secretValues: [String: String] = [:]) -> HarnessFailure? {
         for name in Set(env.keys).union(secrets).sorted() {
@@ -44,7 +65,7 @@ enum MacMCPEnvironment {
                 return HarnessFailure(CoreL10n.message("mcp.environment.invalidName", MacCommandLine.argument(name)))
             }
             let upper = name.uppercased()
-            if reserved.contains(upper) || reservedPrefixes.contains(where: upper.hasPrefix) {
+            if isReserved(upper) {
                 return HarnessFailure(CoreL10n.message("mcp.environment.reserved", name))
             }
             for value in [env[name], secretValues[name]].compactMap({ $0 }) {

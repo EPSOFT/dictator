@@ -457,6 +457,9 @@ public final class ProxyServer {
     }
 
     func callerPin(for request: HTTPRequest) -> (session: String?, windowlessTaint: Bool?) {
+        if request.privileged, request.origin == nil {
+            return (InjectionGuard.unattributed, true)
+        }
         guard let guardian = tools.guardian else {
             return (nil, nil)
         }
@@ -464,7 +467,7 @@ public final class ProxyServer {
         let identifying = identifyingBridgeSeen
         harnessLock.unlock()
         guard let origin = request.origin.map(guardian.resolveOutsideCaller) else {
-            return (identifying && !request.privileged ? ProxyServer.unidentifiedCaller : nil, nil)
+            return (identifying ? ProxyServer.unidentifiedCaller : nil, nil)
         }
         if origin.known, origin.window != InjectionGuard.ambiguousWindow, let window = guardian.window(id: origin.window) {
             return (window.session, nil)
@@ -702,7 +705,8 @@ public final class ProxyServer {
         case ("POST", let path) where path.hasPrefix("/harness/"):
             let parts = path.dropFirst("/harness/".count).split(separator: "/", maxSplits: 1).map(String.init)
             let pin = callerPin(for: request)
-            guard parts.count == 2, let reply = ToolCallScope.run(pinned: pin.session, windowlessTaint: pin.windowlessTaint, { tools.call(service: parts[0], tool: parts[1], body: request.body) }) else {
+            let legacyBridge = request.origin == nil && pin.session == nil
+            guard parts.count == 2, let reply = ToolCallScope.run(pinned: pin.session, windowlessTaint: pin.windowlessTaint, legacyBridge: legacyBridge, { tools.call(service: parts[0], tool: parts[1], body: request.body) }) else {
                 writer.respondJSON(status: 404, ["error": "unknown harness route"])
                 return
             }

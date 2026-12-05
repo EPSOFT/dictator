@@ -36,7 +36,7 @@ public final class SecretVault {
 
     private struct Cache {
         let values: [String: String]
-        let patterns: [(name: String, needles: [Data])]
+        let patterns: SecretRedactionPatterns
         let loaded: Date
     }
 
@@ -56,17 +56,7 @@ public final class SecretVault {
 
     @discardableResult
     private func rememberLocked(_ values: [String: String]) -> Cache {
-        let redacted = values.filter { $0.value.count >= SecretVault.minimumRedactedLength }.sorted { $0.value.count > $1.value.count }
-        let patterns = redacted.map { name, value -> (name: String, needles: [Data]) in
-            var needles = [value]
-            for variant in [value] + SecretEncodings.variants(of: value) {
-                for form in [variant] + jsonEscaped(variant) where !needles.contains(form) {
-                    needles.append(form)
-                }
-            }
-            return (name, needles.sorted { $0.utf8.count > $1.utf8.count }.map { Data($0.utf8) })
-        }
-        let fresh = Cache(values: values, patterns: patterns, loaded: Date())
+        let fresh = Cache(values: values, patterns: SecretRedactionPatterns(values: values), loaded: Date())
         cache = fresh
         return fresh
     }
@@ -182,26 +172,14 @@ public final class SecretVault {
         let patterns = cachedLocked().patterns
         condition.unlock()
         guard !patterns.isEmpty else { return nil }
-        let entries = patterns.flatMap { name, needles in
-            needles.map { (needle: $0, replacement: Data("[secret \(name)]".utf8)) }
-        }
-        return ModelResponseRedactor(patterns: SecretRedactionPatterns(entries: entries))
+        return ModelResponseRedactor(patterns: patterns)
     }
 
     public func redact(_ data: Data) -> Data {
         condition.lock()
         let patterns = cachedLocked().patterns
         condition.unlock()
-        let present = patterns.filter { pattern in pattern.needles.contains { SecretVault.contains(data, $0) } }
-        guard !present.isEmpty, var text = String(data: data, encoding: .utf8) else {
-            return data
-        }
-        for (name, needles) in present {
-            for needle in needles {
-                text = text.replacingOccurrences(of: String(decoding: needle, as: UTF8.self), with: "[secret \(name)]")
-            }
-        }
-        return Data(text.utf8)
+        return patterns.redact(data)
     }
 
     static func contains(_ data: Data, _ needle: Data) -> Bool {
@@ -212,15 +190,6 @@ public final class SecretVault {
             needle.withUnsafeBytes { pattern in
                 memmem(haystack.baseAddress, haystack.count, pattern.baseAddress, pattern.count) != nil
             }
-        }
-    }
-
-    private func jsonEscaped(_ value: String) -> [String] {
-        return [JSONSerialization.WritingOptions.withoutEscapingSlashes, []].compactMap { options in
-            guard let data = try? JSONSerialization.data(withJSONObject: [value], options: options), let text = String(data: data, encoding: .utf8) else {
-                return nil
-            }
-            return String(text.dropFirst(2).dropLast(2))
         }
     }
 

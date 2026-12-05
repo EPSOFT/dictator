@@ -365,8 +365,8 @@ public final class AgentLink {
             return ActiveCaller(session: last, chat: last.map(deliver))
         }
         let scope = ToolCallScope.current
-        if let pinned = scope?.pinned {
-            return ActiveCaller(session: pinned, chat: pinned == InjectionGuard.unattributed ? nil : deliver(pinned), exact: true)
+        if let pinned = scope?.pinnedCaller(deliver: deliver) {
+            return pinned
         }
         if let chosen = scope?.key(identity) {
             guard let found = named(chosen) else {
@@ -386,6 +386,14 @@ public final class AgentLink {
         let since = ProcessInfo.processInfo.systemUptime - AgentLink.abruptEndGrace
         let deadline = Date().addingTimeInterval(wait)
         var polls = 0
+        func waitForToolStart() -> Bool {
+            guard tool != nil, Date() < deadline else {
+                return false
+            }
+            polls += 1
+            Thread.sleep(forTimeInterval: polls <= 10 ? 0.01 : 0.05)
+            return true
+        }
         var families: [String: String?] = [:]
         while true {
             lock.lock()
@@ -424,18 +432,23 @@ public final class AgentLink {
             }
             let sessions = Set(candidates.map(\.session))
             if sessions.count == 1, !orphaned {
+                var exact = false
                 if let scope {
                     lock.lock()
                     let only = candidates.count == 1 ? candidates[0].key : tool.flatMap { AgentLink.rank(candidates, starts: toolStarts, tool: $0, scope: scope.id)?.candidate.key }
                     if let only, let tool {
-                        claimLocked(only, tool: tool, scope: scope)
+                        let matched = claimLocked(only, tool: tool, scope: scope)
+                        exact = scope.legacyBridge && matched
                     }
                     lock.unlock()
+                    if scope.legacyBridge, !exact, waitForToolStart() {
+                        continue
+                    }
                     if let only {
-                        scope.choose(only, identity)
+                        scope.choose(only, identity, exact: exact)
                     }
                 }
-                return ActiveCaller(session: sessions.first, chat: candidates.first?.chat)
+                return ActiveCaller(session: sessions.first, chat: candidates.first?.chat, exact: exact)
             }
             if let tool {
                 lock.lock()
@@ -450,28 +463,26 @@ public final class AgentLink {
                     return ActiveCaller(session: best.candidate.session, chat: best.candidate.chat, exact: exact)
                 }
             }
-            guard tool != nil, Date() < deadline else {
+            if !waitForToolStart() {
                 if tool != nil {
                     scope?.settle(keys: candidates.map(\.key), last: last, orphaned: orphaned, identity)
                 }
                 return unattributed(candidates, last, orphaned: orphaned)
             }
-            polls += 1
-            Thread.sleep(forTimeInterval: polls <= 10 ? 0.01 : 0.05)
         }
     }
 
-    private func claimLocked(_ key: String, tool: String, scope: ToolCallScope) {
+    private func claimLocked(_ key: String, tool: String, scope: ToolCallScope) -> Bool {
         let now = Date()
         let own = ActiveCandidate(key: key, session: key, chat: key)
         if let found = AgentLink.rank([own], starts: toolStarts, tool: tool, scope: scope.id, now: now), found.rank >= AgentLink.claimedFromRank {
             if let index = toolStarts[key]?.firstIndex(where: { $0.id == found.start }) {
                 toolStarts[key]?[index].claim = scope.id
             }
-            return
+            return true
         }
         guard running[key] != nil else {
-            return
+            return false
         }
         for (other, claims) in awaitedClaims {
             let alive = claims.filter { now.timeIntervalSince($0.at) < AgentLink.awaitedClaimLifetime }
@@ -479,7 +490,7 @@ public final class AgentLink {
         }
         var claims = awaitedClaims[key] ?? []
         guard !claims.contains(where: { $0.scope == scope.id && $0.tool == tool }) else {
-            return
+            return false
         }
         claims.append(AwaitedClaim(tool: tool, scope: scope.id, at: now))
         if claims.count > AgentLink.maximumToolStarts {
@@ -490,6 +501,7 @@ public final class AgentLink {
         scope.onEnd { [weak self] in
             self?.forgetAwaitedClaims(scope: id)
         }
+        return false
     }
 
     private func forgetAwaitedClaims(scope: Int) {
