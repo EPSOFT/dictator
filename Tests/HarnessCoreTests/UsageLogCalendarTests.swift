@@ -36,6 +36,25 @@ final class UsageLogCalendarTests: XCTestCase {
         XCTAssertEqual(log.digests(after: "2025-03-09").map(\.day), ["2025-03-10"])
     }
 
+    func testDaysAreGregorianWhateverCalendarTheMacUses() throws {
+        let formatter = ISO8601DateFormatter()
+        let opened = try XCTUnwrap(formatter.date(from: "2026-10-28T18:30:00Z"))
+        let now = try XCTUnwrap(formatter.date(from: "2026-10-30T12:00:00Z"))
+        for identifier in [Calendar.Identifier.buddhist, .persian, .japanese, .republicOfChina, .islamicUmmAlQura, .hebrew] {
+            var calendar = Calendar(identifier: identifier)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: "Asia/Bangkok"))
+            let log = UsageLog(url: nil, journal: Journal(url: nil), calendar: calendar, now: { now })
+            log.setEnabled(true)
+            XCTAssertEqual(log.record([UsageEvent(kind: .chat, name: "Work", date: opened)]), 1)
+            let digests = log.digests(after: nil)
+            XCTAssertEqual(digests.map(\.day), ["2026-10-29"], "\(identifier): Deep Memory reads the day as a Gregorian date")
+            XCTAssertEqual(digests.first?.digest.hasPrefix("On Thursday 2026-10-29 the user used Telegram between 01:30 and 01:30."), true, "\(identifier): the calendar's time zone still sets the day and the time")
+            XCTAssertEqual(log.digests(after: "2026-10-28").map(\.day), ["2026-10-29"])
+            XCTAssertEqual(log.digests(after: "2026-10-29").map(\.day), [])
+            XCTAssertEqual(log.digests(after: "2569-10-28").map(\.day), ["2026-10-29"], "\(identifier): a day an earlier version wrote in the Buddhist calendar doesn't hold back every later day")
+        }
+    }
+
     func testDigestsGroupPreviouslyStoredEventsInUnsortedDayOrder() throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

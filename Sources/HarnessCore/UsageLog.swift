@@ -42,7 +42,9 @@ public final class UsageLog {
     public init(url: URL?, journal: Journal, calendar: Calendar = .current, now: @escaping () -> Date = Date.init) {
         self.url = url
         self.journal = journal
-        self.calendar = calendar
+        var gregorian = Calendar(identifier: .gregorian)
+        gregorian.timeZone = calendar.timeZone
+        self.calendar = gregorian
         self.now = now
         if let value = StateFile.load(Stored.self, from: url, dates: true, journal: journal) {
             stored = value
@@ -156,6 +158,7 @@ public final class UsageLog {
         let events = stored.events
         lock.unlock()
         let today = dayKey(current)
+        let day = day.flatMap { $0 < today ? $0 : nil }
         var byDay: [String: [UsageEvent]] = [:]
         var activeDay: DateInterval?
         var activeKey = ""
