@@ -2,6 +2,7 @@ import json
 import pathlib
 import re
 import sys
+import tempfile
 
 BRANDS = set("Dictator|Mac|Telegram|ChatGPT|Claude|Claude Code|Gmail|Whisper|MCP|Hermes|Blender|macOS|Airtable|Atlassian|Bluesky|Cloudflare|Discord|Figma|Fly.io|GitHub|Google Calendar|Hugging Face|Intercom|LibreOffice|Linear|Mastodon|Notion|PayPal|Railway|Reddit|Render|Sentry|Stripe|Supabase|Todoist|Vercel|Webflow|X|Xcode|Y Combinator|YouTube|OpenRouter|Claude (Anthropic)|Grok (xAI)|Ollama Cloud|tinyasr|CPU|CPUs".split("|"))
 UI_CALLS = set("Text button Button Label Toggle Picker LabeledContent FormNote SettingRow NSMenuItem MenuBarExtra TextField SecureField TextEditor ProgressView GroupBox Section alert confirmationDialog help accessibilityLabel accessibilityHint accessibilityValue setAccessibilityLabel setAccessibilityHelp setAccessibilityValue addButton titleLabelWithString labelWithString wrappingLabelWithString".split())
@@ -193,7 +194,8 @@ def lint(source, file, catalogue, inherited=False):
             for argument in arguments:
                 violations.extend(lint(argument, file + f":{line}", catalogue, inherited=True))
         if direct and direct[1] in {"HarnessFailure", "invalidArgument", "provisioning", "virtualMachine", "download", "failed"} and "HarnessCore" in file and re.search(r"[A-Za-z]", english) and english not in catalogue:
-            if not english.startswith("usage:") and not any(part in file for part in ["/Evals.swift", "/Dictation/DictationRoutes.swift"]):
+            normalized_file = file.replace("\\", "/")
+            if not english.startswith("usage:") and not any(part in normalized_file for part in ["/Evals.swift", "/Dictation/DictationRoutes.swift"]):
                 violations.append(f"{file}:{line}: failure has no display translation: {english}")
     return violations
 
@@ -201,14 +203,14 @@ def lint(source, file, catalogue, inherited=False):
 def run(package):
     catalogue = set()
     for module in ["AgentHarnessApp", "HarnessCore"]:
-        source = (package / "Sources" / module / "Resources/en.lproj/Localizable.strings").read_text()
+        source = (package / "Sources" / module / "Resources/en.lproj/Localizable.strings").read_text(encoding="utf-8")
         for match in re.finditer(r'^"(?:\\.|[^"\\])*"\s*=\s*("(?:\\.|[^"\\])*");', source, re.M):
             catalogue.add(json.loads(match[1]))
     violations = []
     for module in ["AgentHarnessApp", "HarnessCore"]:
         for file in sorted((package / "Sources" / module).rglob("*.swift")):
-            source = file.read_text()
-            violations.extend(lint(source, str(file.relative_to(package)), catalogue))
+            source = file.read_text(encoding="utf-8")
+            violations.extend(lint(source, file.relative_to(package).as_posix(), catalogue))
             if module == "HarnessCore":
                 for match in re.finditer(r'report "plugin [^\n:"]+: ([^"\n]+)"', source):
                     text = match[1]
@@ -226,6 +228,19 @@ if __name__ == "__main__":
         assert all(lint(sample, "Sources/AgentHarnessApp/Test.swift", set()) for sample in samples)
         assert not lint('Text(L10n.tr("greeting"))', "Sources/AgentHarnessApp/Test.swift", set())
         assert not lint('// Text("Example")\nlet prompt = "Text(\\"Example\\")"', "Sources/HarnessCore/Test.swift", set())
+        assert not lint('return .failure(HarnessFailure("unknown suite"))', "Sources/HarnessCore/Evals.swift", set())
+        assert not lint('return .failure(HarnessFailure("unknown suite"))', r"Sources\HarnessCore\Evals.swift", set())
+        assert not lint('return .failure(HarnessFailure("bad route"))', r"Sources\HarnessCore\Dictation\DictationRoutes.swift", set())
+        assert lint('return .failure(HarnessFailure("missing error"))', "Sources/HarnessCore/Other.swift", set())
+        with tempfile.TemporaryDirectory() as tmp:
+            pkg = pathlib.Path(tmp)
+            for mod in ["AgentHarnessApp", "HarnessCore"]:
+                res = pkg / "Sources" / mod / "Resources/en.lproj"
+                res.mkdir(parents=True)
+                (res / "Localizable.strings").write_text('"k" = "Right quote \u201d and apostrophe \u2019";\n', encoding="utf-8")
+            (pkg / "Sources/HarnessCore/Evals.swift").write_text('return .failure(HarnessFailure("Right quote \u201d"))\n', encoding="utf-8")
+            (pkg / "Sources/HarnessCore/Ok.swift").write_text('return .failure(HarnessFailure("Right quote \u201d and apostrophe \u2019"))\n', encoding="utf-8")
+            assert run(pkg) == []
         print("Localization lint self-tests passed")
     else:
         failures = run(pathlib.Path(sys.argv[1]).resolve())
