@@ -248,7 +248,10 @@ def register(ctx):
         case GuestGuardPlugin.name + "/__init__.py":
             return GuestGuardPlugin.initModule
         case "harness-context/plugin.yaml":
-            return "name: harness-context\nversion: 1.0.0\ndescription: Compact the model's view of this conversation.\nprovides_middleware:\n  - llm_request\n"
+            return "name: harness-context\nversion: 1.1.0\ndescription: Compact the model's view of this conversation.\nprovides_middleware:\n  - llm_request\n"
+        case "harness-context/history_markers.py", "harness-context/history-marker.regex":
+            guard let url = CoreL10n.bundle.url(forResource: String(asset.dropFirst("harness-context/".count)), withExtension: nil) else { return nil }
+            return try? String(contentsOf: url, encoding: .utf8)
         case "harness-context/__init__.py":
             guard let url = CoreL10n.bundle.url(forResource: "request_context", withExtension: "py") else { return nil }
             return try? String(contentsOf: url, encoding: .utf8)
@@ -265,6 +268,9 @@ def register(ctx):
         let guardLines = [
             "mkdir -p \"$HOME/.hermes/plugins/harness-context\"",
             "fetch harness-context/plugin.yaml \"$HOME/.hermes/plugins/harness-context/plugin.yaml\"",
+            "fetch harness-context/history-marker.regex \"$HOME/.hermes/plugins/harness-context/history-marker.regex\"",
+            "fetch harness-context/history_markers.py \"$HOME/.hermes/plugins/harness-context/history_markers.py\"",
+            "python3 \"$HOME/.hermes/plugins/harness-context/history_markers.py\" \"$HOME/.hermes\" 2>&1 | /usr/local/bin/harness-log || echo 'history: transcript cleanup will retry at next boot' | /usr/local/bin/harness-log",
             "fetch harness-context/__init__.py \"$HOME/.hermes/plugins/harness-context/__init__.py\"",
             "mkdir -p \"$HOME/.hermes/plugins/\(GuestGuardPlugin.name)\"",
             "fetch \(GuestGuardPlugin.name)/plugin.yaml \"$HOME/.hermes/plugins/\(GuestGuardPlugin.name)/plugin.yaml\"",

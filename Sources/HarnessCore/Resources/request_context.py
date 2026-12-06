@@ -2,6 +2,8 @@ import hashlib
 import json
 import re
 
+from . import history_markers
+
 
 EXPAND = "mcp__harness__expand_history"
 TURN_BUDGET = 96 * 1024
@@ -80,6 +82,10 @@ def requested_history(tail):
     return requested
 
 
+def fold_note(ref, label):
+    return '<folded-history ref="%s" label="%s" />' % (ref, label)
+
+
 def fold(messages, requested, label, budget):
     raw = encoded(messages)
     if len(raw) <= budget:
@@ -87,7 +93,7 @@ def fold(messages, requested, label, budget):
     ref = hashlib.sha256(raw).hexdigest()[:20]
     if ref in requested:
         return messages
-    note = "[%s. Call %s(ref=\"%s\") alone to restore.]" % (label, EXPAND, ref)
+    note = fold_note(ref, label)
     if len(messages) == 1:
         row = messages[0]
         content = row.get("content")
@@ -95,7 +101,11 @@ def fold(messages, requested, label, budget):
         if isinstance(content, str) and "<data_" not in content and "<untrusted_" not in content and not content.startswith("["):
             excerpt.append({"role": "assistant", "content": content[:240] + " …"})
         return excerpt + [{"role": "system", "content": note}]
-    call = messages[0]["tool_calls"][0]
+    return folded_tool_result(messages[0], note)
+
+
+def folded_tool_result(row, note):
+    call = row["tool_calls"][0]
     function = call["function"]
     archived = dict(call, function=dict(function, arguments="{}"))
     return [{"role": "assistant", "tool_calls": [archived]},
@@ -154,7 +164,7 @@ def seed_excerpt(text, requested):
     if text[end:end + 1] != "\n" or hashlib.sha256(past.encode()).hexdigest()[:20] != ref:
         return text
     if ref not in requested:
-        past = '[Earlier Telegram turns. Call %s(ref="%s") alone for their full text if this request depends on them.]' % (EXPAND, ref)
+        past = fold_note(ref, "Earlier Telegram turns")
     return text[:marker.start()] + past + text[end:]
 
 
@@ -216,7 +226,7 @@ def history(messages, local_batches):
                         continue
                     ref = hashlib.sha256(raw).hexdigest()[:20]
                     if ref not in requested:
-                        parts.append({"type": "text", "text": "[Earlier attachment. Call %s(ref=\"%s\") alone to restore.]" % (EXPAND, ref)})
+                        parts.append({"type": "text", "text": fold_note(ref, "Earlier attachment")})
                         continue
                 parts.append(part)
             result.append(dict(row, content=parts))
@@ -257,8 +267,11 @@ def lists_history_tool(listing):
 def project(request, **kwargs):
     messages = request.get("messages")
     tools = request.get("tools")
-    if not isinstance(messages, list) or not isinstance(tools, list):
+    if not isinstance(messages, list):
         return None
+    messages = [clean for row in messages if (clean := history_markers.clean_row(row)) is not None]
+    if not isinstance(tools, list):
+        return {"request": dict(request, messages=messages)} if messages != request["messages"] else None
     functions = {t["function"]["name"]: t["function"] for t in tools if t.get("type") == "function"}
     search = functions.get("tool_search", {})
     description = search.get("description", "")
@@ -281,6 +294,7 @@ def project(request, **kwargs):
 
 
 def register(ctx):
+    history_markers.install_transcript_filter()
     ctx.register_middleware("llm_request", project)
     try:
         from tools import tool_search

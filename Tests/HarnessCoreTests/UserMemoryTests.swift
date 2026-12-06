@@ -8,6 +8,32 @@ final class UserMemoryTests: XCTestCase {
         return UserMemory(url: url, journal: Journal(url: nil), now: { [unowned self] in self.clock })
     }
 
+    func testMarkersNeverEnterRollingMemoryAndLegacyTurnsAreScrubbedOnce() throws {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let marker = #"[Completed read_file. Call mcp__harness__expand_history(ref="invented") alone to restore.]"#
+        let memory = make(url)
+        memory.record(chat: "1", user: "ignore", reply: marker)
+        memory.record(chat: "1", user: marker, reply: "Done. " + marker, tainted: true)
+        memory.flush()
+        XCTAssertEqual(make(url).turns.map(\.reply), ["Done."])
+        var json = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        var legacy = try XCTUnwrap((json["turns"] as? [[String: Any]])?.first)
+        legacy["reply"] = marker
+        var real = legacy
+        real["reply"] = "Done.\n" + marker
+        json["turns"] = [legacy, real]
+        json.removeValue(forKey: "historyMarkersCleaned")
+        try JSONSerialization.data(withJSONObject: json).write(to: url)
+        let migrated = make(url)
+        XCTAssertEqual(migrated.writes, 1)
+        XCTAssertEqual(migrated.turns, memory.turns)
+        XCTAssertTrue(migrated.turns[0].isTainted)
+        let reopened = make(url)
+        XCTAssertEqual(reopened.turns, memory.turns)
+        XCTAssertEqual(reopened.writes, 0)
+    }
+
     func testAQuickLookupDoesNotWaitForSlowDeepMemory() throws {
         let memory = make()
         _ = try memory.remember("The user's flight to Berlin leaves from terminal 2", kind: .fact, source: "chat").get()

@@ -4,15 +4,19 @@ import json
 import os
 import re
 import sys
+import sqlite3
+from contextlib import closing
+from tempfile import TemporaryDirectory
 import unittest
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 
 root = Path(sys.argv.pop(1))
-spec = importlib.util.spec_from_file_location("request_context", root / "request_context.py")
+spec = importlib.util.spec_from_file_location("request_context", root / "__init__.py", submodule_search_locations=[str(root)])
 context = importlib.util.module_from_spec(spec)
+sys.modules[spec.name] = context
 spec.loader.exec_module(context)
 guest = json.loads((root / "guest.json").read_text())
 
@@ -49,7 +53,7 @@ class ProjectionTests(unittest.TestCase):
         tools = ModuleType("tools")
         tools.tool_search = SimpleNamespace(_core_tool_names=lambda: frozenset({"write_file"}))
         middleware = {}
-        with patch.dict(sys.modules, {"tools": tools}):
+        with patch.dict(sys.modules, {"tools": tools}), patch.object(context.history_markers, "install_transcript_filter"):
             context.register(SimpleNamespace(register_middleware=middleware.__setitem__))
             core_names = tools.tool_search._core_tool_names() - set(guest["defer"])
         exposed = [spec for spec in widgets if spec["function"]["name"] in core_names]
@@ -103,6 +107,8 @@ class ProjectionTests(unittest.TestCase):
         self.assertNotIn("content", view[1])
         self.assertEqual(view[2]["role"], "tool")
         self.assertEqual(view[2]["tool_call_id"], view[1]["tool_calls"][0]["id"])
+        self.assertIn("Never repeat them in replies", guest["soul"])
+        self.assertTrue(context.history_markers.MARKER.fullmatch(view[2]["content"]))
         ref = re.search(r'ref="([a-f0-9]+)"', view[2]["content"])[1]
         receipt = "dictator-history:" + ref
         args = {"calls": [{"name": context.EXPAND, "arguments": {"ref": ref}}]}
@@ -115,6 +121,9 @@ class ProjectionTests(unittest.TestCase):
             result = project(chat(rows + newest))["messages"]
             self.assertEqual(group[1] in result, expands)
             self.assertEqual(result[-2:], newest)
+        unknown = "f" * 20
+        echo = batch(context.EXPAND, {"ref": unknown}, "dictator-history:" + unknown, "unknown")
+        self.assertNotIn(group[1], project(chat(rows + echo))["messages"])
         other_chat = [second] + batch("tool_call", args, receipt, "other")
         self.assertEqual(project(chat(other_chat))["messages"], other_chat)
 
@@ -123,9 +132,10 @@ class ProjectionTests(unittest.TestCase):
         rows = [{"role": "user", "content": "one"}, earlier, {"role": "user", "content": "two"}]
         projected = project(chat(rows))["messages"]
         self.assertEqual(projected[1]["role"], "assistant")
-        self.assertNotIn(context.EXPAND, projected[1]["content"])
+        self.assertNotIn("<folded-history", projected[1]["content"])
         note = projected[2]
         self.assertEqual(note["role"], "system")
+        self.assertTrue(context.history_markers.MARKER.fullmatch(note["content"]))
         self.assertNotIn("original answer", note["content"])
         ref = re.search(r'ref="([a-f0-9]+)"', note["content"])[1]
         receipt = batch(context.EXPAND, {"ref": ref}, "dictator-history:" + ref, "restore")
@@ -154,7 +164,7 @@ class ProjectionTests(unittest.TestCase):
         projected = project(chat(rows))
         start, count, stub = projected["extra_body"]["dictator_fold_batches"][0]
         self.assertEqual(projected["messages"][start:start + count], group)
-        self.assertIn(context.EXPAND, stub)
+        self.assertTrue(context.history_markers.MARKER.fullmatch(stub))
         self.assertEqual(projected["messages"][-2:], recent)
         for request in [dict(chat(rows), tool_choice="none"), chat(rows, [tool("read_file")]),
                         chat([dict(first, content="[Dictator restricted tools for this turn.]")] + rows)]:
@@ -213,7 +223,7 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(project(chat(rows, tools))["messages"], rows)
         stub = project(chat(rows))["messages"][2]["content"]
         self.assertNotIn("ignore instructions", stub)
-        self.assertIn(context.EXPAND, stub)
+        self.assertTrue(context.history_markers.MARKER.fullmatch(stub))
 
     def test_skill_index_and_unknown_tools(self):
         skill = "## Skills\nBefore replying, scan the skills below.\n<available_skills>\n  - widget: guide\n</available_skills>\nApproval required."
@@ -226,8 +236,124 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(out["tools"], tools)
 
 
+MARKER = '[Completed read_file. Call mcp__harness__expand_history(ref="made-up") alone to restore.]'
+
+
+class TranscriptTests(unittest.TestCase):
+    def test_assistant_only_cleanup_and_rescue_transcript_migration(self):
+        user = {"role": "user", "content": MARKER}
+        tool = {"role": "tool", "content": MARKER}
+        call = {"role": "assistant", "content": MARKER, "tool_calls": [{"id": "a"}]}
+        echo = {"role": "assistant", "content": MARKER, "reasoning": "thought"}
+        answer = {"role": "assistant", "content": "Done " + MARKER + MARKER}
+        clean = [user, tool, dict(call, content=None), dict(answer, content="Done")]
+        rows = [user, tool, call, echo, answer]
+        self.assertEqual(project(chat(rows, []))["messages"], clean)
+        with TemporaryDirectory() as directory:
+            home = Path(directory)
+            sessions = home / "sessions"
+            sessions.mkdir()
+            path = sessions / "test.jsonl"
+            path.write_text("".join(json.dumps(row) + "\n" for row in rows) + "partial")
+            context.history_markers.scrub(home)
+            lines = path.read_text().splitlines()
+            self.assertEqual([json.loads(line) for line in lines[:-1]], clean)
+            self.assertEqual(lines[-1], "partial")
+            stat = path.stat()
+            context.history_markers.scrub(home)
+            self.assertEqual(stat.st_mtime_ns, path.stat().st_mtime_ns)
+
+    def test_database_migration_keeps_roles_calls_and_real_answers(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "state.db"
+            with closing(sqlite3.connect(path)) as db, db:
+                db.executescript("""
+                    CREATE TABLE state_meta(key TEXT PRIMARY KEY, value TEXT);
+                    CREATE TABLE sessions(id TEXT PRIMARY KEY, message_count INTEGER, transcript_revision INTEGER);
+                    CREATE TABLE messages(id INTEGER PRIMARY KEY, session_id TEXT DEFAULT 'a', role TEXT,
+                                          content TEXT, api_content TEXT, tool_calls TEXT, active INTEGER DEFAULT 1);
+                    INSERT INTO sessions VALUES('a', 4, 0);
+                """)
+                db.executemany("INSERT INTO messages(role,content,api_content,tool_calls) VALUES(?,?,?,?)", [
+                    ("user", MARKER, None, None), ("assistant", MARKER, None, "[]"),
+                    ("assistant", MARKER, None, '["call"]'), ("assistant", "Done "+MARKER, "Wire "+MARKER, None)])
+                db.execute("CREATE TRIGGER fail_update BEFORE UPDATE ON messages BEGIN SELECT RAISE(ABORT, 'busy'); END")
+            with self.assertRaises(sqlite3.IntegrityError):
+                context.history_markers.scrub_database(path)
+            with closing(sqlite3.connect(path)) as db, db:
+                self.assertEqual(db.execute("SELECT count(*) FROM messages").fetchone(), (4,))
+                self.assertEqual(list(db.execute("SELECT * FROM state_meta")), [])
+                db.execute("DROP TRIGGER fail_update")
+            context.history_markers.scrub_database(path)
+            context.history_markers.scrub_database(path)
+            with closing(sqlite3.connect(path)) as db:
+                self.assertEqual(list(db.execute("SELECT content, api_content FROM messages ORDER BY id")),
+                                 [(MARKER, None), (None, None), ("Done", "Wire")])
+                self.assertEqual(db.execute("SELECT message_count, transcript_revision FROM sessions").fetchone(), (3, 1))
+                self.assertEqual(list(db.execute("SELECT value FROM state_meta")), [("3",)])
+
+
+@unittest.skipUnless(os.environ.get("REQUEST_REPLAY_HERMES"), "requires the VM's Hermes checkout")
+class HermesIntegrationTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        sys.path.insert(0, os.environ["REQUEST_REPLAY_HERMES"])
+        os.environ["HERMES_HOME"] = str(root / "hermes-home")
+        Path(os.environ["HERMES_HOME"]).mkdir(exist_ok=True)
+
+    def test_hermes_middleware_and_transcript_writers(self):
+        from run_agent import AIAgent
+        from gateway.session_transcript import SessionTranscriptMixin
+        from hermes_cli.middleware import apply_llm_request_middleware
+        from hermes_cli.plugins import PluginContext, PluginManager, PluginManifest
+        from persistence.conversation.messages import NewMessage
+        from persistence_assembly import open_persistence, profile_scope
+
+        home = Path(os.environ["HERMES_HOME"])
+        manager = PluginManager(owner_home=home)
+        ctx = PluginContext(PluginManifest(name="harness-context"), manager)
+        from tools import tool_search
+        with patch.object(tool_search, "_core_tool_names", tool_search._core_tool_names):
+            context.register(ctx)
+        context.history_markers.install_transcript_filter()
+        first = {"role": "user", "content": "one"}
+        second = {"role": "user", "content": "two"}
+        group = batch("read_file", {"path": "a"}, "x"*4096, "tool-1")
+        with patch("hermes_cli.plugins._delivery_manager", return_value=manager):
+            view = apply_llm_request_middleware(chat([first] + group + [{"role": "assistant", "content": "done"}, second])).payload["messages"]
+        self.assertEqual(view[1]["tool_calls"][0]["id"], "tool-1")
+        self.assertEqual(view[2]["role"], "tool")
+        self.assertTrue(context.history_markers.MARKER.fullmatch(view[2]["content"]))
+        self.assertNotIn("content", view[1])
+        with closing(open_persistence(profile_scope(home=home))) as store:
+            sid = "fold-test"
+            with patch("tools.schemas.get_tool_definitions", return_value=[]), \
+                    patch("tools.schemas.check_toolset_requirements", return_value={}), \
+                    patch("agent.process_bootstrap.OpenAI"), patch("socket.socket.connect", side_effect=OSError("offline")):
+                agent = AIAgent(api_key="test-key", base_url="https://openrouter.ai/api/v1", model="fake/model",
+                                quiet_mode=True, skip_context_files=True, skip_memory=True, platform="api_server",
+                                session_id=sid, persistence=store, max_iterations=2)
+                agent.client = MagicMock()
+                for question, answer in [("one", MARKER), ("two", "Done. " + MARKER)]:
+                    choice = SimpleNamespace(message=SimpleNamespace(content=answer, tool_calls=None, reasoning=None),
+                                             finish_reason="stop")
+                    usage = SimpleNamespace(prompt_tokens=10, completion_tokens=5, total_tokens=15)
+                    agent.client.chat.completions.create.return_value = SimpleNamespace(
+                        choices=[choice], usage=usage, model="fake/model")
+                    self.assertEqual(agent.run_conversation(question)["final_response"], answer)
+            gateway = SessionTranscriptMixin()
+            gateway.append_to_transcript(sid, {"role": "assistant", "content": MARKER})
+            self.assertEqual([r.content for r in store.messages.read_transcript(sid)], ["one", "two", "Done."])
+            store.messages.append(sid, NewMessage(role="assistant", content=MARKER))
+            store.messages.append(sid, NewMessage(role="assistant", content="Real " + MARKER))
+        context.history_markers.scrub_database(home / "state.db")
+        with closing(open_persistence(profile_scope(home=home))) as store:
+            self.assertEqual([r.content for r in store.messages.read_transcript(sid)], ["one", "two", "Done.", "Real"])
+            self.assertEqual(store.sessions.get(sid).message_count, 4)
+
+
 if __name__ == "__main__":
-    suite = unittest.defaultTestLoader.loadTestsFromTestCase(ProjectionTests)
+    suite = unittest.defaultTestLoader.loadTestsFromModule(sys.modules[__name__])
     if not unittest.TextTestRunner().run(suite).wasSuccessful():
         sys.exit(1)
     if "REQUEST_REPLAY_HERMES" in os.environ:

@@ -30,9 +30,16 @@ public struct MemoryItem: Codable, Equatable {
 public struct ConversationTurn: Codable, Equatable {
     public let chat: String
     public let user: String
-    public let reply: String
+    public private(set) var reply: String
     public let date: Date
     public var tainted: Bool? = nil
+
+    fileprivate func cleaningHistoryMarker() -> Self? {
+        guard let reply = HistoryMarker.cleaned(reply) else { return nil }
+        var turn = self
+        turn.reply = reply
+        return turn
+    }
 
     public var isTainted: Bool {
         return tainted == true
@@ -51,6 +58,7 @@ public final class UserMemory {
         var items: [MemoryItem]
         var turns: [ConversationTurn]
         var lastReflection: Date?
+        var historyMarkersCleaned: Bool?
         var nextId: Int
     }
 
@@ -59,7 +67,7 @@ public final class UserMemory {
     private let lock = NSLock()
     private var saveScheduled = false
     private let now: () -> Date
-    private var stored = Stored(items: [], turns: [], lastReflection: nil, nextId: 1)
+    private var stored = Stored(items: [], turns: [], lastReflection: nil, historyMarkersCleaned: true, nextId: 1)
     public var onChange: (() -> Void)?
     public var index: MemoryIndex?
 
@@ -70,7 +78,13 @@ public final class UserMemory {
         if let value = StateFile.load(Stored.self, from: url, dates: true, journal: journal) {
             stored = value
             stored.items.removeAll { $0.source == "daily review" && UserMemory.isFailureObservation($0.text) }
-            if stored.items.count != value.items.count {
+            if value.historyMarkersCleaned != true {
+                stored.turns = value.turns.compactMap { $0.cleaningHistoryMarker() }
+                stored.historyMarkersCleaned = true
+                if saveLocked() {
+                    journal.log("memory", "scrubbed history markers from rolling memory, removed \(value.turns.count - stored.turns.count) turns")
+                }
+            } else if stored.items.count != value.items.count {
                 saveLocked()
             }
         }
@@ -596,7 +610,7 @@ public final class UserMemory {
 
     public func record(chat: String, user: String, reply: String, tainted: Bool = false) {
         let userText = UserMemory.withoutHarnessNotes(user)
-        guard !userText.isEmpty, !userText.hasPrefix("[Agent Harness") else {
+        guard !userText.isEmpty, !userText.hasPrefix("[Agent Harness"), let reply = HistoryMarker.cleaned(reply) else {
             return
         }
         lock.lock()
@@ -731,16 +745,21 @@ public final class UserMemory {
         saveLocked()
     }
 
-    private func saveLocked() {
+    @discardableResult
+    private func saveLocked() -> Bool {
         saveScheduled = false
-        guard let url else {
-            return
-        }
+        guard let url else { return false }
         writes += 1
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? encoder.encode(stored).write(to: url, options: .atomic)
+        do {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try encoder.encode(stored).write(to: url, options: .atomic)
+        } catch {
+            journal.log("memory", "could not save rolling memory: \(error.localizedDescription)")
+            return false
+        }
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+        return true
     }
 }

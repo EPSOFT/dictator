@@ -764,16 +764,16 @@ public final class AgentLink {
         var summary: String?
         var lines: [String] = []
         var total = 0
-        if let turn = history.last(where: { $0.role == "summary" }) {
-            let text = turn.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let turn = history.last(where: { $0.role == "summary" }), let clean = HistoryMarker.cleaned(turn.text) {
+            let text = clean.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.isEmpty {
                 summary = "Summary of the earlier conversation:\n\(text.count > summaryLimit ? String(text.prefix(summaryLimit)) + "…" : text)"
                 total = summary?.count ?? 0
             }
         }
         for turn in history.reversed() where turn.role != "summary" {
-            let text = turn.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !text.isEmpty else { continue }
+            let raw = turn.role == "assistant" ? HistoryMarker.cleaned(turn.text) : turn.text
+            guard let text = raw?.trimmingCharacters(in: .whitespacesAndNewlines), !text.isEmpty else { continue }
             let line = "\(turn.name ?? (turn.role == "user" ? "User" : "You")): \(text.count > 2000 ? String(text.prefix(2000)) + "…" : text)"
             guard total + line.count <= historyLimit + (summary == nil ? 0 : summaryLimit) else { break }
             total += line.count
@@ -930,7 +930,7 @@ public final class AgentLink {
             }
             let started = Date()
             let response: HTTPResponse
-            let raw: String
+            let raw: String?
             let streamError: String?
             do {
                 let filter = SilentReplyFilter(forward: onDelta ?? { _ in })
@@ -972,7 +972,7 @@ public final class AgentLink {
                 memoryLost?(chat)
                 throw AgentLinkError.agent(status: 502, message: failure)
             }
-            let media = AgentLink.mediaLines(raw)
+            let media = AgentLink.mediaLines(raw ?? CoreL10n.tr("agentLink.historyMarker.repeated"))
             let text = SilentReplyFilter.isSilent(media.text) ? "" : media.text
             journal.log("agent", "chat \(chat): \(text.isEmpty ? "no reply" : "\(text.count) chars") in \(String(format: "%.1f", Date().timeIntervalSince(started)))s")
             if !media.paths.isEmpty {
@@ -988,10 +988,10 @@ public final class AgentLink {
                 asking.remove(chat)
             }
             lock.unlock()
-            if learns, !text.isEmpty {
+            if learns, raw != nil, !text.isEmpty {
                 onAnswered?(chat, userText)
             }
-            if remember, record {
+            if remember, record, raw != nil {
                 onTurn?(chat, userText, text)
             }
             return AgentReply(text: text, sessionId: sessionId)
@@ -1069,7 +1069,7 @@ public final class AgentLink {
         if let failure = streamError {
             throw AgentLinkError.agent(status: 502, message: failure)
         }
-        return reply
+        return reply ?? CoreL10n.tr("agentLink.historyMarker.repeated")
     }
 
     public static func derivedSessionId(_ content: String) -> String {
@@ -1079,7 +1079,7 @@ public final class AgentLink {
 
     static let hermesTextCap = 65_536
 
-    private func chatReply(headers: [(String, String)], text: String, onDelta: ((String) -> Void)?, onProgress: (([String: Any]) -> Void)?, timeout: Int = 600, cancelKey: String?, lane: AgentLane?, patient: Bool = false, onSession: ((String) -> Void)? = nil, onHistoryRetry: (() -> Void)? = nil) throws -> (HTTPResponse, String, String?) {
+    private func chatReply(headers: [(String, String)], text: String, onDelta: ((String) -> Void)?, onProgress: (([String: Any]) -> Void)?, timeout: Int = 600, cancelKey: String?, lane: AgentLane?, patient: Bool = false, onSession: ((String) -> Void)? = nil, onHistoryRetry: (() -> Void)? = nil) throws -> (HTTPResponse, String?, String?) {
         var headers = headers
         var prompt = text
         var retrySession: String?
@@ -1090,12 +1090,12 @@ public final class AgentLink {
                 response.headers.append(("X-Hermes-Session-Id", retrySession))
             }
             let reply = stream.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) } ?? AgentLink.replyText(response.body)
-            guard HistoryMarker.matches(reply) else {
-                if response.status == 200 && stream?.error == nil { filter?.flush() }
-                return (response, reply, stream?.error)
+            if let clean = HistoryMarker.cleaned(reply) {
+                if response.status == 200 && stream?.error == nil { filter?.finish() }
+                return (response, clean, stream?.error)
             }
             guard response.status == 200, stream?.error == nil, retrySession == nil else {
-                return (response, CoreL10n.tr("agentLink.historyMarker.repeated"), stream?.error)
+                return (response, nil, stream?.error)
             }
             if let cancelKey, lock.withLock({ stopped.contains(cancelKey) }) { throw AgentLinkError.cancelled }
             onHistoryRetry?()

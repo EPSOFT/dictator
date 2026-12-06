@@ -1,59 +1,80 @@
 import Foundation
 
 enum HistoryMarker {
-    private static let prefixes = ["[Completed ", "[Earlier assistant message.", "[Earlier attachment.", "[Earlier Telegram turns."]
-    private static let pattern = #"^\[(?:(?:Completed [A-Za-z0-9_., -]{1,240}|Earlier assistant message|Earlier attachment)\. Call mcp__harness__expand_history\(ref="[a-f0-9]{20}"\) alone to restore\.|Earlier Telegram turns\. Call mcp__harness__expand_history\(ref="[a-f0-9]{20}"\) alone for their full text if this request depends on them\.)\]$"#
+    private static let expression: NSRegularExpression = {
+        let url = CoreL10n.bundle.url(forResource: "history-marker", withExtension: "regex")!
+        let pattern = try! String(contentsOf: url, encoding: .utf8)
+        return try! NSRegularExpression(pattern: pattern.trimmingCharacters(in: .whitespacesAndNewlines))
+    }()
+    static let prefixes = ["[Completed ", "[Earlier assistant message.", "[Earlier attachment.", "[Earlier Telegram turns.", "<folded-history "]
 
-    static func matches(_ text: String) -> Bool {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed.hasPrefix("[") else { return false }
-        return trimmed.split(whereSeparator: \.isNewline).allSatisfy { matchesLine(String($0)) }
+    static func isMarker(_ candidate: String) -> Bool {
+        let range = NSRange(candidate.startIndex..., in: candidate)
+        return expression.firstMatch(in: candidate, options: .anchored, range: range)?.range == range
     }
 
-    static func matchesLine(_ line: String) -> Bool {
-        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty || (trimmed.utf8.count <= 384 && trimmed.range(of: pattern, options: .regularExpression) != nil)
-    }
-
-    static func couldMatchLine(_ line: String) -> Bool {
-        let trimmed = line.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.utf8.count <= 384 && prefixes.contains { $0.hasPrefix(trimmed) || trimmed.hasPrefix($0) }
+    static func cleaned(_ text: String) -> String? {
+        guard text.contains("expand_history") || text.contains("<folded-history") else { return text }
+        var output = ""
+        let filter = HistoryMarkerStream { output += $0 }
+        filter.feed(text)
+        let stripped = filter.finish()
+        return stripped && output.isEmpty ? nil : output
     }
 }
 
 final class HistoryMarkerStream {
     private let forward: (String) -> Void
-    private var held = ""
-    private var line = ""
-    private var passing = false
+    private var pending = ""
+    private var candidate = ""
+    private var hasMarker = false
 
     init(forward: @escaping (String) -> Void) {
         self.forward = forward
     }
 
     func feed(_ delta: String) {
-        if passing {
-            forward(delta)
-            return
+        var output = ""
+        func emit(_ text: String) {
+            output += pending
+            output += text
+            pending = ""
+            hasMarker = false
         }
-        held += delta
-        let parts = delta.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-        for part in parts.dropLast() {
-            line += part
-            guard HistoryMarker.matchesLine(line) else {
-                flush()
-                return
+        for char in delta {
+            if char == "[" || char == "<" {
+                if !candidate.isEmpty { emit(candidate) }
+                candidate = String(char)
+            } else if !candidate.isEmpty {
+                candidate.append(char)
+                if char == "]" || char == ">" {
+                    if HistoryMarker.isMarker(candidate) {
+                        pending += candidate
+                        hasMarker = true
+                    } else {
+                        emit(candidate)
+                    }
+                    candidate = ""
+                } else if char.isNewline || candidate.utf8.count > 512 || !HistoryMarker.prefixes.contains(where: { candidate.hasPrefix($0) || $0.hasPrefix(candidate) }) {
+                    emit(candidate)
+                    candidate = ""
+                }
+            } else if char.isWhitespace {
+                pending.append(char)
+            } else {
+                emit(String(char))
             }
-            line = ""
         }
-        if let last = parts.last { line += last }
-        if !HistoryMarker.couldMatchLine(line) { flush() }
+        if !output.isEmpty { forward(output) }
     }
 
-    func flush() {
-        if !held.isEmpty { forward(held) }
-        held = ""
-        line = ""
-        passing = true
+    @discardableResult
+    func finish() -> Bool {
+        let stripped = hasMarker && candidate.isEmpty
+        if !stripped && (!pending.isEmpty || !candidate.isEmpty) { forward(pending + candidate) }
+        pending = ""
+        candidate = ""
+        hasMarker = false
+        return stripped
     }
 }

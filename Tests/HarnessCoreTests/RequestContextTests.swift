@@ -7,8 +7,10 @@ final class RequestContextTests: XCTestCase {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: root) }
-        let plugin = try XCTUnwrap(GuestFiles.file(named: "harness-context/__init__.py", config: .default))
-        try plugin.write(to: root.appendingPathComponent("request_context.py"), atomically: true, encoding: .utf8)
+        for name in ["__init__.py", "history_markers.py", "history-marker.regex"] {
+            let file = try XCTUnwrap(GuestFiles.file(named: "harness-context/" + name, config: .default))
+            try file.write(to: root.appendingPathComponent(name), atomically: true, encoding: .utf8)
+        }
         let scripts = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let transcript = (1...20).map { ChatTurn(role: $0.isMultiple(of: 2) ? "assistant" : "user", text: "Turn \($0)\n]\n\n" + String(repeating: "旅", count: 1000)) }
         let fixture: [String: Any] = [
