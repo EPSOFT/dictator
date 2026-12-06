@@ -2406,3 +2406,4 @@
 "mcp.approveReplacement" = "Use add_mac_server to approve the changed server on the Mac.";
 "mcp.environment.expectedAssignment" = "Use NAME=value after the environment option.";
 "mcp.environment.excludedSecrets" = "Requested secrets withheld from this server: %1$@";
+"modelConnection.invalidContext" = "Enter a positive whole number of tokens.";

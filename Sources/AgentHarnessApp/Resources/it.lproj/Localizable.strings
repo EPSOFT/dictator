@@ -1329,3 +1329,7 @@
 "permissionPages.forget" = "Dimentica";
 "permissionPages.remembered.answers.note" = "Dictator risponde da solo a queste domande. Dimenticane una per ricevere di nuovo la domanda. In modalità di blocco un consenso memorizzato non vale e Dictator chiede.";
 "harnessController.AppUpdate.installs.when.setup.finishes" = "Dictator installa l’aggiornamento e si riavvia appena finiscono la configurazione e le installazioni in background, per non interromperle.";
+"modelPage.context" = "Finestra di contesto";
+"modelPage.context.detected" = "Automatico (%1$@ token)";
+"modelPage.context.manual" = "Manuale";
+"modelPage.context.tokens" = "Numero di token";

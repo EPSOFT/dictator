@@ -103,7 +103,7 @@ extension Harness {
                 return (400, ["error": message])
             case let .unreachable(message):
                 return (502, ["error": message])
-            case let .valid(model):
+            case let .valid(model, _):
                 let chosen = (object["model"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? model
                 do {
                     config = try changeConfig { config in
@@ -129,7 +129,7 @@ extension Harness {
                 return (400, ["error": "\(message) Paste a new key for \(provider.title)."])
             case let .unreachable(message):
                 return (502, ["error": message])
-            case let .valid(model):
+            case let .valid(model, _):
                 let chosen = (object["model"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? config.providerModels[provider.id] ?? model
                 do {
                     config = try changeConfig { config in
@@ -171,7 +171,7 @@ extension Harness {
             return (400, ["error": message])
         case let .unreachable(message):
             return (502, ["error": message])
-        case let .valid(model):
+        case let .valid(model, _):
             do {
                 try secrets.set(account: Harness.keyAccount(provider.id), value: key)
                 config = try changeConfig { config in
@@ -215,13 +215,24 @@ extension Harness {
         } else {
             api = existing?.api ?? .auto
         }
-        switch keyValidator.validateCustom(baseURL: baseURL, model: requested, key: key, api: api) {
+        var context = existing?.automaticContext == false ? existing?.contextLength : nil
+        if let value = object["context"] {
+            if value is String && (text("context") ?? "auto").lowercased() == "auto" {
+                context = nil
+            } else {
+                context = text("context").flatMap(Int.init) ?? EndpointMetadata.tokens(value)
+                guard let context, context > 0 else {
+                    return (400, ["error": CoreL10n.tr("modelConnection.invalidContext")])
+                }
+            }
+        }
+        switch keyValidator.validateCustom(baseURL: baseURL, model: requested, key: key, api: api, detectContext: context == nil) {
         case let .rejected(message):
             journal.log("pairing", "custom endpoint \(baseURL) rejected: \(message)")
             return (400, ["error": message])
         case let .unreachable(message):
             return (502, ["error": message])
-        case let .valid(model):
+        case let .valid(model, detectedContext):
             let name = text("name") ?? existing?.name ?? (preset != nil ? LLMProviders.omniRouteName : nil) ?? URL(string: baseURL)?.host ?? "Custom" //TODOLANG
             let endpointId: String
             do {
@@ -253,7 +264,7 @@ extension Harness {
                 }
                 return (500, ["error": "\(error)"])
             }
-            let endpoint = CustomLLMEndpoint(id: endpointId, name: name, baseURL: baseURL, model: model, hasKey: key != nil, api: api)
+            let endpoint = CustomLLMEndpoint(id: endpointId, name: name, baseURL: baseURL, model: model, hasKey: key != nil, api: api, contextLength: context ?? detectedContext, automaticContext: context == nil)
             do {
                 config = try changeConfig { config in
                     guard config.customEndpoint(endpointId) != nil else {
@@ -383,13 +394,15 @@ extension Harness {
         public let active: Bool
         public let model: String?
         public let detail: String?
+        public let endpoint: CustomLLMEndpoint?
 
-        public init(provider: LLMProvider, connected: Bool, active: Bool, model: String?, detail: String?) {
+        public init(provider: LLMProvider, connected: Bool, active: Bool, model: String?, detail: String?, endpoint: CustomLLMEndpoint? = nil) {
             self.provider = provider
             self.connected = connected
             self.active = active
             self.model = model
             self.detail = detail
+            self.endpoint = endpoint
         }
     }
 
@@ -412,7 +425,7 @@ extension Harness {
             return ModelAccount(provider: provider, connected: connected, active: active, model: active ? config.model : config.providerModels[provider.id], detail: detail)
         } + config.customProviders.map { endpoint in
             let active = config.provider == endpoint.id
-            return ModelAccount(provider: LLMProviders.custom(endpoint), connected: true, active: active, model: active ? config.model : endpoint.model, detail: endpoint.baseURL)
+            return ModelAccount(provider: LLMProviders.custom(endpoint), connected: true, active: active, model: active ? config.model : endpoint.model, detail: endpoint.baseURL, endpoint: endpoint)
         } + [LLMProviders.omniRouteTemplate, LLMProviders.customTemplate].map { ModelAccount(provider: $0, connected: false, active: false, model: nil, detail: nil) }
     }
 

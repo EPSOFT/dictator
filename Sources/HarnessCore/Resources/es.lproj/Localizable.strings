@@ -2406,3 +2406,4 @@
 "diagnostic.assets.not.taken" = "Telegram no aceptó la solicitud";
 "diagnostic.assets.not.started" = "Telegram no inició la descarga";
 "diagnostic.assets.stalled" = "La descarga de Telegram se detuvo en %1$@ bytes";
+"modelConnection.invalidContext" = "Introduce un número entero positivo de tokens.";

@@ -2406,3 +2406,4 @@
 "diagnostic.assets.not.taken" = "Telegram не принял запрос";
 "diagnostic.assets.not.started" = "Telegram не начал загрузку";
 "diagnostic.assets.stalled" = "Загрузка в Telegram остановилась на %1$@ байт";
+"modelConnection.invalidContext" = "Введите целое положительное число токенов.";

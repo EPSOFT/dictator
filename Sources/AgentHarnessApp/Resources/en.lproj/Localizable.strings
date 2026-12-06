@@ -1329,3 +1329,7 @@
 "permissionPages.forget" = "Forget";
 "permissionPages.remembered.answers.note" = "Dictator answers these questions itself. Forget one to be asked again. In Lockdown Mode a remembered allow is set aside and Dictator asks.";
 "harnessController.AppUpdate.installs.when.setup.finishes" = "Dictator installs the update and restarts as soon as setup and the background installs finish, so they aren't interrupted.";
+"modelPage.context" = "Context window";
+"modelPage.context.detected" = "Auto (%1$@ tokens)";
+"modelPage.context.manual" = "Manual";
+"modelPage.context.tokens" = "Number of tokens";

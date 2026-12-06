@@ -2406,3 +2406,4 @@
 "diagnostic.assets.not.taken" = "Telegram درخواست را نپذیرفت";
 "diagnostic.assets.not.started" = "Telegram بارگیری را شروع نکرد";
 "diagnostic.assets.stalled" = "بارگیری Telegram در %1$@ بایت متوقف شد";
+"modelConnection.invalidContext" = "برای تعداد توکن‌ها یک عدد صحیح مثبت وارد کنید.";

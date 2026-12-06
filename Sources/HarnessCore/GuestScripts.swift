@@ -329,7 +329,6 @@ if sys.platform.startswith("linux"):
     static let parallelAgents = 3
     static let skillNudgeInterval = 40
     static let requiredToolsets = ["vision", "delegation", "code_execution"]
-    static let compressionThreshold = "0.25"
     static let toolListingTokens = 12000
     static let deferredTools = [
         "vision_analyze", "image_generate", "text_to_speech", "web_extract", "execute_code", "delegate_task", "patch",
@@ -348,8 +347,20 @@ if sys.platform.startswith("linux"):
     }
 
     static func contextLength(_ config: HarnessConfig) -> Int {
+        if LLMProviders.isCustomId(config.provider) {
+            if let length = config.customEndpoint(config.provider)?.contextLength, length > 0 { return length }
+            return 32_768
+        }
         return config.provider == "chatgpt" ? 272_000 : 200_000
     }
+
+    static func compressionThreshold(contextLength: Int) -> Double {
+        guard contextLength > 0, contextLength <= 65_536 else { return 0.25 }
+        let window = Double(contextLength)
+        let generation = min(window / 2, max(4096, (window * 0.15).rounded(.up)))
+        return 0.5 * (window - generation) / window
+    }
+
     static let toolListingPercent = 10
 
     static func toolsets(_ config: HarnessConfig) -> [String] {
@@ -390,6 +401,7 @@ if sys.platform.startswith("linux"):
     }
 
     static func bootstrap(config: HarnessConfig, agentAPIKey: String, runtime: Bool) -> String {
+        let context = GuestScripts.contextLength(config)
         let toolsets = GuestScripts.toolsets(config).joined(separator: ", ")
         let mcp = ToolCatalog.services.flatMap { service -> [String] in
             let arguments = ["/home/hermes/.harness/harness_mcp.py", service.id] + service.serverArguments
@@ -421,10 +433,10 @@ if sys.platform.startswith("linux"):
             "hermes config set auxiliary.compression.base_url \(shellQuote(guestProxyURL + "/llm/v1"))",
             "hermes config set auxiliary.compression.api_key \(placeholderSecret)",
             "hermes config set auxiliary.compression.model \(shellQuote(config.model))",
-            "hermes config set model.context_length \(GuestScripts.contextLength(config))",
-            "hermes config set auxiliary.compression.context_length \(GuestScripts.contextLength(config))",
+            "hermes config set model.context_length \(context)",
+            "hermes config set auxiliary.compression.context_length \(context)",
             "hermes config set compression.enabled true",
-            "hermes config set compression.threshold \(GuestScripts.compressionThreshold)",
+            "hermes config set compression.threshold \(GuestScripts.compressionThreshold(contextLength: context))",
             "hermes config set tools.tool_search.listing_max_tokens \(GuestScripts.toolListingTokens)",
             "hermes config set tools.tool_search.defer \(shellQuote("[" + deferredTools.joined(separator: ", ") + "]"))",
             "hermes config set tools.tool_search.threshold_pct \(GuestScripts.toolListingPercent)",
@@ -444,7 +456,7 @@ if sys.platform.startswith("linux"):
             "hermes config set platforms.api_server.extra.model_routes.\(lane.route).provider custom || true",
             "hermes config set platforms.api_server.extra.model_routes.\(lane.route).base_url \(shellQuote(guestProxyURL + "/llm/v1")) || true",
             "hermes config unset platforms.api_server.extra.model_routes.\(lane.route).api_key || true",
-            "hermes config set model_overrides.custom.\(lane.route).context_window \(GuestScripts.contextLength(config)) || true"
+            "hermes config set model_overrides.custom.\(lane.route).context_window \(context) || true"
         ] }
         lines.append(contentsOf: routes)
         lines.append(contentsOf: [

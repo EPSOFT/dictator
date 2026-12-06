@@ -71,14 +71,18 @@ public struct CustomLLMEndpoint: Codable, Equatable {
     public var model: String
     public var hasKey: Bool
     public var api: API
+    public var contextLength: Int?
+    public var automaticContext: Bool
 
-    public init(id: String, name: String, baseURL: String, model: String, hasKey: Bool, api: API = .auto) {
+    public init(id: String, name: String, baseURL: String, model: String, hasKey: Bool, api: API = .auto, contextLength: Int? = nil, automaticContext: Bool = false) {
         self.id = id
         self.name = name
         self.baseURL = baseURL
         self.model = model
         self.hasKey = hasKey
         self.api = api
+        self.contextLength = contextLength
+        self.automaticContext = automaticContext || contextLength == nil
     }
 
     public init(from decoder: Decoder) throws {
@@ -88,6 +92,8 @@ public struct CustomLLMEndpoint: Codable, Equatable {
         baseURL = try values.decode(String.self, forKey: .baseURL)
         model = try values.decode(String.self, forKey: .model)
         hasKey = try values.decode(Bool.self, forKey: .hasKey)
+        contextLength = try values.decodeIfPresent(Int.self, forKey: .contextLength)
+        automaticContext = try values.decodeIfPresent(Bool.self, forKey: .automaticContext) ?? (contextLength == nil)
         api = try values.decodeIfPresent(API.self, forKey: .api) ?? .auto
     }
 }
@@ -259,7 +265,7 @@ public enum LLMProviders {
 }
 
 public enum KeyValidation: Equatable {
-    case valid(model: String)
+    case valid(model: String, contextLength: Int? = nil)
     case rejected(String)
     case unreachable(String)
 }
@@ -268,9 +274,11 @@ public struct LLMKeyValidator {
     public typealias Fetch = (URLRequest) -> (status: Int, body: Data)?
 
     private let fetch: Fetch
+    private let fetchMetadata: Fetch
 
     public init(fetch: Fetch? = nil) {
         self.fetch = fetch ?? LLMKeyValidator.urlSessionFetch
+        self.fetchMetadata = fetch ?? { EndpointMetadata.fetch($0) }
     }
 
     public func models(baseURL: String, provider: LLMProvider, key: String) -> Result<[String], HarnessFailure> {
@@ -360,30 +368,35 @@ public struct LLMKeyValidator {
         }
     }
 
-    public func validateCustom(baseURL: String, model: String, key: String?, api: CustomLLMEndpoint.API = .auto) -> KeyValidation {
+    public func validateCustom(baseURL: String, model: String, key: String?, api: CustomLLMEndpoint.API = .auto, detectContext: Bool = true) -> KeyValidation {
         let host = URL(string: baseURL)?.host ?? baseURL
         let provider = LLMProviders.customTemplate
         let headers = provider.headers(key: key ?? "")
-        guard let url = URL(string: baseURL + "/models") else {
+        guard let baseURL = LLMProviders.customAddress(baseURL), let url = URL(string: baseURL + "/models") else {
             return .rejected(CoreL10n.tr("modelConnection.enter.the.endpoint.s.address.like.https.api.example"))
         }
         var listing = URLRequest(url: url, timeoutInterval: 15)
         for (name, value) in headers {
             listing.setValue(value, forHTTPHeaderField: name)
         }
-        guard let listed = fetch(listing) else {
+        guard let listed = fetchMetadata(listing) else {
             return .unreachable(CoreL10n.tr("modelConnection.couldn.t.reach.check.the.address.and.the.connection", CoreL10n.argument(host)))
+        }
+        let items = listed.status == 200 ? EndpointMetadata.models(in: listed.body) : []
+        func validated(_ model: String) -> KeyValidation {
+            guard detectContext else { return .valid(model: model) }
+            let item = items.first { $0["id"] as? String == model }
+            let context = EndpointMetadata.contextLength(for: item, request: listing, fetch: fetchMetadata)
+            return .valid(model: model, contextLength: context)
         }
         switch listed.status {
         case 200:
-            if !model.isEmpty {
-                return .valid(model: model)
-            }
-            let ids = ResponsesBridge.modelIds(fromResponse: listed.body)
+            if !model.isEmpty { return validated(model) }
+            let ids = items.isEmpty ? ResponsesBridge.modelIds(fromResponse: listed.body) : items.compactMap { $0["id"] as? String }
             guard let first = ids.first(where: { !$0.lowercased().contains("embed") }) ?? ids.first else {
                 return .rejected(CoreL10n.tr("modelConnection.lists.no.models.enter.the.model.name", CoreL10n.argument(host)))
             }
-            return .valid(model: first)
+            return validated(first)
         case 401, 403:
             return .rejected(key == nil ? CoreL10n.tr("modelConnection.needs.an.api.key", CoreL10n.argument(host)) : CoreL10n.tr("modelConnection.rejected.this.api.key", CoreL10n.argument(host)))
         default:
@@ -416,7 +429,7 @@ public struct LLMKeyValidator {
         }
         switch answered.status {
         case 200:
-            return .valid(model: model)
+            return validated(model)
         case 401, 403:
             return .rejected(key == nil ? CoreL10n.tr("modelConnection.needs.an.api.key", CoreL10n.argument(host)) : CoreL10n.tr("modelConnection.rejected.this.api.key", CoreL10n.argument(host)))
         case 404:

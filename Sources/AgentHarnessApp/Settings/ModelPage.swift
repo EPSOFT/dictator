@@ -11,6 +11,8 @@ final class ModelPageState {
     var address = ""
     var api: CustomLLMEndpoint.API = .auto
     var model = ""
+    var automaticContext = true
+    var context = ""
     var key = ""
 }
 
@@ -170,6 +172,8 @@ enum ModelSettingsPage {
         state.expanded = state.expanded == provider.id ? nil : provider.id
         state.address = provider.baseURL
         state.api = provider.api
+        state.automaticContext = account.endpoint?.automaticContext ?? true
+        state.context = account.endpoint?.contextLength.map(String.init) ?? ""
         state.name = account.connected && provider.isCustom ? provider.title : (provider.id == LLMProviders.omniRouteId ? LLMProviders.omniRouteName : "")
         state.model = provider.isCustom ? (account.model ?? provider.defaultModel) : ""
         state.key = ""
@@ -249,14 +253,25 @@ enum ModelSettingsPage {
                 state.api = choices[index].api
                 invalidate()
             })
-            let second: SettingsAccessory = .input([
-                SettingsField(placeholder: L10n.tr("modelPage.model.empty.picks.the.first"), width: 200, text: state.model, change: { state.model = $0 }),
+            let model = SettingsField(placeholder: L10n.tr("modelPage.model.empty.picks.the.first"), text: state.model, change: { state.model = $0 })
+            let detected = account.endpoint.flatMap { $0.automaticContext ? $0.contextLength : nil }
+            let auto = detected.map { L10n.tr("modelPage.context.detected", L10n.argument($0)) } ?? L10n.tr("modelPage.api.auto")
+            let mode: SettingsAccessory = .choice([auto, L10n.tr("modelPage.context.manual")], selected: state.automaticContext ? 0 : 1, { index in
+                state.automaticContext = index == 0
+                invalidate()
+            })
+            let keyRow: SettingsAccessory = .input([
                 SettingsField(placeholder: account.connected ? L10n.tr("modelPage.api.key.empty.keeps.the.saved.one") : L10n.tr("modelPage.apiKey.optional"), secure: true, text: state.key, change: { state.key = $0 })
             ], (provider.keyPage.isEmpty ? [] : link) + [SettingsInputButton(title: L10n.tr("modelPage.check.connect")) { _ in
                 guard !state.working.contains(provider.id), !state.address.trimmingCharacters(in: .whitespaces).isEmpty else { return false }
                 let name = state.name, address = state.address, model = state.model, key = state.key
                 run(provider.id, controller, state, invalidate) { done in
-                    controller.saveCustom(id: provider.id, name: name, baseURL: address, model: model, key: key, api: state.api) { message in
+                    let context = state.automaticContext ? "" : state.context
+                    if !state.automaticContext && context.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                        done(CoreL10n.tr("modelConnection.invalidContext"))
+                        return
+                    }
+                    controller.saveCustom(id: provider.id, name: name, baseURL: address, model: model, context: context, key: key, api: state.api) { message in
                         if message == nil {
                             state.key = ""
                             state.expanded = nil
@@ -268,11 +283,18 @@ enum ModelSettingsPage {
                 }
                 return false
             }])
-            return [
+            var rows: [SettingsRowSpec] = [
                 .init("\(provider.id).form.0", "custom.1", title: "", accessory: first),
                 .init("\(provider.id).api", state.api, title: L10n.tr("modelPage.api"), accessory: api),
-                .init("\(provider.id).form.1", "custom.2", title: "", accessory: second)
+                .init("\(provider.id).model", "model", title: "", accessory: .input([model], [])),
+                .init("\(provider.id).context", [auto, state.automaticContext] as [AnyHashable], title: L10n.tr("modelPage.context"), accessory: mode)
             ]
+            if !state.automaticContext {
+                let field = SettingsField(placeholder: L10n.tr("modelPage.context.tokens"), text: state.context, change: { state.context = $0 })
+                rows.append(.init("\(provider.id).tokens", "tokens", title: "", accessory: .input([field], [])))
+            }
+            rows.append(.init("\(provider.id).key", "key", title: "", accessory: keyRow))
+            return rows
         }
         let field = provider.isLocal ? SettingsField(placeholder: L10n.tr("modelPage.address"), text: state.address, change: { state.address = $0 }) : SettingsField(placeholder: L10n.tr("modelPage.paste.your.api.key", L10n.argument(provider.title)), secure: true, text: state.key, change: { state.key = $0 })
         let connect = SettingsInputButton(title: provider.isLocal ? L10n.tr("homePage.connect") : L10n.tr("modelPage.check.connect")) { values in

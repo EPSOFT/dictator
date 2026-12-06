@@ -1329,3 +1329,7 @@
 "permissionPages.forget" = "فراموش کن";
 "permissionPages.remembered.answers.note" = "Dictator خودش به این پرسش‌ها پاسخ می‌دهد. یکی را فراموش کنید تا دوباره پرسیده شود. در حالت قفل، اجازهٔ به‌خاطرسپرده نادیده گرفته می‌شود و Dictator می‌پرسد.";
 "harnessController.AppUpdate.installs.when.setup.finishes" = "Dictator به‌روزرسانی را نصب می‌کند و پس از پایان راه‌اندازی و نصب‌های پس‌زمینه دوباره اجرا می‌شود تا آن‌ها قطع نشوند.";
+"modelPage.context" = "پنجرهٔ زمینه";
+"modelPage.context.detected" = "خودکار (%1$@ توکن)";
+"modelPage.context.manual" = "دستی";
+"modelPage.context.tokens" = "تعداد توکن‌ها";

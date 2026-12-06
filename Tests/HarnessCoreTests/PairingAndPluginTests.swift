@@ -53,7 +53,7 @@ final class ProviderTests: XCTestCase {
         }
         let base = "https://llm.example.com/v1"
         XCTAssertEqual(endpoint(models: 200).validateCustom(baseURL: base, model: "", key: "secret-123"), .valid(model: "qwen3-32b"))
-        XCTAssertEqual(seen.last?.url?.absoluteString, base + "/models")
+        XCTAssertEqual(seen.compactMap { $0.url?.path }, ["/v1/models", "/props"])
         XCTAssertEqual(seen.last?.value(forHTTPHeaderField: "Authorization"), "Bearer secret-123")
         XCTAssertEqual(endpoint(models: 200).validateCustom(baseURL: base, model: "my-model", key: nil), .valid(model: "my-model"))
         XCTAssertNil(seen.last?.value(forHTTPHeaderField: "Authorization"))
@@ -66,7 +66,7 @@ final class ProviderTests: XCTestCase {
         XCTAssertTrue(message.contains("model name"), message)
         seen.removeAll()
         XCTAssertEqual(endpoint(models: 404).validateCustom(baseURL: base, model: "my-model", key: "secret-123"), .valid(model: "my-model"))
-        let probe = try XCTUnwrap(seen.last)
+        let probe = try XCTUnwrap(seen.first { $0.httpMethod == "POST" })
         XCTAssertEqual(probe.httpMethod, "POST")
         XCTAssertEqual(probe.url?.absoluteString, base + "/chat/completions")
         let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(probe.httpBody)) as? [String: Any])
@@ -95,8 +95,8 @@ final class ProviderTests: XCTestCase {
                 return (request.url?.path == "/v1/models" ? 404 : status, Data())
             }
             XCTAssertEqual(validator.validateCustom(baseURL: base, model: model, key: "test-key", api: api), .valid(model: model))
-            XCTAssertEqual(requests.compactMap { $0.url?.path }, ["/v1/models", "/v1/responses"])
-            let probe = try XCTUnwrap(requests.last)
+            XCTAssertEqual(requests.compactMap { $0.url?.path }, ["/v1/models", "/v1/responses", "/props"])
+            let probe = try XCTUnwrap(requests.first { $0.httpMethod == "POST" })
             XCTAssertEqual(probe.httpMethod, "POST")
             XCTAssertEqual(probe.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
             let body = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(probe.httpBody)) as? [String: Any])
@@ -113,7 +113,64 @@ final class ProviderTests: XCTestCase {
     func testCustomEndpointWithoutAPIUsesAuto() throws {
         let config = Data(#"{"provider":"custom-1","customProviders":[{"id":"custom-1","name":"Gateway","baseURL":"https://api.example.com","model":"gpt-6.1-sol","hasKey":false}]}"#.utf8)
         let decoded = try JSONDecoder().decode(HarnessConfig.self, from: config)
-        XCTAssertEqual(decoded.customEndpoint("custom-1")?.api, .auto)
+        let endpoint = try XCTUnwrap(decoded.customEndpoint("custom-1"))
+        XCTAssertEqual(endpoint.api, .auto)
+        XCTAssertNil(endpoint.contextLength)
+        XCTAssertTrue(endpoint.automaticContext)
+        XCTAssertEqual(GuestScripts.contextLength(decoded), 32_768)
+    }
+
+    func testDetectsSelectedModelContextFromBoundedMetadata() {
+        let fixtures: [(String, String?, Int?)] = [
+            (#"{"context_length":8192}"#, nil, 8192),
+            (#"{"max_model_len":32768}"#, nil, 32768),
+            (#"{"max_context_length":4096}"#, nil, 4096),
+            (#"{"meta":{"n_ctx_train":131072}}"#, #"{"default_generation_settings":{"n_ctx":65536}}"#, 65536),
+            (#"{"meta":{"n_ctx_train":131072}}"#, "unavailable", 131072),
+            ("{}", #"{"default_generation_settings":{"n_ctx":8192}}"#, 8192),
+            (#"{"max_model_len":false,"context_length":-1}"#, #"{"default_generation_settings":{"n_ctx":15.5}}"#, nil),
+            ("{}", String(repeating: " ", count: EndpointMetadata.byteLimit) + #"{"default_generation_settings":{"n_ctx":8192}}"#, nil)
+        ]
+        for (metadata, props, expected) in fixtures {
+            var paths: [String] = []
+            let validator = LLMKeyValidator { request in
+                paths.append(request.url!.path)
+                XCTAssertEqual(request.url?.host, "localhost")
+                XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer test-key")
+                if request.url?.lastPathComponent == "models" {
+                    var item = try! JSONSerialization.jsonObject(with: Data(metadata.utf8)) as! [String: Any]
+                    item["id"] = "chosen"
+                    return (200, try! JSONSerialization.data(withJSONObject: ["data": [["id": "other", "context_length": 999], item]]))
+                }
+                XCTAssertLessThanOrEqual(request.timeoutInterval, 3)
+                return props.map { (200, Data($0.utf8)) }
+            }
+            XCTAssertEqual(validator.validateCustom(baseURL: "http://localhost/backend/v1", model: "chosen", key: "test-key"), .valid(model: "chosen", contextLength: expected))
+            XCTAssertEqual(paths, props == nil ? ["/backend/v1/models"] : ["/backend/v1/models", "/backend/props"])
+        }
+    }
+
+    func testMetadataTransportCapsBothDeclaredAndStreamedBytes() throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubProtocol.self]
+        let session = URLSession(configuration: configuration)
+        let previous = StubProtocol.respond
+        defer {
+            StubProtocol.respond = previous
+            session.invalidateAndCancel()
+        }
+        let request = URLRequest(url: URL(string: "http://localhost/v1/models")!, timeoutInterval: 2)
+        let small = Data("fixture".utf8)
+        for (headers, data, expected) in [
+            ([:], small, small),
+            (["Content-Length": String(EndpointMetadata.byteLimit + 1)], small, Data()),
+            ([:], Data(repeating: 32, count: EndpointMetadata.byteLimit + 1), Data())
+        ] {
+            StubProtocol.respond = { _ in (200, headers, data) }
+            let reply = try XCTUnwrap(EndpointMetadata.fetch(request, session: session))
+            XCTAssertEqual(reply.status, 200)
+            XCTAssertEqual(reply.body, expected)
+        }
     }
 
     func testValidKeyPicksTheBestAvailableModel() {
@@ -172,7 +229,7 @@ final class PairingTests: XCTestCase {
 
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-pairing-\(UUID().uuidString)")
-        secrets = SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())")
+        secrets = SecretStore(service: "org.telegram.agent-harness.tests.\(getpid())", keychainPath: ProcessInfo.processInfo.environment["DICTATOR_TEST_KEYCHAIN"])
         harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
         harness.handlesSignals = false
     }
@@ -200,7 +257,7 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(harness.modelAccounts().filter { !$0.connected && $0.provider.isCustom }.map(\.provider.id), ["omniroute", "custom"])
         let (status, body) = harness.updateCredentials(["provider": "omniroute"])
         XCTAssertEqual(status, 200, "\(body)")
-        XCTAssertEqual(seen.last?.url?.absoluteString, "http://127.0.0.1:20128/v1/models")
+        XCTAssertEqual(seen.compactMap { $0.url?.absoluteString }, ["http://127.0.0.1:20128/v1/models", "http://127.0.0.1:20128/props"])
         XCTAssertNil(seen.last?.value(forHTTPHeaderField: "Authorization"))
         let config = try harness.loadConfig()
         XCTAssertEqual(config.customProviders, [CustomLLMEndpoint(id: "custom-1", name: "OmniRoute", baseURL: "http://127.0.0.1:20128/v1", model: "auto", hasKey: false)])
@@ -210,6 +267,51 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(remote.0, 200, "\(remote.1)")
         XCTAssertEqual(seen.last?.value(forHTTPHeaderField: "Authorization"), "Bearer omni-key-123")
         XCTAssertEqual(try harness.loadConfig().customProviders.map(\.id), ["custom-1", "custom-2"])
+    }
+
+    func testCustomContextCanBeDetectedOverriddenAndReset() throws {
+        var paths: [String] = []
+        harness.keyValidator = LLMKeyValidator { request in
+            paths.append(request.url!.path)
+            if request.url?.path == "/props" {
+                return (200, Data(#"{"default_generation_settings":{"n_ctx":65536}}"#.utf8))
+            }
+            return (200, Data(#"{"models":[{"name":"qwen"}],"data":[{"id":"qwen","meta":{"n_ctx_train":131072}}]}"#.utf8))
+        }
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom", "baseURL": "http://localhost/v1"]).0, 200)
+        let detected = try harness.loadConfig()
+        XCTAssertEqual(detected.customEndpoint("custom-1")?.contextLength, 65536)
+        XCTAssertEqual(detected.customEndpoint("custom-1")?.automaticContext, true)
+        XCTAssertEqual(GuestScripts.contextLength(detected), 65536)
+        paths.removeAll()
+        for invalid in ["-1", "0", "8k", true] as [Any] {
+            XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "context": invalid]).0, 400)
+        }
+        XCTAssertTrue(paths.isEmpty)
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "context": "8192"]).0, 200)
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1"]).0, 200)
+        XCTAssertEqual(paths, ["/v1/models", "/v1/models"])
+        let manual = try harness.loadConfig()
+        XCTAssertEqual(manual.customEndpoint("custom-1")?.contextLength, 8192)
+        XCTAssertEqual(GuestScripts.contextLength(manual), 8192)
+        let bootstrap = GuestScripts.bootstrap(config: manual, agentAPIKey: "")
+        for line in ["model.context_length 8192", "auxiliary.compression.context_length 8192", "compression.threshold 0.25"] {
+            XCTAssertTrue(bootstrap.contains("hermes config set " + line))
+        }
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "context": ""]).0, 200)
+        XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1"), detected.customEndpoint("custom-1"))
+    }
+
+    func testCompressionReservesGenerationRoomOnlyForSmallWindows() {
+        for (window, trigger) in [(4096, 1024), (8192, 2048), (16_384, 6144), (32_768, 13_926), (65_536, 27_852)] {
+            XCTAssertEqual(GuestScripts.compressionThreshold(contextLength: window) * Double(window), Double(trigger), accuracy: 1)
+        }
+        XCTAssertEqual(GuestScripts.compressionThreshold(contextLength: 65_537), 0.25)
+        var config = HarnessConfig.default
+        for (provider, window) in [("chatgpt", 272_000), ("openai", 200_000), ("custom-42", 32_768)] {
+            config.provider = provider
+            XCTAssertEqual(GuestScripts.contextLength(config), window)
+        }
     }
 
     func testCustomEndpointsConnectSwitchAndRemove() throws {
@@ -267,15 +369,15 @@ final class PairingTests: XCTestCase {
             return (path == "/models" ? 404 : 200, Data())
         }
         XCTAssertEqual(harness.updateCredentials(["provider": "custom", "baseURL": "https://api.example.com", "model": "gateway-alias", "api": "responses"]).0, 200)
-        XCTAssertEqual(paths.last, "/responses")
+        XCTAssertEqual(paths.suffix(2), ["/responses", "/props"])
         XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "name": "Renamed"]).0, 200)
-        XCTAssertEqual(paths, ["/models", "/responses", "/models", "/responses"])
+        XCTAssertEqual(paths, ["/models", "/responses", "/props", "/models", "/responses", "/props"])
         let saved = try HarnessConfig.load(from: harness.paths.config)
         XCTAssertEqual(saved.customEndpoint("custom-1")?.api, .responses)
         XCTAssertEqual(harness.modelAccounts().first { $0.active }?.provider.api, .responses)
 
         XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "model": "gpt-6.1-sol", "api": "chat"]).0, 200)
-        XCTAssertEqual(paths.last, "/chat/completions")
+        XCTAssertEqual(paths.suffix(2), ["/chat/completions", "/props"])
         XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "api": "invalid"]).0, 400)
         XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1")?.api, .chat)
     }
@@ -833,7 +935,7 @@ final class LocalModelTests: XCTestCase {
 
     override func setUpWithError() throws {
         root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("harness-local-\(UUID().uuidString)")
-        secrets = SecretStore(service: "org.telegram.agent-harness.tests.local.\(getpid())")
+        secrets = SecretStore(service: "org.telegram.agent-harness.tests.local.\(getpid())", keychainPath: ProcessInfo.processInfo.environment["DICTATOR_TEST_KEYCHAIN"])
         harness = try Harness(paths: HarnessPaths(root: root), secrets: secrets)
         harness.handlesSignals = false
     }
