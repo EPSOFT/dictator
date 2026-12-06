@@ -59,7 +59,7 @@ struct LocalAgentFilteredHistory {
 
 extension LocalAgentActionDispatcher {
     func messageSearchPage(_ query: String, scope: LocalAgentChat?, filter: LocalAgentSearchFilter, offset: Int, limit: Int, timeout: TimeInterval, visible: @escaping (LocalAgentChat) -> Bool) -> Result<LocalAgentSearchPage, LocalAgentActionError> {
-        let scanHistory = filter.outgoing != nil || !filter.types.isEmpty || (filter.from == nil && (filter.since != nil || filter.until != nil))
+        let scanHistory = filter.outgoing != nil || filter.forwarded != nil || !filter.types.isEmpty || (filter.from == nil && (filter.since != nil || filter.until != nil))
         guard let scope, query.isEmpty, filter.type == nil, filter.tag == nil, scanHistory else {
             return environment.foundMessages(query, in: scope, filter: filter, offset: offset, limit: limit, timeout: timeout, visible: visible)
         }

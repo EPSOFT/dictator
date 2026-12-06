@@ -101,7 +101,7 @@ extension LocalAgentActionDispatcher {
         let parts: [String] = [
             query, chat?.id ?? "-", filter.from?.id ?? "-", filter.type?.rawValue ?? "-",
             filter.since.map { String($0) } ?? "-", filter.until.map { String($0) } ?? "-",
-            filter.tag ?? "-", types, filter.outgoing.map { String($0) } ?? "-"
+            filter.tag ?? "-", types, filter.outgoing.map { String($0) } ?? "-", filter.forwarded?.key ?? "-"
         ]
         return parts.map { "\($0.count):\($0)" }.joined()
     }

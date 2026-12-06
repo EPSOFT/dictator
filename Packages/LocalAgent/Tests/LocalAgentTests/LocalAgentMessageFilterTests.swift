@@ -37,4 +37,40 @@ final class LocalAgentMessageFilterTests: LocalAgentTestCase {
         XCTAssertEqual(types("", [file("application/pdf", [])]), [.file])
         XCTAssertEqual(types("", [file("video/webm", [.Sticker(displayText: "", packReference: nil, maskData: nil), video])]), [.sticker])
     }
+
+    func testForwardOriginsAreTheForwardsAuthorAndSourceChannel() {
+        let user = TelegramUser(id: PeerId(namespace: Namespaces.Peer.CloudUser, id: ._internalFromInt64Value(5)), accessHash: nil, firstName: "Alice", lastName: nil, username: nil, phone: nil, photo: [], botInfo: nil, restrictionInfo: nil, flags: [], emojiStatus: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, subscriberCount: nil, verificationIconFileId: nil)
+        let channel = TelegramChannel(id: PeerId(namespace: Namespaces.Peer.CloudChannel, id: ._internalFromInt64Value(7)), accessHash: nil, title: "News", username: nil, photo: [], creationDate: 0, version: 0, participationStatus: .member, info: .broadcast(.init(flags: [])), flags: [], restrictionInfo: nil, adminRights: nil, bannedRights: nil, defaultBannedRights: nil, usernames: [], storiesHidden: nil, nameColor: nil, backgroundEmojiId: nil, profileColor: nil, profileBackgroundEmojiId: nil, emojiStatus: nil, approximateBoostLevel: nil, subscriptionUntilDate: nil, verificationIconFileId: nil, sendPaidMessageStars: nil, linkedMonoforumId: nil)
+        func message(_ forward: MessageForwardInfo?) -> Message {
+            let peer = PeerId(namespace: Namespaces.Peer.CloudGroup, id: PeerId.Id._internalFromInt64Value(1))
+            return Message(stableId: 1, stableVersion: 0, id: MessageId(peerId: peer, namespace: Namespaces.Message.Cloud, id: 1),
+                           globallyUniqueId: nil, groupingKey: nil, groupInfo: nil, threadId: nil, timestamp: 0,
+                           flags: [], tags: [], globalTags: [], localTags: [], customTags: [], forwardInfo: forward,
+                           author: nil, text: "", attributes: [], media: [], peers: SimpleDictionary(),
+                           associatedMessages: SimpleDictionary(), associatedMessageIds: [], associatedMedia: [:],
+                           associatedThreadInfo: nil, associatedStories: [:])
+        }
+        func forward(author: Peer?, source: Peer?, signature: String? = nil) -> MessageForwardInfo {
+            MessageForwardInfo(author: author, source: source, sourceMessageId: nil, date: 0, authorSignature: signature, psaType: nil, flags: [])
+        }
+        XCTAssertNil(TelegramAgentEnvironment.details(message(nil)).forwardOrigins)
+        XCTAssertEqual(TelegramAgentEnvironment.details(message(forward(author: user, source: nil))).forwardOrigins, [user.id.toInt64()])
+        XCTAssertEqual(TelegramAgentEnvironment.details(message(forward(author: channel, source: channel))).forwardOrigins, [channel.id.toInt64()])
+        XCTAssertEqual(TelegramAgentEnvironment.forwardOrigins(message(forward(author: user, source: channel))), [user.id.toInt64(), channel.id.toInt64()])
+        XCTAssertEqual(TelegramAgentEnvironment.forwardOrigins(message(forward(author: nil, source: nil, signature: "Hidden"))), [])
+
+        let alice = LocalAgentChat(id: String(user.id.toInt64()), title: "Alice", kind: .user, username: nil, unread: nil)
+        let news = LocalAgentChat(id: String(channel.id.toInt64()), title: "News", kind: .channel, username: nil, unread: nil)
+        let origins: [Set<Int64>?] = [nil, [user.id.toInt64()], []]
+        let table: [(LocalAgentForwardFilter, [Bool])] = [
+            (LocalAgentForwardFilter(only: true), [false, true, true]),
+            (LocalAgentForwardFilter(only: false), [true, false, false]),
+            (LocalAgentForwardFilter(only: true, source: alice), [false, true, false]),
+            (LocalAgentForwardFilter(only: false, source: alice), [true, false, true]),
+            (LocalAgentForwardFilter(only: true, source: news), [false, false, false])
+        ]
+        for (filter, expected) in table {
+            XCTAssertEqual(origins.map(filter.matches), expected, filter.key)
+        }
+    }
 }

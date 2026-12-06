@@ -1174,6 +1174,8 @@ print("ok")
             ("telegram", "read_messages", ["chat": chat, "audience": "public", "until": "24h"]),
             ("telegram", "read_messages", ["chat": chat, "audience": "public", "types": ["photo"]]),
             ("telegram", "read_messages", ["chat": chat, "audience": "public", "from": "@alice"]),
+            ("telegram", "read_messages", ["chat": chat, "audience": "public", "forwarded": "exclude"]),
+            ("telegram", "read_messages", ["chat": chat, "audience": "public", "forwarded_from": "@alice"]),
             ("media", "analyze_image", ["images": ["/home/agent/uploads/guest-abc-1.jpg"]]),
             ("media", "analyze_image", ["image_data": [["data": Data([1, 2, 3]).base64EncodedString(), "name": "guest-abc-1.jpg"]]]),
             ("media", "analyze_image", ["image_data": [["data": image.base64EncodedString()], ["data": Data([9]).base64EncodedString()]]]),

@@ -38,7 +38,8 @@ final class ToolSchemasTests: XCTestCase {
             let tool = try XCTUnwrap(tools.first { $0["name"] as? String == name })
             let schema = try XCTUnwrap(tool["inputSchema"] as? [String: Any])
             let fields = try XCTUnwrap(schema["properties"] as? [String: [String: Any]])
-            for key in ["since", "until", "from"] { XCTAssertEqual(fields[key]?["type"] as? String, "string") }
+            for key in ["since", "until", "from", "forwarded", "forwarded_from"] { XCTAssertEqual(fields[key]?["type"] as? String, "string") }
+            XCTAssertEqual(fields["forwarded"]?["enum"] as? [String], ["only", "exclude"])
             XCTAssertEqual(fields["types"]?["type"] as? String, "array")
             let items = try XCTUnwrap(fields["types"]?["items"] as? [String: Any])
             XCTAssertEqual(items["enum"] as? [String], ["text", "photo", "video", "voice", "audio", "file", "link", "sticker", "poll"])

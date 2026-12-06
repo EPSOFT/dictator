@@ -1195,6 +1195,41 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
         XCTAssertEqual((second["messages"] as? [[String: Any]])?.first?["id"] as? Int, 4)
     }
 
+    func testForwardedFilterKeepsOrLeavesOutForwardsBySource() throws {
+        environment.history = (1 ... 12).map { id in
+            var details = LocalAgentMessageDetails()
+            details.forwardOrigins = [1: [-1001234], 0: [5, 77]][id % 3]
+            return LocalAgentMessage(id: Int32(id), date: Int32(id), from: "A", outgoing: false, text: "message \(id)", details: details)
+        }
+        func ids(_ tool: String, _ extra: [String: Any], permissions: LocalAgentPermissions = LocalAgentPermissions(fullAccess: true)) throws -> [Int] {
+            let params = extra.merging(["chat": "@team", "limit": 20]) { first, _ in first }
+            let value = try XCTUnwrap(dispatcher.perform(action: tool, params: params, permissions: permissions).get() as? [String: Any])
+            let items = try XCTUnwrap(value[tool == "read_messages" ? "messages" : "results"] as? [[String: Any]])
+            return items.compactMap { $0["id"] as? Int }
+        }
+        XCTAssertEqual(try ids("read_messages", ["forwarded": "only"]), [1, 3, 4, 6, 7, 9, 10, 12])
+        XCTAssertEqual(try ids("read_messages", ["forwarded": "Exclude"]), [2, 5, 8, 11])
+        XCTAssertEqual(try ids("read_messages", ["forwarded_from": "@alice"]), [3, 6, 9, 12])
+        XCTAssertEqual(try ids("read_messages", ["forwarded": "only", "forwarded_from": "-1001234"]), [1, 4, 7, 10])
+        XCTAssertEqual(try ids("read_messages", ["forwarded": "exclude", "forwarded_from": "@alice"]), [1, 2, 4, 5, 7, 8, 10, 11])
+        XCTAssertEqual(try ids("read_messages", ["forwarded": "only", "limit": 2, "oldest": true]), [1, 3])
+        XCTAssertEqual(try ids("search_messages", ["forwarded": "exclude", "limit": 3]), [11, 8, 5])
+        XCTAssertEqual(try ids("search_messages", ["forwarded_from": "@alice"]), [12, 9, 6, 3])
+        XCTAssertEqual(dispatcher.perform(action: "read_messages", params: ["chat": "@team", "forwarded": "maybe"]).failureValue, .invalid("forwarded must be only or exclude"))
+        XCTAssertEqual(dispatcher.perform(action: "read_messages", params: ["chat": "@team", "forwarded": true]).failureValue, .invalid("forwarded must be only or exclude"))
+        XCTAssertNotNil(dispatcher.perform(action: "read_messages", params: ["chat": "@team", "forwarded_from": "@nobody"]).failureValue)
+        XCTAssertEqual(dispatcher.perform(action: "read_messages", params: ["chat": "@team", "audience": "public", "forwarded": "exclude"]).failureValue, .invalid("public reads cover recent messages only"))
+        var blocked = LocalAgentPermissions(fullAccess: true)
+        blocked.blockedChats = ["5"]
+        XCTAssertNotNil(dispatcher.perform(action: "read_messages", params: ["chat": "@team", "forwarded_from": "@alice"], permissions: blocked).failureValue)
+        var only = LocalAgentSearchFilter()
+        only.forwarded = LocalAgentForwardFilter(only: true)
+        var fromAlice = only
+        fromAlice.forwarded?.source = environment.alice
+        XCTAssertNotEqual(LocalAgentActionDispatcher.searchCursorKey("x", in: nil, filter: only), LocalAgentActionDispatcher.searchCursorKey("x", in: nil, filter: fromAlice))
+        XCTAssertNotEqual(LocalAgentActionDispatcher.searchCursorKey("x", in: nil, filter: only), LocalAgentActionDispatcher.searchCursorKey("x", in: nil, filter: LocalAgentSearchFilter()))
+    }
+
     func testCatalogLoadsEveryTool() {
         XCTAssertGreaterThanOrEqual(LocalAgentCatalog.tools.count, 60)
         XCTAssertEqual(Set(LocalAgentCatalog.tools.map { $0.name }).count, LocalAgentCatalog.tools.count)

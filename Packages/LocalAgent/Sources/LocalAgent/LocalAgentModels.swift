@@ -93,6 +93,7 @@ public struct LocalAgentMessageDetails: Equatable {
     public var fromId: Int64?
     public var authorUsername: String?
     var authorId: Int64?
+    var forwardOrigins: Set<Int64>?
     var types: Set<LocalAgentContentType> = []
     public var viaBot = false
 
@@ -336,15 +337,32 @@ enum LocalAgentContentType: String, CaseIterable {
     }
 }
 
+struct LocalAgentForwardFilter: Equatable {
+    var only: Bool
+    var source: LocalAgentChat?
+
+    func matches(_ origins: Set<Int64>?) -> Bool {
+        guard let origins else { return !only }
+        let fromSource = source.map { source in origins.contains { String($0) == source.id } } ?? true
+        return fromSource == only
+    }
+
+    var key: String {
+        (only ? "only" : "exclude") + ":" + (source?.id ?? "-")
+    }
+}
+
 public struct LocalAgentSearchFilter: Equatable {
     var types: Set<LocalAgentContentType> = []
     var outgoing: Bool?
+    var forwarded: LocalAgentForwardFilter?
 
     func matches(_ message: LocalAgentMessage) -> Bool {
         if let since, message.date < since { return false }
         if let until, message.date >= until { return false }
         if let outgoing, message.outgoing != outgoing { return false }
         if let from, message.details.authorId.map(String.init) != from.id { return false }
+        if let forwarded, !forwarded.matches(message.details.forwardOrigins) { return false }
         return types.isEmpty || !types.isDisjoint(with: message.details.types)
     }
 

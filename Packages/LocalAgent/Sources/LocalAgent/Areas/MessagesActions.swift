@@ -47,7 +47,7 @@ extension LocalAgentActionDispatcher {
                 var before = LocalAgentActionDispatcher.optionalInt(params["before"]).map { Int32(clamping: $0) }
                 let topic = LocalAgentActionDispatcher.optionalInt(params["topic"]).map { Int64($0) }
                 let after = LocalAgentActionDispatcher.optionalInt(params["after"]).map { Int32(clamping: $0) }
-                if ["since", "until", "types", "from"].contains(where: { params[$0] != nil }) {
+                if ["since", "until", "types", "from", "forwarded", "forwarded_from"].contains(where: { params[$0] != nil }) {
                     guard !everyone else { return .failure(.invalid("public reads cover recent messages only")) }
                     return self.readFilteredMessages(params, in: chat, permissions: permissions, rule: rule, limit: limit, before: before, after: after, topic: topic, note: note)
                 }
@@ -156,7 +156,7 @@ extension LocalAgentActionDispatcher {
             let deadline = Date().addingTimeInterval(LocalAgentActionDispatcher.searchActionBudget)
             let query = LocalAgentActionDispatcher.string(params["query"]) ?? ""
             let scopedWindow = params["chat"] != nil && (params["since"] != nil || params["until"] != nil)
-            if query.isEmpty && !scopedWindow && params["type"] == nil && params["types"] == nil && params["from"] == nil && params["tag"] == nil {
+            if query.isEmpty && !scopedWindow && params["type"] == nil && params["types"] == nil && params["from"] == nil && params["tag"] == nil && params["forwarded"] == nil && params["forwarded_from"] == nil {
                 return .failure(.invalid("query is required unless type, from or tag is given"))
             }
             let offset = LocalAgentActionDispatcher.optionalInt(params["offset"]) ?? 0

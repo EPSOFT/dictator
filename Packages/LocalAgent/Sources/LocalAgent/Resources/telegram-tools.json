@@ -61,6 +61,18 @@
     ]
    },
    "description": "Match any listed message type."
+  },
+  "forwarded": {
+   "type": "string",
+   "enum": [
+    "only",
+    "exclude"
+   ],
+   "description": "only: just forwarded messages; exclude: leave forwarded messages out. With forwarded_from, it applies to forwards from that source only."
+  },
+  "forwarded_from": {
+   "type": "string",
+   "description": "Where a forward came from: the original sender or channel (title, @username or id). Alone, it means forwarded: only."
   }
  },
  "groups": [
@@ -570,7 +582,9 @@
     "from": {
      "type": "string",
      "description": "Sender: me, others, or a user reference (title, @username or id)."
-    }
+    },
+    "forwarded": "@forwarded",
+    "forwarded_from": "@forwarded_from"
    },
    "required": [
     "chat"
@@ -698,11 +712,11 @@
    "title": "Search messages",
    "subtitle": "Find messages by words, date, type or sender",
    "rule": "allow",
-   "description": "Search the user's messages by words across all chats or inside one chat. Not for the first or latest messages of a chat: use read_messages (oldest: true) for those. Filter by type (photos, files, links, voice, pinned…), by sender, and by date. Results from public chats include a t.me link. With tag, finds Saved Messages carrying that tag. With context, the first results also carry the messages before and after them. When more is true, call again with offset set to next_offset for the next page (up to 1000 results); to count matches or rank senders, use message_counts. For a specific chat, pass its title, @username or id. Check the returned chat title, id and type against the user's request before using the result. If unsure, use search_chats and ask which chat they mean. Use types for any of several message types, and since/until for a time window. Supply chat or search words for filters that Telegram cannot search globally on their own. A scoped search by time window, types or me/others alone scans up to 500 history messages.",
+   "description": "Search the user's messages by words across all chats or inside one chat. Not for the first or latest messages of a chat: use read_messages (oldest: true) for those. Filter by type (photos, files, links, voice, pinned…), by sender, and by date. Results from public chats include a t.me link. With tag, finds Saved Messages carrying that tag. With context, the first results also carry the messages before and after them. When more is true, call again with offset set to next_offset for the next page (up to 1000 results); to count matches or rank senders, use message_counts. For a specific chat, pass its title, @username or id. Check the returned chat title, id and type against the user's request before using the result. If unsure, use search_chats and ask which chat they mean. Use types for any of several message types, since/until for a time window, and forwarded or forwarded_from to keep or leave out forwarded messages. Supply chat or search words for filters that Telegram cannot search globally on their own. A scoped search by time window, types, forwarded or me/others alone scans up to 500 history messages.",
    "parameters": {
     "query": {
      "type": "string",
-     "description": "Words to find. May be empty when filtering by type, types, from, tag, or a date window in a chat."
+     "description": "Words to find. May be empty when filtering by type, types, from, tag, or a date window or forwarded in a chat."
     },
     "chat": "@chat",
     "from": {
@@ -746,7 +760,9 @@
      "maximum": 5,
      "description": "Also return this many messages before and after each of the first results (in its context field), when what was said around a result matters. Saves a message_context call per result."
     },
-    "types": "@message_types"
+    "types": "@message_types",
+    "forwarded": "@forwarded",
+    "forwarded_from": "@forwarded_from"
    },
    "required": []
   },

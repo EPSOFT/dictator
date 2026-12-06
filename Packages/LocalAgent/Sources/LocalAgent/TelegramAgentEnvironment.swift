@@ -634,6 +634,7 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             if let since = filter.since, message.timestamp < since { return false }
             if let until = filter.until, message.timestamp >= until { return false }
             if !filter.types.isEmpty, filter.types.isDisjoint(with: Self.contentTypes(message)) { return false }
+            if let forwarded = filter.forwarded, !forwarded.matches(Self.forwardOrigins(message)) { return false }
             return visible(self.chat(from: peer, unread: nil))
         }
         let messages = context.engine.messages

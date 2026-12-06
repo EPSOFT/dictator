@@ -89,6 +89,22 @@ extension LocalAgentActionDispatcher {
             return .failure(.invalid("since must be earlier than until"))
         }
         filter.tag = LocalAgentActionDispatcher.string(params["tag"])
+        if messageFilters, params["forwarded"] != nil || params["forwarded_from"] != nil {
+            let mode = params["forwarded"] == nil ? "only" : LocalAgentActionDispatcher.string(params["forwarded"])?.lowercased()
+            guard let mode, ["only", "exclude"].contains(mode) else {
+                return .failure(.invalid("forwarded must be only or exclude"))
+            }
+            var forwarded = LocalAgentForwardFilter(only: mode == "only")
+            if params["forwarded_from"] != nil {
+                switch chat(params, key: "forwarded_from", permissions: permissions) {
+                case let .success(source):
+                    forwarded.source = source
+                case let .failure(error):
+                    return .failure(error)
+                }
+            }
+            filter.forwarded = forwarded
+        }
         if messageFilters, let from = LocalAgentActionDispatcher.string(params["from"])?.lowercased(), ["me", "others"].contains(from) {
             filter.outgoing = from == "me"
             return .success(filter)

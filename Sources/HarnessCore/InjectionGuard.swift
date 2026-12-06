@@ -683,7 +683,7 @@ public final class InjectionGuard: @unchecked Sendable {
     }
 
     public static let publicReadLimit = 50
-    public static let publicReadPaging: Set<String> = ["before", "after", "oldest", "date", "since", "until", "types", "from"]
+    public static let publicReadPaging: Set<String> = ["before", "after", "oldest", "date", "since", "until", "types", "from", "forwarded", "forwarded_from"]
     public static let publicAudience = "public"
     public static let publicChatTypes: Set<String> = ["user", "bot", "group"]
     private var scopes: [String: PublicScope] = [:]

@@ -92,6 +92,10 @@ extension TelegramAgentEnvironment {
         return types
     }
 
+    static func forwardOrigins(_ message: Message) -> Set<Int64>? {
+        message.forwardInfo.map { forward in Set([forward.source?.id, forward.author?.id].compactMap { $0?.toInt64() }) }
+    }
+
     static func details(_ message: Message) -> LocalAgentMessageDetails {
         var details = LocalAgentMessageDetails()
         details.sending = message.id.namespace != Namespaces.Message.Cloud
@@ -128,6 +132,7 @@ extension TelegramAgentEnvironment {
         if let forward = message.forwardInfo {
             details.forwardedFrom = forward.author?.debugDisplayTitle ?? forward.authorSignature ?? "hidden user"
         }
+        details.forwardOrigins = forwardOrigins(message)
         for media in message.media {
             if let poll = media as? TelegramMediaPoll {
                 details.poll = poll.options.map { $0.text }
