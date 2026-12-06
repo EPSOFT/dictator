@@ -13,7 +13,11 @@ final class RequestContextTests: XCTestCase {
         }
         let scripts = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let transcript = (1...20).map { ChatTurn(role: $0.isMultiple(of: 2) ? "assistant" : "user", text: "Turn \($0)\n]\n\n" + String(repeating: "旅", count: 1000)) }
+        var small = HarnessConfig.default
+        small.customProviders = [CustomLLMEndpoint(id: "custom-1", name: "Test", baseURL: "http://localhost", model: "test", hasKey: false, contextLength: 65_536)]
+        small.provider = "custom-1"
         let fixture: [String: Any] = [
+            "smallBootstrap": GuestScripts.bootstrap(config: small, agentAPIKey: ""),
             "seed": try XCTUnwrap(AgentLink.seed(transcript)),
             "soul": GuestFiles.soul(config: .default),
             "handbook": GuestFiles.handbook(config: .default),

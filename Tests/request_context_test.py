@@ -301,6 +301,26 @@ class HermesIntegrationTests(unittest.TestCase):
         os.environ["HERMES_HOME"] = str(root / "hermes-home")
         Path(os.environ["HERMES_HOME"]).mkdir(exist_ok=True)
 
+    def test_configured_trigger_in_hermes(self):
+        from agent.agent_init import _parse_compression_config
+        from agent.context_compressor import ContextCompressor
+        from hermes_cli.config import _coerce_config_set_value
+
+        settings = {}
+        for key, raw in re.findall(r"^hermes config set compression\.(threshold(?:_tokens)?) (\S+)$",
+                                   guest["smallBootstrap"], re.M):
+            settings[key] = _coerce_config_set_value("compression." + key, raw)
+        agent = SimpleNamespace(model="test", provider="custom")
+        config = _parse_compression_config(agent, {"compression": settings})
+        compressor = ContextCompressor("test", threshold_percent=config.threshold, max_tokens=16_384,
+                                       threshold_tokens_cap=config.threshold_tokens, quiet_mode=True)
+        compressor.context_length = 65_536
+        self.assertEqual(compressor.threshold_percent, 0.75)
+        self.assertEqual(compressor._compute_threshold_tokens(65_536, 0.75, 16_384), 41_779)
+        self.assertEqual(compressor.threshold_tokens, 9830)
+        self.assertFalse(compressor.should_compress(9829))
+        self.assertTrue(compressor.should_compress(9830))
+
     def test_hermes_middleware_and_transcript_writers(self):
         from run_agent import AIAgent
         from gateway.session_transcript import SessionTranscriptMixin

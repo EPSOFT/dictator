@@ -354,11 +354,9 @@ if sys.platform.startswith("linux"):
         return config.provider == "chatgpt" ? 272_000 : 200_000
     }
 
-    static func compressionThreshold(contextLength: Int) -> Double {
-        guard contextLength > 0, contextLength <= 65_536 else { return 0.25 }
-        let window = Double(contextLength)
-        let generation = min(window / 2, max(4096, (window * 0.15).rounded(.up)))
-        return 0.5 * (window - generation) / window
+    static func compressionThresholdTokens(contextLength: Int) -> Int? {
+        guard (1...131_072).contains(contextLength) else { return nil }
+        return max(1, contextLength * 15 / 100)
     }
 
     static let toolListingPercent = 10
@@ -436,7 +434,8 @@ if sys.platform.startswith("linux"):
             "hermes config set model.context_length \(context)",
             "hermes config set auxiliary.compression.context_length \(context)",
             "hermes config set compression.enabled true",
-            "hermes config set compression.threshold \(GuestScripts.compressionThreshold(contextLength: context))",
+            "hermes config set compression.threshold 0.25",
+            "hermes config set compression.threshold_tokens \(compressionThresholdTokens(contextLength: context).map(String.init) ?? "null")",
             "hermes config set tools.tool_search.listing_max_tokens \(GuestScripts.toolListingTokens)",
             "hermes config set tools.tool_search.defer \(shellQuote("[" + deferredTools.joined(separator: ", ") + "]"))",
             "hermes config set tools.tool_search.threshold_pct \(GuestScripts.toolListingPercent)",

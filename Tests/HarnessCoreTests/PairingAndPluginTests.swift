@@ -295,18 +295,19 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(manual.customEndpoint("custom-1")?.contextLength, 8192)
         XCTAssertEqual(GuestScripts.contextLength(manual), 8192)
         let bootstrap = GuestScripts.bootstrap(config: manual, agentAPIKey: "")
-        for line in ["model.context_length 8192", "auxiliary.compression.context_length 8192", "compression.threshold 0.25"] {
+        for line in ["model.context_length 8192", "auxiliary.compression.context_length 8192", "compression.threshold 0.25", "compression.threshold_tokens 1228"] {
             XCTAssertTrue(bootstrap.contains("hermes config set " + line))
         }
         XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "context": ""]).0, 200)
         XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1"), detected.customEndpoint("custom-1"))
     }
 
-    func testCompressionReservesGenerationRoomOnlyForSmallWindows() {
-        for (window, trigger) in [(4096, 1024), (8192, 2048), (16_384, 6144), (32_768, 13_926), (65_536, 27_852)] {
-            XCTAssertEqual(GuestScripts.compressionThreshold(contextLength: window) * Double(window), Double(trigger), accuracy: 1)
+    func testCompressionCapForSmallWindows() {
+        for (window, trigger) in [(8192, 1228), (32_768, 4915), (64_000, 9600), (65_536, 9830), (131_072, 19_660)] {
+            XCTAssertEqual(GuestScripts.compressionThresholdTokens(contextLength: window), trigger)
         }
-        XCTAssertEqual(GuestScripts.compressionThreshold(contextLength: 65_537), 0.25)
+        XCTAssertNil(GuestScripts.compressionThresholdTokens(contextLength: 131_073))
+        XCTAssertTrue(GuestScripts.bootstrap(config: .default, agentAPIKey: "").contains("compression.threshold_tokens null"))
         var config = HarnessConfig.default
         for (provider, window) in [("chatgpt", 272_000), ("openai", 200_000), ("custom-42", 32_768)] {
             config.provider = provider
