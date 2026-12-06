@@ -470,7 +470,7 @@ if sys.platform.startswith("linux"):
             "fetch SOUL.md \"$HOME/.hermes/SOUL.md\"",
             "fetch ASSISTANT.md \"$HOME/.harness/ASSISTANT.md\"",
             "if [ -f \(HarnessPlugins.desktopMarker) ]; then fetch DESKTOP.md \"$HOME/.harness/DESKTOP.md\" && echo 'Desktop installed: read ~/.harness/DESKTOP.md for desktop tasks.' >> \"$HOME/.hermes/SOUL.md\" || true; fi",
-            "for marker in \(HarnessPlugins.addonMarkers)/*; do [ -f \"$marker\" ] || continue; addon=${marker##*/}; fetch \"addon-$addon.md\" \"$HOME/.harness/addon-$addon.md\" && echo \"Installed $addon: read ~/.harness/addon-$addon.md for this feature.\" >> \"$HOME/.hermes/SOUL.md\" || true; done",
+            "for marker in \(HarnessPlugins.addonMarkers)/*; do [ -f \"$marker\" ] || continue; addon=${marker##*/}; fetch \"addon-$addon.md\" \"$HOME/.harness/addon-$addon.md\" && { echo; echo \"Installed add-on $addon (ready to use now; the same text is in ~/.harness/addon-$addon.md):\"; cat \"$HOME/.harness/addon-$addon.md\"; } >> \"$HOME/.hermes/SOUL.md\" || true; done",
             "fetch WIDGETS.md \"$HOME/.harness/WIDGETS.md\"",
             "fetch \(GuestMiniApps.fileName) \"$HOME/.harness/\(GuestMiniApps.fileName)\"",
             "fetch \(GuestAddons.fileName) \"$HOME/.harness/\(GuestAddons.fileName)\"",
