@@ -534,7 +534,7 @@ App broker for the current plugin.
 | `plugin.openModal(entry, payload?)` | action | user | Present a declared plugin window on a direct click or key activation. One plugin window can be open at a time. |
 | `plugin.openChat(peerId, messageId?)` | async | user | Navigate the active Telegram window to a visible chat and optional message. |
 | `plugin.openURL(url)` | async | user | Confirm opening a public HTTP or HTTPS URL or a Telegram link (tg:// or t.me). |
-| `plugin.composeTo(peerId, focus?)` | action | user | On a direct click or key press in a page or tab, point Telegram's composer under the page at a visible chat, or hide it with "". Telegram draws the composer with the chat's avatar and title, sends only what the user types there and never shows the text to the plugin; focus true also gives the composer the keyboard. After each send the page's on composerSent(peerId) runs. |
+| `plugin.composeTo(peerId, focus?)` | action | user | On a direct click or key press in a page or tab, point Telegram's composer under the page at a visible chat, or hide it with "". Telegram draws the composer with the chat's avatar and title, sends only what the user types there and never shows the text to the plugin; focus true also gives the composer the keyboard, but only while a click or the user's Control+J is handled, never on Return or other keys. After each send the page's on composerSent(peerId) runs. |
 | `plugin.passKey()` | action | user | Inside on key or on fieldKey: leave this key press to the text field or the app instead of taking it. |
 | `plugin.copyText(text)` | action | user | Copy up to 16 KiB of text on a direct foreground click or key activation. |
 | `plugin.notify(text)` | action | user | Show a non-modal plugin notification. |
