@@ -121,6 +121,50 @@ final class BackgroundTasksTests: WidgetCompilerTestCase {
         lock.unlock()
     }
 
+    func testTheAgentStopsARunningTaskWhenTheUserAsksAndSaysWhetherItStopped() throws {
+        let hermes = FakeHermes()
+        hermes.hangs = { request in String(decoding: request.body, as: UTF8.self).contains("search every chat") }
+        let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)
+        XCTAssertTrue(link.waitUntilReady(timeout: 5))
+        let inbox = Inbox()
+        let tasks = BackgroundTasks(url: nil, journal: Journal(url: nil), link: { link }, isAppConnected: { inbox.connected }, deliver: inbox.deliver)
+        let handler = TaskToolHandler(tasks: tasks, automations: nil, agents: nil, account: { _ in "42" }, callingSession: { _ in "42" })
+        func call(_ tool: String, _ arguments: [String: Any]) throws -> [String: Any] {
+            return handler.call(tool, body: try JSONSerialization.data(withJSONObject: arguments)).body
+        }
+        XCTAssertTrue(ToolCatalog.tasks.names.contains("stop_background_task"))
+        XCTAssertTrue(LockdownPolicy.allows(service: "tasks", tool: "stop_background_task"), "stopping only takes work away, so Lockdown Mode keeps it")
+        XCTAssertFalse(InjectionGuard.othersMayUse(service: "tasks", tool: "stop_background_task"), "other people in a chat can't stop the user's tasks")
+
+        guard case let .success(long) = tasks.start(title: "Search chats", prompt: "search every chat", chat: "42") else {
+            return XCTFail("the task should start")
+        }
+        XCTAssertTrue(waitFor { link.isRunning(chat: BackgroundTasks.runKey(long)) })
+        let stopped = try call("stop_background_task", ["id": long.id])
+        XCTAssertEqual(stopped["ok"] as? Bool, true)
+        let result = try XCTUnwrap(stopped["result"] as? [String: Any])
+        XCTAssertEqual(result["stopped"] as? Bool, true)
+        XCTAssertEqual(result["status"] as? String, "stopped")
+        XCTAssertEqual(tasks.task(id: long.id)?.status, .stopped)
+        XCTAssertTrue(waitFor { !link.isRunning(chat: BackgroundTasks.runKey(long)) }, "its session is cancelled, not left to run out")
+
+        let again = try XCTUnwrap(try call("stop_background_task", ["id": long.id])["result"] as? [String: Any])
+        XCTAssertEqual(again["stopped"] as? Bool, false, "a second stop says it had already ended")
+        XCTAssertEqual(again["status"] as? String, "stopped")
+
+        guard case let .success(quick) = tasks.start(title: "Quick", prompt: "x", chat: "42") else {
+            return XCTFail("the quick task should start")
+        }
+        XCTAssertTrue(waitFor { tasks.task(id: quick.id)?.status == .finished })
+        let finished = try XCTUnwrap(try call("stop_background_task", ["id": quick.id])["result"] as? [String: Any])
+        XCTAssertEqual(finished["stopped"] as? Bool, false)
+        XCTAssertEqual(finished["status"] as? String, "finished")
+        XCTAssertEqual(tasks.task(id: quick.id)?.status, .finished, "a finished task keeps its report")
+
+        XCTAssertEqual(try call("stop_background_task", ["id": 999])["ok"] as? Bool, false)
+        XCTAssertEqual(try call("stop_background_task", [:])["ok"] as? Bool, false)
+    }
+
     func testOnlyTheNewestFinishedTasksAreKept() throws {
         let hermes = FakeHermes()
         let link = AgentLink(apiKey: "k", sessions: AgentSessions(url: nil), journal: Journal(url: nil), connect: hermes.connect)

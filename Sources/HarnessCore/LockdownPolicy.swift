@@ -3,7 +3,7 @@ import Foundation
 public enum LockdownPolicy {
     public static let disabledServices: Set<String> = ["mac", "macmcp", "gmail", "phone", "web", "secrets", "plugins", "widgets"]
     public static let harnessTools: Set<String> = ["status", "list_models", "set_model", "telegram_permissions", "mac_script_rules", "show_window", "recent_log", "list_vm_servers", "block_chat"]
-    public static let taskTools: Set<String> = ["list_background_tasks", "start_background_task", "list_automations", "pause_automation", "remove_automation", "list_hooks", "pause_hook", "remove_hook", "remove_agent_from_chat", "list_timers", "cancel_timer", "list_agents", "list_groups", "mission_get", "mission_list", "ask_agent", "ask_agents", "delegate_to_agent"]
+    public static let taskTools: Set<String> = ["list_background_tasks", "start_background_task", "stop_background_task", "list_automations", "pause_automation", "remove_automation", "list_hooks", "pause_hook", "remove_hook", "remove_agent_from_chat", "list_timers", "cancel_timer", "list_agents", "list_groups", "mission_get", "mission_list", "ask_agent", "ask_agents", "delegate_to_agent"]
     public static let buildingTelegram: Set<String> = ["addon_new", "addon_write", "addon_check", "addon_test", "addon_preview"]
     public static let screenChanges: Set<String> = ["loom_write_screen", "loom_edit_screen", "loom_revert_screen", "loom_write_components", "loom_revert_components", "loom_undo", "loom_redo", "loom_goto"]
     public static let shortcutChanges: Set<String> = ["save_shortcut", "pin_shortcut", "delete_shortcut", "run_shortcut"]

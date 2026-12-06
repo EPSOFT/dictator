@@ -8,7 +8,9 @@ extension ToolCatalog {
     public static let tasks = ToolService(id: "tasks", instructions: "Background agent sessions that work on a task while the user keeps chatting, automations (watches and schedules), and custom agents that you and the user can talk to; reports are posted to the user's chat.", unavailable: "background tasks are not available in this mode", timeout: 330, parallelTools: taskParallelTools, tools: [
         tool("start_background_task", "Start work in a separate agent session that runs in the background, so the user can keep chatting with you meanwhile. Use it when the user asks for something to be done in the background, or for long jobs (research, building or deploying a project, monitoring). The session has the same tools but none of this conversation, so the prompt must contain everything needed: goal, context, constraints, paths. Its report is posted to the user's chat when it finishes.",
              ["title": ["type": "string", "description": "Short name shown to the user, e.g. \"Weather bot deploy\"."], "prompt": ["type": "string", "description": "Complete, self-contained instructions for the background session."]], required: ["title", "prompt"]),
-        tool("list_background_tasks", "Background tasks with their status (running, finished, failed), running time and report.", [:]),
+        tool("list_background_tasks", "Background tasks with their status (running, finished, failed, stopped), running time and report.", [:]),
+        tool("stop_background_task", "Stop a running background task when the user asks to stop or cancel it. Its session is cancelled right away, its result is discarded and nothing more from it is posted. The reply says whether it stopped or had already ended; tell the user in one short line.",
+             ["id": ["type": "integer", "description": "The task id from start_background_task or list_background_tasks."]], required: ["id"]),
         tool("watch_chat", "Watch a Telegram chat for the user: every few minutes Dictator reads new messages there and asks a separate agent session whether they matter by the user's instructions; only important ones are posted to the user's chat. Use it for requests like \"look at Design Team and tell me if something important comes up\". Use these automations instead of cron jobs, sleep loops or your own schedulers.",
              ["chat": ["type": "string", "description": "The chat to watch: @username, title or id, as for read_messages."], "title": ["type": "string", "description": "Optional short name shown to the user; defaults to the chat."], "instructions": ["type": "string", "description": "What counts as important, in the user's words, e.g. \"anything about the release or messages mentioning me\"."], "every_minutes": ["type": "integer", "description": "How often to check, 1 to 1440. Default 5."], "agent": agentParameter], required: ["chat"]),
         tool("schedule_task", "Run a prompt later or on a repeat (a reminder, a daily digest, a recurring check) in its own agent session; its answer is posted to the user's chat. Give at, in_minutes, or every_minutes (with at or in_minutes for the first run). For checks, the session can answer NOTHING to stay quiet. Use this instead of cron, at or sleep in the VM.",
@@ -103,6 +105,9 @@ final class TaskToolHandler: ToolHandler {
         case "list_background_tasks":
             guard let tasks else { return .fail(ToolCatalog.tasks.unavailable) }
             return .ok(["tasks": tasks.all.reversed().map(\.json)])
+        case "stop_background_task":
+            guard let tasks else { return .fail(ToolCatalog.tasks.unavailable) }
+            return stopBackgroundTask(arguments.int("id"), tasks: tasks)
         case "mission_create", "mission_list", "mission_get", "mission_update", "mission_contact":
             return mission(tool, arguments)
         case "set_timer", "list_timers", "cancel_timer":
@@ -120,6 +125,28 @@ final class TaskToolHandler: ToolHandler {
             return .from(loops.next(session: callingSession(tool), delay: arguments.int("delay_seconds"), reason: arguments.optionalString("reason"), stop: arguments.bool("stop") ?? false, quiet: arguments.bool("quiet") ?? false)) { $0 }
         default:
             return .fail("unknown tasks action")
+        }
+    }
+
+    private func stopBackgroundTask(_ id: Int?, tasks: BackgroundTasks) -> ToolReply {
+        guard let id else {
+            return .fail("id is required: the task id from list_background_tasks")
+        }
+        guard let current = tasks.task(id: id) else {
+            return .fail("no background task #\(id); list_background_tasks shows the ids")
+        }
+        guard current.status == .running else {
+            return .ok(["id": id, "title": current.title, "stopped": false, "status": current.status.rawValue, "message": "It had already ended (\(current.status.rawValue)), so there was nothing to stop."])
+        }
+        switch tasks.stop(id: id) {
+        case let .success(task):
+            return .ok(["id": task.id, "title": task.title, "stopped": true, "status": task.status.rawValue, "message": "Stopped: its session was cancelled, its result is discarded and nothing more from it will be posted."])
+        case let .failure(error):
+            let latest = tasks.task(id: id)
+            guard let latest, latest.status != .running else {
+                return .fail(error.message)
+            }
+            return .ok(["id": id, "title": latest.title, "stopped": false, "status": latest.status.rawValue, "message": "It ended before it could be stopped (\(latest.status.rawValue))."])
         }
     }
 
