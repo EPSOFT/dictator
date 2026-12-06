@@ -738,6 +738,82 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
         }
     }
 
+    func chatListSlice(_ list: LocalAgentChatList, after position: LocalAgentChatListPosition?, count: Int) -> LocalAgentChatListSlice? {
+        var groupId: PeerGroupId = .root
+        var predicate: ChatListFilterPredicate?
+        switch list {
+        case .main:
+            break
+        case .archive:
+            groupId = Namespaces.PeerGroup.archive
+        case let .folder(id):
+            guard let hooks = LocalAgentHooks.shared, let filters = wait(context.engine.peers.currentChatListFilters()), let filter = filters.first(where: { $0.id == id }), let found = hooks.folderPredicate(filter) else {
+                return nil
+            }
+            predicate = found
+        }
+        var anchor: ChatListIndex?
+        if let position {
+            guard let index = TelegramAgentEnvironment.chatListIndex(position) else {
+                return nil
+            }
+            anchor = index
+        }
+        let size = max(1, min(count, 200))
+        let signal = anchor.map { context.account.viewTracker.aroundChatListView(groupId: groupId, filterPredicate: predicate, index: $0, count: size + 1) } ?? context.account.viewTracker.tailChatListView(groupId: groupId, filterPredicate: predicate, count: size)
+        func below(_ view: ChatListView) -> [ChatListEntry.MessageEntryData] {
+            return view.entries.compactMap { entry -> ChatListEntry.MessageEntryData? in
+                guard case let .MessageEntry(data) = entry, anchor.map({ data.index < $0 }) ?? true else {
+                    return nil
+                }
+                return data
+            }.sorted { $0.index > $1.index }
+        }
+        func hasHole(_ view: ChatListView) -> Bool {
+            return view.entries.contains { entry in
+                if case .HoleEntry = entry {
+                    return true
+                }
+                return false
+            }
+        }
+        let key = "chat-list:\(context.account.peerId.toInt64()):\(groupId.rawValue)"
+        let loaded = TelegramAgentEnvironment.settled(signal, patience: { self.holePatience(key) }, timeout: 15, usable: { _, _ in true }, complete: { view, _ in
+            below(view).count >= size || !hasHole(view)
+        }, ranOut: {
+            TelegramAgentEnvironment.readPatience.ranOut(key)
+        })
+        guard let (view, _) = loaded else {
+            return nil
+        }
+        let found = Array(below(view).prefix(size))
+        let entries = found.map { data -> LocalAgentChatListEntry in
+            let position = TelegramAgentEnvironment.chatListPosition(data.index)
+            guard let peer = data.renderedPeer.peer, agentCanSee(peer.id) else {
+                return LocalAgentChatListEntry(chat: nil, position: position)
+            }
+            var chat = chat(from: peer, unread: data.readState?.state.count ?? 0)
+            if let last = data.messages.max(by: { $0.index < $1.index }) {
+                chat.lastOutgoing = isOutgoing(last)
+                chat.lastDate = last.timestamp
+            }
+            return LocalAgentChatListEntry(chat: chat, position: position)
+        }
+        return LocalAgentChatListSlice(entries: entries, reachedEnd: found.count < size && !hasHole(view))
+    }
+
+    static func chatListPosition(_ index: ChatListIndex) -> LocalAgentChatListPosition {
+        let id = index.messageIndex.id
+        return .index(pinningIndex: index.pinningIndex, peerId: id.peerId.toInt64(), namespace: id.namespace, id: id.id, timestamp: index.messageIndex.timestamp)
+    }
+
+    static func chatListIndex(_ position: LocalAgentChatListPosition) -> ChatListIndex? {
+        guard case let .index(pinningIndex, peerId, namespace, id, timestamp) = position else {
+            return nil
+        }
+        return ChatListIndex(pinningIndex: pinningIndex, messageIndex: MessageIndex(id: MessageId(peerId: PeerId(peerId), namespace: namespace, id: id), timestamp: timestamp))
+    }
+
     private func updateFolders(_ id: Int32, _ change: @escaping (ChatListFilter) -> ChatListFilter?) -> LocalAgentFolder? {
         var updated: ChatListFilter?
         let signal = context.engine.peers.updateChatListFiltersInteractively { filters in

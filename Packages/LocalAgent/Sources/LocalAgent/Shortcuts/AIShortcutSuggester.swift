@@ -66,6 +66,9 @@ public enum AIShortcutSuggester {
     public static func replayStep(action: String, params: [String: Any]) -> AIShortcutStore.Step? {
         let name = LocalAgentActionDispatcher.actionName(action)
         let params = params.filter { $0.key != "offset" }
+        if let cursor = params["cursor"] as? String, cursor != LocalAgentChatListCursors.start {
+            return nil
+        }
         guard replayableActions.contains(name) || replayableWithoutParameters.contains(name) && params.isEmpty else {
             return nil
         }

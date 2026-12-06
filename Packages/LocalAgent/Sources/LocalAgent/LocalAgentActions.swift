@@ -54,6 +54,7 @@ public protocol LocalAgentEnvironment: LocalAgentAppearanceEnvironment, LocalAge
     func archivedChats(limit: Int) -> [LocalAgentChat]
     func folders() -> [LocalAgentFolder]?
     func chats(inFolder id: Int32, limit: Int) -> [LocalAgentChat]?
+    func chatListSlice(_ list: LocalAgentChatList, after position: LocalAgentChatListPosition?, count: Int) -> LocalAgentChatListSlice?
     func searchMessages(_ query: String, in chat: LocalAgentChat?, filter: LocalAgentSearchFilter, limit: Int) -> [(chat: LocalAgentChat, message: LocalAgentMessage)]
     func searchPublic(_ query: String, limit: Int) -> [(chat: LocalAgentChat, subscribers: Int32?)]?
     func contacts(limit: Int) -> [LocalAgentPerson]?

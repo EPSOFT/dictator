@@ -185,13 +185,17 @@
    "title": "List chats",
    "subtitle": "Chat titles, types and unread counts",
    "rule": "allow",
-   "description": "Chats in the user's list order, pinned chats first and then by newest message (for the most recent chats, sort by last_message.date): id, title, type, unread and last_message (from_me, date). Lists the main list, one chat folder, or the archive. last_message.from_me false with no unread means the user read it but hasn't answered. Secret chats and Telegram service messages are never included.",
+   "description": "Chats in the user's list order, pinned chats first and then by newest message (for the most recent chats, sort by last_message.date): id, title, type, unread and last_message (from_me, date). Lists the main list, one chat folder, or the archive. last_message.from_me false with no unread means the user read it but hasn't answered. Secret chats and Telegram service messages are never included. Without cursor it returns just the first chats as a list. To go through every chat of a list, pass cursor \"start\", then each reply's next_cursor with the same folder or archived, until done is true; with cursor the reply is {chats, done, next_cursor}.",
    "parameters": {
     "limit": {
      "type": "integer",
      "minimum": 1,
      "maximum": 100,
-     "description": "How many chats, default 20."
+     "description": "How many chats, default 20; with cursor, per page."
+    },
+    "cursor": {
+     "type": "string",
+     "description": "\"start\" for the first page of the whole list, then the next_cursor of the previous reply."
     },
     "folder": {
      "type": "string",

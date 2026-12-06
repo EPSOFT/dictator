@@ -357,6 +357,8 @@ final class AIShortcutStoreTests: LocalAgentTestCase {
         store.observe(action: "stars_balance", params: [:], in: scope, now: Date().addingTimeInterval(AIShortcutStore.observeWindow + 1))
         XCTAssertTrue(try XCTUnwrap(store.suggestions(in: scope, hasChat: false).first { $0.title.hasPrefix("What is my") }).script.hasPrefix("ask:"), "late actions belong to something else")
         XCTAssertNil(AIShortcutSuggester.replayStep(action: "read_messages", params: ["query": "{{x}}"]))
+        XCTAssertNotNil(AIShortcutSuggester.replayStep(action: "list_chats", params: ["cursor": "start"]))
+        XCTAssertNil(AIShortcutSuggester.replayStep(action: "list_chats", params: ["cursor": "c0123456789abcdef0123"]), "a later page's cursor expires, so it isn't saved in a shortcut")
         XCTAssertNil(AIShortcutSuggester.replayScript(prompt: "x", steps: []))
     }
 

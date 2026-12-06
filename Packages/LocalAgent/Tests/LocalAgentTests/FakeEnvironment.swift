@@ -966,6 +966,24 @@ final class FakeEnvironment: LocalAgentEnvironment {
         return id == 2 ? [chats[3], chats[1]] : [chats[0]]
     }
 
+    var chatListSlices: ((LocalAgentChatList, LocalAgentChatListPosition?, Int) -> LocalAgentChatListSlice?)?
+    var chatListSliceCalls: [(LocalAgentChatList, LocalAgentChatListPosition?)] = []
+
+    func chatListSlice(_ list: LocalAgentChatList, after position: LocalAgentChatListPosition?, count: Int) -> LocalAgentChatListSlice? {
+        chatListSliceCalls.append((list, position))
+        if let chatListSlices {
+            return chatListSlices(list, position, count)
+        }
+        switch list {
+        case .main:
+            return .offset(in: recentChats(limit: 1000), after: position, count: count)
+        case .archive:
+            return .offset(in: archivedChats(limit: 1000), after: position, count: count)
+        case let .folder(id):
+            return .offset(in: chats(inFolder: id, limit: 1000), after: position, count: count)
+        }
+    }
+
     func searchPublic(_ query: String, limit: Int) -> [(chat: LocalAgentChat, subscribers: Int32?)]? {
         return [(LocalAgentChat(id: "-300", title: "Rust News", kind: .channel, username: "rustnews", unread: 0), 12000)]
     }

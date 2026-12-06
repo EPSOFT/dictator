@@ -8,10 +8,15 @@ extension LocalAgentActionDispatcher {
         case "list_chats":
             let limit = LocalAgentActionDispatcher.int(params["limit"], default: 20, range: 1 ... 100)
             let archived = params["archived"] as? Bool ?? false
+            let cursor = LocalAgentActionDispatcher.string(params["cursor"])
             let scope: Result<LocalAgentFolder?, LocalAgentActionError> = params["folder"] == nil ? .success(nil) : folder(params).map { Optional($0) }
             return scope.flatMap { folder in
                 let what = folder.map { L.chatsActions.seeChatsFolder($0.title) } ?? (archived ? L.chatsActions.seeArchivedChats : L.chatsActions.seeChatList)
                 return self.confirmIfNeeded(rule, self.request(what)).flatMap { () -> Result<Any, LocalAgentActionError> in
+                    if let cursor {
+                        let list: LocalAgentChatList = folder.map { .folder($0.id) } ?? (archived ? .archive : .main)
+                        return self.pagedChatList(list, cursor: cursor, limit: limit, permissions: permissions)
+                    }
                     let chats: [LocalAgentChat]
                     if let folder {
                         guard let found = self.environment.chats(inFolder: folder.id, limit: 300) else {

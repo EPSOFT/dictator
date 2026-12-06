@@ -102,6 +102,96 @@ final class LocalAgentDispatcherTests: LocalAgentTestCase {
         XCTAssertEqual(environment.recentChatLimits.last, 51, "a short list doesn't build 300 chats")
     }
 
+    func testListChatsPagesThroughTheWholeListWithACursor() throws {
+        environment.chats = (1 ... 57).map { number in
+            LocalAgentChat(id: "\(number)", title: "Chat \(number)", kind: number % 10 == 0 ? .secret : .user, username: nil, unread: 0)
+        }
+        permissions.blockedChats = ["7", "8", "9"]
+        let expected = environment.chats.filter { $0.kind != .secret && !["7", "8", "9"].contains($0.id) }.map(\.id)
+        let first = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 10]).get() as? [[String: Any]])
+        XCTAssertEqual(first.count, 10, "without a cursor the reply stays a plain list, as before")
+
+        var seen: [String] = []
+        var cursor = "start"
+        var pages = 0
+        while true {
+            pages += 1
+            let page = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 10, "cursor": cursor]).get() as? [String: Any])
+            let chats = try XCTUnwrap(page["chats"] as? [[String: Any]])
+            seen += chats.compactMap { $0["id"] as? String }
+            if page["done"] as? Bool == true {
+                XCTAssertNil(page["next_cursor"], "the last page says so and has no cursor")
+                break
+            }
+            XCTAssertEqual(chats.count, 10)
+            let next = try XCTUnwrap(page["next_cursor"] as? String)
+            XCTAssertFalse(environment.chats.contains { next.contains($0.title) }, "the cursor is an opaque token")
+            cursor = next
+            XCTAssertLessThan(pages, 10)
+        }
+        XCTAssertEqual(seen, expected, "every visible chat once, in list order, across pages")
+        XCTAssertEqual(pages, 5)
+
+        XCTAssertEqual(expected.count, 49)
+        let whole = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 49, "cursor": "start"]).get() as? [String: Any])
+        XCTAssertEqual(whole["done"] as? Bool, true, "a page that holds the rest is the last one")
+        XCTAssertEqual((whole["chats"] as? [[String: Any]])?.count, 49)
+        let short = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 48, "cursor": "start"]).get() as? [String: Any])
+        XCTAssertEqual(short["done"] as? Bool, false, "one chat short of the end is not the end")
+        XCTAssertNotNil(short["next_cursor"])
+
+        let main = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 5, "cursor": "start"]).get() as? [String: Any])
+        let mainCursor = try XCTUnwrap(main["next_cursor"] as? String)
+        guard case .invalid = error(dispatcher.perform(action: "list_chats", params: ["cursor": mainCursor, "archived": true])) else {
+            return XCTFail("a cursor only continues the list it came from")
+        }
+        guard case .invalid = error(dispatcher.perform(action: "list_chats", params: ["cursor": "c0123456789abcdef0123"])) else {
+            return XCTFail("an unknown cursor is refused")
+        }
+        let repeated = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 5, "cursor": mainCursor]).get() as? [String: Any])
+        let twice = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 5, "cursor": mainCursor]).get() as? [String: Any])
+        XCTAssertEqual((repeated["chats"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, (twice["chats"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, "a page can be asked for again")
+        XCTAssertEqual((repeated["chats"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, Array(expected[5 ..< 10]))
+
+        let archived = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["archived": true, "cursor": "start"]).get() as? [String: Any])
+        XCTAssertEqual((archived["chats"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, ["50"])
+        XCTAssertEqual(archived["done"] as? Bool, true)
+    }
+
+    func testListChatPagesSkipChatsTheAgentCannotSeeAndSayWhenTheListIsStillLoading() throws {
+        let visible = (1 ... 3).map { LocalAgentChat(id: "\($0)", title: "Chat \($0)", kind: .group, username: nil, unread: 0) }
+        func position(_ number: Int) -> LocalAgentChatListPosition {
+            .index(pinningIndex: nil, peerId: Int64(number), namespace: 0, id: Int32(number), timestamp: Int32(2_000 - number))
+        }
+        var loaded = false
+        environment.chatListSlices = { list, after, count in
+            XCTAssertEqual(list, .main)
+            switch after {
+            case nil:
+                return LocalAgentChatListSlice(entries: [LocalAgentChatListEntry(chat: visible[0], position: position(1)), LocalAgentChatListEntry(chat: nil, position: position(2)), LocalAgentChatListEntry(chat: nil, position: position(3))], reachedEnd: false)
+            case position(3)?:
+                return loaded ? LocalAgentChatListSlice(entries: [LocalAgentChatListEntry(chat: visible[1], position: position(4)), LocalAgentChatListEntry(chat: visible[2], position: position(5))], reachedEnd: true) : LocalAgentChatListSlice(entries: [], reachedEnd: false)
+            default:
+                XCTFail("unexpected position \(String(describing: after))")
+                return nil
+            }
+        }
+        let first = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 2, "cursor": "start"]).get() as? [String: Any])
+        XCTAssertEqual((first["chats"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, ["1"], "hidden chats are skipped, never listed")
+        XCTAssertEqual(first["done"] as? Bool, false, "a list that is still loading isn't reported as finished")
+        XCTAssertNotNil(first["note"])
+        let cursor = try XCTUnwrap(first["next_cursor"] as? String)
+        loaded = true
+        let second = try XCTUnwrap(dispatcher.perform(action: "list_chats", params: ["limit": 2, "cursor": cursor]).get() as? [String: Any])
+        XCTAssertEqual((second["chats"] as? [[String: Any]])?.compactMap { $0["id"] as? String }, ["2", "3"], "the next page goes on after the hidden chats")
+        XCTAssertEqual(second["done"] as? Bool, true)
+
+        environment.chatListSlices = { _, _, _ in nil }
+        guard case .failed = error(dispatcher.perform(action: "list_chats", params: ["cursor": "start"])) else {
+            return XCTFail("a list that doesn't load at all is an error, not an empty last page")
+        }
+    }
+
     func testSearchMatchesTitleAndUsername() throws {
         let byTitle = try XCTUnwrap(dispatcher.perform(action: "search_chats", params: ["query": "work"]).get() as? [[String: Any]])
         XCTAssertEqual(byTitle.compactMap { $0["id"] as? String }, ["-100"])
