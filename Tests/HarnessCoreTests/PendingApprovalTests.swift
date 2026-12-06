@@ -107,4 +107,17 @@ final class PendingApprovalTests: XCTestCase {
         XCTAssertTrue(GuestFiles.pendingApprovalGuide.contains("[Approval update:"))
         XCTAssertTrue(GuestFiles.pendingApprovalGuide.contains("don't ask again"))
     }
+
+    func testATimedOutPromptIsNotTreatedAsARefusal() {
+        for autoApprove in [true, false] {
+            var config = HarnessConfig.default
+            config.autoApprove = autoApprove
+            let soul = GuestFiles.soul(config: config)
+            XCTAssertTrue(soul.contains(GuestFiles.approvalTimeoutGuide))
+            XCTAssertFalse(soul.contains("Stop on decline or timeout"))
+        }
+        XCTAssertTrue(GuestFiles.approvalTimeoutGuide.contains("not a refusal"))
+        XCTAssertTrue(GuestFiles.approvalTimeoutGuide.contains("Stop when the user declines"))
+        XCTAssertTrue(InjectionGuard.unanswered("terminal").contains("not a refusal"))
+    }
 }

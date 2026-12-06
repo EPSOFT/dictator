@@ -1428,7 +1428,7 @@ public final class InjectionGuard: @unchecked Sendable {
     }
 
     static func unanswered(_ tool: String) -> String {
-        return "\(tool) was not allowed this time (no answer from the user). Don't retry it now. read_file and search_files still work for reading files, so answer that way or from what you already have if you can; only if that's impossible, tell the user in one line what you wanted to do with \(tool), so they can approve it after they reply."
+        return "\(tool) was not allowed this time (no answer from the user). Don't retry it now. read_file and search_files still work for reading files, so answer that way or from what you already have if you can; only if that's impossible, tell the user in one line what you wanted to do with \(tool), so they can approve it after they reply. A missed prompt is not a refusal: when the user asks you to try again, try once more."
     }
 
     static func persistName(tool: String, arguments: [String: Any]) -> String {
