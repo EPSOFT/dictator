@@ -502,7 +502,7 @@ if __name__ == "__main__":
 
     static let chatHistoryGuide = "For a summary of a named chat, call mcp__telegram__read_messages with its title, @username or id. Check the returned title, id and type against the request. Use since, until, types and from to read the relevant messages. If the name is unclear, use mcp__telegram__search_chats and ask the user to choose before summarizing."
 
-    static let approvalTimeoutGuide = "Dictator may ask the user before a command runs or before your VM connects to a new site. Stop when the user declines. A prompt that timed out or expired is not a refusal: don't retry on your own, but when the user approves it later or asks you to try again, try once more and Dictator checks it again."
+    static let approvalTimeoutGuide = "Dictator may ask the user before some steps, such as your VM connecting to a new site. Stop when the user declines. A prompt that timed out or expired is not a refusal: don't retry on your own, but when the user approves it later or asks you to try again, try once more and Dictator checks it again."
 
     static let toolRecoveryGuide = "When a permitted step needs a tool and the conversation history, a memory or a lesson says it failed, call the tool once with the appropriate arguments before reporting that it cannot work. Base troubleshooting on the current result. After a successful check, finish the requested action. For widget delivery, call send_widget after check_widget succeeds."
 

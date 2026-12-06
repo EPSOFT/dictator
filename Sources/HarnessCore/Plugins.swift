@@ -346,12 +346,15 @@ ThreadingHTTPServer(("127.0.0.1", 8643), Handler).serve_forever()
         return script
     }
 
+    public static let agentRuntimeDirectory = "/run/harness-hermes"
+
     public static let runtimeDirectoryScript = """
     if uid=$(id -u hermes 2>/dev/null); then
     [ -d /run/user ] || install -d -m 755 -o root -g root /run/user
     [ -d "/run/user/$uid" ] || install -d -m 700 -o hermes -g hermes "/run/user/$uid"
+    install -d -m 700 -o hermes -g hermes \(agentRuntimeDirectory)
     mkdir -p /etc/systemd/system/hermes-gateway.service.d
-    printf '[Service]\\nEnvironment=XDG_RUNTIME_DIR=/run/user/%s\\n' "$uid" > /etc/systemd/system/hermes-gateway.service.d/runtime-dir.conf
+    printf '[Service]\\nEnvironment=XDG_RUNTIME_DIR=\(agentRuntimeDirectory)\\n' > /etc/systemd/system/hermes-gateway.service.d/runtime-dir.conf
     fi
 
     """

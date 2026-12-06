@@ -142,8 +142,14 @@ public struct LLMPolicy {
         if let efforts, !efforts.levels.isEmpty, let sent = object["reasoning_effort"] as? String, !efforts.ids.contains(sent) {
             object["reasoning_effort"] = ModelEffortCatalog.resolve(sent, efforts: efforts)
         }
-        let custom = customEffort && LLMProviders.isCustomId(provider)
-        let effort = custom ? effort : ModelEffortCatalog.resolve(effort, efforts: efforts)
+        let isCustom = LLMProviders.isCustomId(provider)
+        if isCustom, !customEffort {
+            object.removeValue(forKey: "reasoning_effort")
+            object.removeValue(forKey: "reasoning")
+            return
+        }
+        let custom = customEffort && isCustom
+        let effort = custom ? LLMPolicy.customEffort(effort, efforts: efforts) : ModelEffortCatalog.resolve(effort, efforts: efforts)
         guard !effort.isEmpty else {
             return
         }
@@ -170,6 +176,18 @@ public struct LLMPolicy {
             if custom {
                 object["reasoning_effort"] = effort
             }
+        }
+    }
+
+    static func customEffort(_ requested: String, efforts: ModelEfforts?) -> String {
+        if let efforts, !efforts.levels.isEmpty {
+            return ModelEffortCatalog.resolve(requested, efforts: efforts)
+        }
+        switch requested {
+        case "low", "medium", "high": return requested
+        case "minimal": return "low"
+        case "xhigh", "max": return "high"
+        default: return ""
         }
     }
 

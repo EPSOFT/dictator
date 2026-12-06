@@ -147,6 +147,9 @@ final class ProxyServerTests: XCTestCase {
             (.chat, true, "medium", "harness-deep", "high"),
             (.chat, true, "medium", "MiniMax-M4", "medium"),
             (.chat, true, "", "MiniMax-M4", nil),
+            (.chat, true, "max", "MiniMax-M4", "high"),
+            (.chat, true, "minimal", "MiniMax-M4", "low"),
+            (.chat, true, "none", "MiniMax-M4", nil),
             (.chat, false, "medium", "harness-deep", nil),
             (.responses, true, "low", "MiniMax-M4", "low")
         ]
@@ -167,6 +170,19 @@ final class ProxyServerTests: XCTestCase {
                 XCTAssertEqual(sent["reasoning_effort"] as? String, item.expected, "\(item)")
             }
         }
+    }
+
+    func testACustomEndpointWithTheSwitchOffGetsNoEffortAtAll() throws {
+        var object: [String: Any] = ["model": "m", "reasoning_effort": "low", "reasoning": ["effort": "low"]]
+        LLMPolicy.applyEffort("high", provider: "custom-2", maxTokens: 1000, customEffort: false, to: &object)
+        XCTAssertNil(object["reasoning_effort"], "the agent's own effort and quick completions don't reach a gateway that rejects the field")
+        XCTAssertNil(object["reasoning"])
+        object = ["model": "m", "reasoning_effort": "low"]
+        LLMPolicy.applyEffort("", provider: "custom-2", maxTokens: 1000, customEffort: true, to: &object)
+        XCTAssertEqual(object["reasoning_effort"] as? String, "low", "with the switch on, what the agent sent stays as before")
+        object = ["model": "m"]
+        LLMPolicy.applyEffort("high", provider: "openai", maxTokens: 1000, customEffort: false, to: &object)
+        XCTAssertEqual(object["reasoning_effort"] as? String, "high", "built-in providers don't depend on the switch")
     }
 
     func testOnlyOpenCodeGoReceivesOpaqueConversationSessions() throws {

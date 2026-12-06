@@ -385,7 +385,8 @@ final class GuestResolverTests: XCTestCase {
         XCTAssertTrue(boot.contains(HarnessPlugins.runtimeDirectoryScript), "the agent gets a private runtime folder before the gateway starts")
         XCTAssertLessThan(try XCTUnwrap(boot.range(of: HarnessPlugins.runtimeDirectoryScript)).lowerBound, try XCTUnwrap(boot.range(of: HarnessPlugins.gatewayTimeoutScript)).lowerBound, "its drop-in is loaded by the daemon-reload that follows")
         XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("install -d -m 700 -o hermes -g hermes \"/run/user/$uid\""))
-        XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("Environment=XDG_RUNTIME_DIR=/run/user/%s"))
+        XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("install -d -m 700 -o hermes -g hermes /run/harness-hermes"))
+        XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("Environment=XDG_RUNTIME_DIR=/run/harness-hermes"), "a folder logind never removes when a login session of the agent's user ends")
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("boot-\(UUID().uuidString).sh")
         defer { try? FileManager.default.removeItem(at: file) }
         try boot.write(to: file, atomically: true, encoding: .utf8)
