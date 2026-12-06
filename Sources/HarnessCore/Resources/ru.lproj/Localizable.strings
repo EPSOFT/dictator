@@ -355,6 +355,9 @@
 "injectionGuard.let.the.agent.install.a.plugin" = "Разрешить агенту установить плагин?";
 "injectionGuard.it.wants.to.install.or.connect.a.plugin" = "он хочет установить или подключить плагин.";
 "telegramBot.title" = "Бот Telegram";
+"telegramBot.topics.offline" = "Включите бота и дождитесь подключения, затем попробуйте снова.";
+"telegramBot.topics.busy" = "Telegram ещё меняет настройки тем. Попробуйте чуть позже.";
+"telegramBot.topics.failed" = "Telegram не изменил настройки тем бота: %1$@";
 "injectionGuard.setup.continuing" = "он хочет настроить действие, которое продолжит работать позже (%1$@).";
 "injectionGuard.confirm.change.description" = "Раньше в этой беседе агент читал сообщения других людей, поэтому Dictator спрашивает вас, прежде чем агент сохранит что-то на будущее: %1$@";
 "injectionGuard.confirm.network.description" = "Раньше в этой беседе агент читал сообщения других людей, поэтому Dictator один раз спрашивает, прежде чем его компьютер обратится к новому сайту. Программа на нём хочет подключиться к %1$@%2$@. Разрешите, если вы просили то, для чего нужен этот сайт; ваш ответ действует до конца этой беседы.";

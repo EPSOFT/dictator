@@ -35,8 +35,9 @@ public struct TelegramBotIncoming: Equatable {
     public var languages: [String]
     public var album: String?
     public var forwarded: Bool
+    public var thread: Int64?
 
-    public init(caption: String = "", notes: [String] = [], files: [TelegramBotAttachment] = [], voice: TelegramBotAttachment? = nil, languages: [String] = [], album: String? = nil, forwarded: Bool = false) {
+    public init(caption: String = "", notes: [String] = [], files: [TelegramBotAttachment] = [], voice: TelegramBotAttachment? = nil, languages: [String] = [], album: String? = nil, forwarded: Bool = false, thread: Int64? = nil) {
         self.caption = caption
         self.notes = notes
         self.files = files
@@ -44,6 +45,7 @@ public struct TelegramBotIncoming: Equatable {
         self.languages = languages
         self.album = album
         self.forwarded = forwarded
+        self.thread = thread
     }
 
     public var isPlainText: Bool {
@@ -56,6 +58,7 @@ public struct TelegramBotIncoming: Equatable {
         files += part.files
         voice = voice ?? part.voice
         forwarded = forwarded || part.forwarded
+        thread = thread ?? part.thread
         if languages.isEmpty {
             languages = part.languages
         }
@@ -276,7 +279,9 @@ public enum TelegramBotOutgoing {
         case text(String)
     }
 
-    public static func plan(_ params: [String: Any], chat: Int64) -> [Step] {
+    public static let topicField = "message_thread_id"
+
+    public static func plan(_ params: [String: Any], chat: Int64, thread: Int64? = nil) -> [Step] {
         let caption = (params["text"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
         if let widget = params["widget"] as? [String: Any] {
             let title = caption.isEmpty ? (widget["name"] as? String).flatMap { $0.isEmpty ? nil : "“\($0)”" } ?? "A widget" : caption //TODOLANG
@@ -293,6 +298,9 @@ public enum TelegramBotOutgoing {
         let voice = file["voice"] as? [String: Any]
         let (method, field) = kind(mime: mime, bytes: data.count, voice: voice != nil)
         var fields = [TelegramBotForm.Field(name: "chat_id", value: String(chat))]
+        if let thread {
+            fields.append(.init(name: topicField, value: String(thread)))
+        }
         if let seconds = (voice?["duration"] as? NSNumber)?.intValue {
             fields.append(.init(name: "duration", value: String(seconds)))
         }
@@ -331,8 +339,17 @@ public enum TelegramBotOutgoing {
     static func asDocument(_ form: TelegramBotForm) -> TelegramBotForm {
         var document = form
         document.fileField = "document"
-        document.fields = form.fields.filter { $0.name == "chat_id" || $0.name == "caption" }
+        document.fields = form.fields.filter { $0.name == "chat_id" || $0.name == "caption" || $0.name == topicField }
         return document
+    }
+
+    static func outsideTopic(_ form: TelegramBotForm) -> TelegramBotForm? {
+        guard form.fields.contains(where: { $0.name == topicField }) else {
+            return nil
+        }
+        var main = form
+        main.fields = form.fields.filter { $0.name != topicField }
+        return main
     }
 }
 

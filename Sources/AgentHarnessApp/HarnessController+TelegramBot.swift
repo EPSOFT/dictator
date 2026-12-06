@@ -58,6 +58,19 @@ extension HarnessController {
         harness?.telegramBot.refreshIdentity()
     }
 
+    func setTelegramBotTopics(_ topics: TelegramBotTopics) {
+        guard let bot = harness?.telegramBot else { return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = bot.setTopics(topics)
+            Task { @MainActor in
+                if case let .failure(error) = result {
+                    self.message = error.localizedMessage
+                }
+                self.refreshTelegramBot()
+            }
+        }
+    }
+
     func openTelegramLink(_ link: String) {
         guard let url = URL(string: link), url.scheme == "https", url.host == "t.me" else { return }
         NSWorkspace.shared.open(url)

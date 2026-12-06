@@ -893,7 +893,7 @@ public final class AgentLink {
             let existing = sessions.session(for: chat)
             let sent = existing ?? AgentLink.mintSessionId()
             register(agentSession: sent, for: chat)
-            let headers = [("X-Hermes-Session-Key", "telegram-chat-\(chat)"), ("X-Hermes-Session-Id", sent)]
+            let headers = [("X-Hermes-Session-Key", TelegramBotRunner.sessionKey(chat)), ("X-Hermes-Session-Id", sent)]
             let userText = memoryText ?? text
             var pendingNotes = takeNotes(for: chat)
             let seed = existing == nil ? AgentLink.seed(history) : nil
@@ -1024,7 +1024,7 @@ public final class AgentLink {
     }
 
     private func sendMedia(_ paths: [String], chat: String, sessionId: String?, lane: AgentLane?, onProgress: (([String: Any]) -> Void)?) {
-        var headers = [("X-Hermes-Session-Key", "telegram-chat-\(chat)")]
+        var headers = [("X-Hermes-Session-Key", TelegramBotRunner.sessionKey(chat))]
         if let sessionId {
             headers.append(("X-Hermes-Session-Id", sessionId))
         }

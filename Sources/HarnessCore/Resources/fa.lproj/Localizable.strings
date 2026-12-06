@@ -355,6 +355,9 @@
 "injectionGuard.let.the.agent.install.a.plugin" = "عامل اجازه داشته باشد افزونه نصب کند؟";
 "injectionGuard.it.wants.to.install.or.connect.a.plugin" = "می‌خواهد افزونه‌ای نصب یا وصل کند.";
 "telegramBot.title" = "ربات Telegram";
+"telegramBot.topics.offline" = "ربات را روشن کنید و صبر کنید وصل شود، سپس دوباره امتحان کنید.";
+"telegramBot.topics.busy" = "Telegram هنوز در حال تغییر تنظیمات موضوع‌هاست. کمی بعد دوباره امتحان کنید.";
+"telegramBot.topics.failed" = "Telegram تنظیمات موضوع‌های ربات را تغییر نداد: %1$@";
 "injectionGuard.setup.continuing" = "می‌خواهد چیزی تنظیم کند که بعداً به کار ادامه دهد (%1$@).";
 "injectionGuard.confirm.change.description" = "عامل پیش‌تر در این گفتگو پیام‌هایی را خوانده که دیگران نوشته‌اند، برای همین Dictator پیش از اینکه چیزی برای بعد نگه دارد از شما می‌پرسد: %1$@";
 "injectionGuard.confirm.network.description" = "عامل پیش‌تر در این گفتگو پیام‌هایی را خوانده که دیگران نوشته‌اند، برای همین Dictator یک بار می‌پرسد پیش از آنکه رایانه‌اش با سایتی تازه ارتباط بگیرد. برنامه‌ای در آن می‌خواهد به %1$@%2$@ متصل شود. اگر چیزی خواسته‌اید که به این سایت نیاز دارد، اجازه دهید؛ پاسخ شما برای بقیهٔ این گفتگو معتبر است.";

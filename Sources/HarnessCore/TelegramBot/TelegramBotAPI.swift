@@ -42,6 +42,14 @@ public enum TelegramBotAPIError: Error, Equatable, CustomStringConvertible {
         return false
     }
 
+    public var isMissingTopic: Bool {
+        if case let .refused(400, description) = self {
+            let lower = description.lowercased()
+            return lower.contains("thread not found") || lower.contains("topic_deleted") || lower.contains("topic_closed") || lower.contains("topic not found")
+        }
+        return false
+    }
+
     public var description: String {
         switch self {
         case .unauthorized:
@@ -235,6 +243,7 @@ public struct TelegramBotUser: Equatable, Codable {
     public var supportsInline: Bool?
     public var supportsGuest: Bool?
     public var canJoinGroups: Bool?
+    public var topics: TelegramBotTopics?
 
     public init(id: Int64, isBot: Bool = false, firstName: String, lastName: String? = nil, username: String? = nil, supportsInline: Bool? = nil, supportsGuest: Bool? = nil) {
         self.id = id
@@ -258,11 +267,37 @@ public struct TelegramBotUser: Equatable, Codable {
         supportsInline = object["supports_inline_queries"] as? Bool
         supportsGuest = object["supports_guest_queries"] as? Bool
         canJoinGroups = object["can_join_groups"] as? Bool
+        topics = TelegramBotTopics(json: object)
     }
 
     public var name: String {
         let full = [firstName, lastName ?? ""].filter { !$0.isEmpty }.joined(separator: " ")
         return full.isEmpty ? (username.map { "@\($0)" } ?? String(id)) : full
+    }
+}
+
+public struct TelegramBotTopics: Equatable, Codable {
+    public var enabled: Bool
+    public var usersCreate: Bool
+    public var sidebar: Bool
+
+    public init(enabled: Bool, usersCreate: Bool = true, sidebar: Bool = true) {
+        self.enabled = enabled
+        self.usersCreate = usersCreate
+        self.sidebar = sidebar
+    }
+
+    init?(json object: [String: Any]) {
+        guard let enabled = object["has_topics_enabled"] as? Bool else {
+            return nil
+        }
+        self.enabled = enabled
+        usersCreate = object["allows_users_to_create_topics"] as? Bool ?? true
+        sidebar = object["has_topic_sidebar"] as? Bool ?? false
+    }
+
+    public var parameters: [String: Any] {
+        return ["has_topics_enabled": enabled, "allows_users_to_create_topics": usersCreate, "has_topic_sidebar": sidebar]
     }
 }
 
@@ -313,21 +348,25 @@ public struct TelegramBotAPI {
     }
 
     @discardableResult
-    public func sendMessage(chat: Int64, formatted: TelegramBotFormatted) -> Result<Int64, TelegramBotAPIError> {
-        return withPlainFallback(formatted) { content in
-            transport.call(token: token, method: "sendMessage", parameters: TelegramBotAPI.parameters(["chat_id": chat, "link_preview_options": ["is_disabled": true]], content), timeout: 20).flatMap(TelegramBotAPI.messageId)
+    public func sendMessage(chat: Int64, formatted: TelegramBotFormatted, thread: Int64? = nil) -> Result<Int64, TelegramBotAPIError> {
+        return inTopic(thread) { topic in
+            withPlainFallback(formatted) { content in
+                transport.call(token: token, method: "sendMessage", parameters: TelegramBotAPI.parameters(TelegramBotAPI.target(chat, topic, ["link_preview_options": ["is_disabled": true]]), content), timeout: 20).flatMap(TelegramBotAPI.messageId)
+            }
         }
     }
 
     @discardableResult
-    public func sendMessage(chat: Int64, formatted: TelegramBotFormatted, markup: [String: Any], replyTo: Int64? = nil) -> Result<Int64, TelegramBotAPIError> {
-        return withPlainFallback(formatted) { content in
-            var parameters = TelegramBotAPI.parameters(["chat_id": chat, "link_preview_options": ["is_disabled": true]], content)
-            parameters["reply_markup"] = markup
-            if let replyTo {
-                parameters["reply_parameters"] = ["message_id": replyTo, "allow_sending_without_reply": true]
+    public func sendMessage(chat: Int64, formatted: TelegramBotFormatted, markup: [String: Any], replyTo: Int64? = nil, thread: Int64? = nil) -> Result<Int64, TelegramBotAPIError> {
+        return inTopic(thread) { topic in
+            withPlainFallback(formatted) { content in
+                var parameters = TelegramBotAPI.parameters(TelegramBotAPI.target(chat, topic, ["link_preview_options": ["is_disabled": true]]), content)
+                parameters["reply_markup"] = markup
+                if let replyTo {
+                    parameters["reply_parameters"] = ["message_id": replyTo, "allow_sending_without_reply": true]
+                }
+                return transport.call(token: token, method: "sendMessage", parameters: parameters, timeout: 20).flatMap(TelegramBotAPI.messageId)
             }
-            return transport.call(token: token, method: "sendMessage", parameters: parameters, timeout: 20).flatMap(TelegramBotAPI.messageId)
         }
     }
 
@@ -358,22 +397,50 @@ public struct TelegramBotAPI {
     }
 
     @discardableResult
-    public func sendMessageDraft(chat: Int64, draft: Int64, formatted: TelegramBotFormatted) -> Result<Void, TelegramBotAPIError> {
-        return transport.call(token: token, method: "sendMessageDraft", parameters: TelegramBotAPI.parameters(["chat_id": chat, "draft_id": draft], formatted), timeout: 10).map { _ in () }
-    }
-
-    @discardableResult
-    public func sendRichMessageDraft(chat: Int64, draft: Int64, blocks: [[String: Any]]) -> Result<Void, TelegramBotAPIError> {
-        return transport.call(token: token, method: "sendRichMessageDraft", parameters: ["chat_id": chat, "draft_id": draft, "rich_message": ["blocks": blocks]], timeout: 10).map { _ in () }
-    }
-
-    @discardableResult
-    public func sendRichMessage(chat: Int64, markdown: String, previews: Bool = true) -> Result<Int64, TelegramBotAPIError> {
-        var parameters: [String: Any] = ["chat_id": chat, "rich_message": ["markdown": markdown]]
-        if !previews {
-            parameters["link_preview_options"] = ["is_disabled": true]
+    public func sendMessageDraft(chat: Int64, draft: Int64, formatted: TelegramBotFormatted, thread: Int64? = nil) -> Result<Void, TelegramBotAPIError> {
+        return inTopic(thread) { topic in
+            transport.call(token: token, method: "sendMessageDraft", parameters: TelegramBotAPI.parameters(TelegramBotAPI.target(chat, topic, ["draft_id": draft]), formatted), timeout: 10).map { _ in () }
         }
-        return transport.call(token: token, method: "sendRichMessage", parameters: parameters, timeout: 30).flatMap(TelegramBotAPI.messageId)
+    }
+
+    @discardableResult
+    public func sendRichMessageDraft(chat: Int64, draft: Int64, blocks: [[String: Any]], thread: Int64? = nil) -> Result<Void, TelegramBotAPIError> {
+        return inTopic(thread) { topic in
+            transport.call(token: token, method: "sendRichMessageDraft", parameters: TelegramBotAPI.target(chat, topic, ["draft_id": draft, "rich_message": ["blocks": blocks]]), timeout: 10).map { _ in () }
+        }
+    }
+
+    @discardableResult
+    public func sendRichMessage(chat: Int64, markdown: String, previews: Bool = true, thread: Int64? = nil) -> Result<Int64, TelegramBotAPIError> {
+        return inTopic(thread) { topic in
+            var parameters = TelegramBotAPI.target(chat, topic, ["rich_message": ["markdown": markdown]])
+            if !previews {
+                parameters["link_preview_options"] = ["is_disabled": true]
+            }
+            return transport.call(token: token, method: "sendRichMessage", parameters: parameters, timeout: 30).flatMap(TelegramBotAPI.messageId)
+        }
+    }
+
+    @discardableResult
+    public func setMySettings(topics: TelegramBotTopics) -> Result<Void, TelegramBotAPIError> {
+        return transport.call(token: token, method: "setMySettings", parameters: topics.parameters, timeout: 20).map { _ in () }
+    }
+
+    static func target(_ chat: Int64, _ thread: Int64?, _ extra: [String: Any] = [:]) -> [String: Any] {
+        var parameters = extra
+        parameters["chat_id"] = chat
+        if let thread {
+            parameters["message_thread_id"] = thread
+        }
+        return parameters
+    }
+
+    func inTopic<Value>(_ thread: Int64?, _ call: (Int64?) -> Result<Value, TelegramBotAPIError>) -> Result<Value, TelegramBotAPIError> {
+        let result = call(thread)
+        if thread != nil, case let .failure(error) = result, error.isMissingTopic {
+            return call(nil)
+        }
+        return result
     }
 
     static func parameters(_ base: [String: Any], _ content: TelegramBotFormatted) -> [String: Any] {
@@ -447,8 +514,10 @@ public struct TelegramBotAPI {
     }
 
     @discardableResult
-    public func sendTyping(chat: Int64) -> Result<Void, TelegramBotAPIError> {
-        return transport.call(token: token, method: "sendChatAction", parameters: ["chat_id": chat, "action": "typing"], timeout: 10).map { _ in () }
+    public func sendTyping(chat: Int64, thread: Int64? = nil) -> Result<Void, TelegramBotAPIError> {
+        return inTopic(thread) { topic in
+            transport.call(token: token, method: "sendChatAction", parameters: TelegramBotAPI.target(chat, topic, ["action": "typing"]), timeout: 10).map { _ in () }
+        }
     }
 }
 

@@ -355,6 +355,9 @@
 "injectionGuard.let.the.agent.install.a.plugin" = "Consentire all’agente di installare un plugin?";
 "injectionGuard.it.wants.to.install.or.connect.a.plugin" = "vuole installare o connettere un plugin.";
 "telegramBot.title" = "Bot Telegram";
+"telegramBot.topics.offline" = "Attiva il bot e attendi che si colleghi, poi riprova.";
+"telegramBot.topics.busy" = "Telegram sta ancora cambiando le impostazioni degli argomenti. Riprova tra poco.";
+"telegramBot.topics.failed" = "Telegram non ha cambiato le impostazioni degli argomenti del bot: %1$@";
 "injectionGuard.setup.continuing" = "vuole configurare qualcosa che continuerà a funzionare (%1$@).";
 "injectionGuard.confirm.change.description" = "Prima in questa conversazione l'agente ha letto messaggi scritti da altre persone, quindi Dictator ti chiede conferma prima che conservi qualcosa per dopo: %1$@";
 "injectionGuard.confirm.network.description" = "Prima in questa conversazione l'agente ha letto messaggi scritti da altre persone, quindi Dictator chiede una volta prima che il suo computer contatti un sito nuovo. Un programma lì vuole connettersi a %1$@%2$@. Consentilo se hai chiesto qualcosa che ha bisogno di questo sito; la tua risposta vale per il resto di questa conversazione.";

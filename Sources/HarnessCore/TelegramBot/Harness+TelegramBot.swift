@@ -180,7 +180,7 @@ extension Harness {
             let link = self.currentLink
             self.stateLock.unlock()
             let upcoming = bot?.upcomingChat
-            var keys = TelegramBotRunner.chats.union(bot?.turnChat.map { [$0] } ?? []).union(link?.runningKeys.filter(TelegramBotRunner.isGroupChat) ?? [])
+            var keys = TelegramBotRunner.chats.union(bot?.turnChat.map { [$0] } ?? []).union(link?.runningKeys.filter { TelegramBotRunner.isGroupChat($0) || TelegramBotRunner.isTopicChat($0) } ?? [])
             if let upcoming {
                 keys.insert(upcoming)
             }
@@ -263,7 +263,7 @@ extension Harness {
         }
         tasks.divert = { [weak bot] chat, text in
             guard TelegramBotRunner.isBotChat(chat) else { return false }
-            bot?.deliver(text)
+            bot?.deliver(text, chat: chat)
             return true
         }
         tasks.divertDelivery = { [weak bot] params in

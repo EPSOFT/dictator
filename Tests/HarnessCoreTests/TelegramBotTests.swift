@@ -354,7 +354,7 @@ final class TelegramBotRulesTests: XCTestCase {
     func testOwnerCommandsStaleAndNonTextMessages() {
         let now = Date()
         XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(1, text: "/stop"), owner: owner, now: now), .ownerStop)
-        XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(2, text: "/start"), owner: owner, now: now), .ownerHello)
+        XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(2, text: "/start"), owner: owner, now: now), .ownerHello())
         XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(3, text: "/goal tidy my inbox"), owner: owner, now: now), .owner(text: "/goal tidy my inbox"), "other commands go to the agent like typed text")
         XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(4, text: nil, extra: ["photo": [[:]]]), owner: owner, now: now), .ownerNotice(.unsupported))
         XCTAssertEqual(TelegramBotInbox.classify(BotUpdates.message(5, text: "old", date: now.addingTimeInterval(-TelegramBotInbox.staleAfter - 5)), owner: owner, now: now), .ownerNotice(.stale))

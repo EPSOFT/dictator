@@ -155,11 +155,11 @@ public enum TelegramBotInbound: Equatable {
     case ignore(String)
     case stranger(user: Int64, chat: Int64)
     case pair(code: String, user: TelegramBotUser, chat: Int64)
-    case owner(text: String)
+    case owner(text: String, thread: Int64? = nil)
     case ownerMedia(TelegramBotIncoming)
     case ownerStop
-    case ownerHello
-    case ownerNotice(TelegramBotNotice)
+    case ownerHello(thread: Int64? = nil)
+    case ownerNotice(TelegramBotNotice, thread: Int64? = nil)
     case ownerCommand(TelegramBotGroupCommand)
 }
 
@@ -207,37 +207,47 @@ public enum TelegramBotInbox {
             }
             return .stranger(user: sender.id, chat: chatId)
         }
+        let thread = topic(message)
         if viaBot {
-            return .ownerNotice(.viaBot)
+            return .ownerNotice(.viaBot, thread: thread)
         }
         if let sent = (message["date"] as? NSNumber)?.doubleValue, now.timeIntervalSince1970 - sent > staleAfter {
-            return .ownerNotice(.stale)
+            return .ownerNotice(.stale, thread: thread)
         }
         if forwarded {
             let caption = (message["caption"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             var incoming = TelegramBotMedia.parse(message, caption: caption) ?? TelegramBotIncoming(caption: text ?? caption)
             incoming.forwarded = true
+            incoming.thread = thread
             guard !incoming.caption.isEmpty || !incoming.notes.isEmpty || !incoming.files.isEmpty || incoming.voice != nil else {
-                return .ownerNotice(.unsupported)
+                return .ownerNotice(.unsupported, thread: thread)
             }
             return .ownerMedia(incoming)
         }
-        if message["text"] == nil, let incoming = TelegramBotMedia.parse(message, caption: (message["caption"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") {
+        if message["text"] == nil, var incoming = TelegramBotMedia.parse(message, caption: (message["caption"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? "") {
+            incoming.thread = thread
             return .ownerMedia(incoming)
         }
         guard let text, !text.isEmpty else {
-            return .ownerNotice(.unsupported)
+            return .ownerNotice(.unsupported, thread: thread)
         }
         switch command?.name {
         case "/stop"?:
             return .ownerStop
         case "/start"?, "/help"?:
-            return .ownerHello
+            return .ownerHello(thread: thread)
         case "/pair"?:
-            return .ownerNotice(.alreadyPaired)
+            return .ownerNotice(.alreadyPaired, thread: thread)
         default:
-            return .owner(text: text)
+            return .owner(text: text, thread: thread)
         }
+    }
+
+    static func topic(_ message: [String: Any]) -> Int64? {
+        guard message["is_topic_message"] as? Bool == true, let thread = (message["message_thread_id"] as? NSNumber)?.int64Value, thread > 0, thread < TelegramBotRunner.topicLimit else {
+            return nil
+        }
+        return thread
     }
 
     static func classifyGroup(_ message: [String: Any], chat: [String: Any], chatId: Int64, owner: TelegramBotOwner?, now: Date) -> TelegramBotInbound {

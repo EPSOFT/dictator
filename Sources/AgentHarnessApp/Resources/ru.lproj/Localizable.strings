@@ -1287,6 +1287,14 @@
 "telegramBotSetup.open.botfather" = "Открыть BotFather";
 "telegramBotSetup.check.again" = "Проверить снова";
 "telegramBotSetup.add.to.group" = "Добавить в группу";
+"telegramBotSetup.topics.caption" = "Ваш чат с ботом";
+"telegramBotSetup.topics" = "Темы";
+"telegramBotSetup.topics.on" = "Каждая тема в вашем чате с %1$@ — отдельный разговор со своей историей, а ответы приходят в ту тему, где вы спросили.";
+"telegramBotSetup.topics.off" = "Разделите чат с %1$@ на темы: каждая станет отдельным разговором со своей историей.";
+"telegramBotSetup.topics.create" = "Вы можете создавать темы";
+"telegramBotSetup.topics.create.subtitle" = "Позволяет добавлять и удалять темы в чате. Dictator сам темы не создаёт.";
+"telegramBotSetup.topics.sidebar" = "Боковая панель тем";
+"telegramBotSetup.topics.sidebar.subtitle" = "Показывает темы на боковой панели рядом с чатом.";
 "homePage.set.up.with.an.ai.agent" = "Настройка с помощью ИИ-агента";
 "homePage.claude.code.claude.desktop.chatgpt.or.codex.can" = "Claude Code, Claude Desktop, ChatGPT или Codex могут настроить и проверить Dictator за вас: они видят, чего не хватает, делают то, что можно сделать без вас, и спрашивают обо всём, что требует вашего подтверждения.";
 "homePage.add.to.claude.code" = "Добавить в Claude Code";

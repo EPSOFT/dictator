@@ -1287,6 +1287,14 @@
 "telegramBotSetup.open.botfather" = "Open BotFather";
 "telegramBotSetup.check.again" = "Check Again";
 "telegramBotSetup.add.to.group" = "Add to Group";
+"telegramBotSetup.topics.caption" = "Your chat with the bot";
+"telegramBotSetup.topics" = "Topics";
+"telegramBotSetup.topics.on" = "Each topic in your chat with %1$@ is a separate conversation with its own history, and answers come back in the topic you asked in.";
+"telegramBotSetup.topics.off" = "Split your chat with %1$@ into topics, each a separate conversation with its own history.";
+"telegramBotSetup.topics.create" = "You can create topics";
+"telegramBotSetup.topics.create.subtitle" = "Lets you add and delete topics in the chat. Dictator doesn't create topics itself.";
+"telegramBotSetup.topics.sidebar" = "Topic sidebar";
+"telegramBotSetup.topics.sidebar.subtitle" = "Shows the topics in a sidebar next to the chat.";
 "homePage.set.up.with.an.ai.agent" = "Set Up with an AI Agent";
 "homePage.claude.code.claude.desktop.chatgpt.or.codex.can" = "Claude Code, Claude Desktop, ChatGPT or Codex can set up and check Dictator for you. They see what's missing, do what doesn't need you, and ask you about anything that needs your confirmation.";
 "homePage.add.to.claude.code" = "Add to Claude Code";

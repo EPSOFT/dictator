@@ -2245,6 +2245,7 @@ enum TelegramSettingsPage {
                 }
             }), position: .inner)
             ownerRow(&entries, controller, bot, position: .of(count - 1, in: count))
+            botTopics(&entries, controller, bot)
             botSetup(&entries, controller, bot)
         } else {
             let save = SettingsInputButton(title: L10n.tr("hUDLabView.save")) { values in
@@ -2254,6 +2255,29 @@ enum TelegramSettingsPage {
             entries.row("botTokenInput", 0, title: "", accessory: .input([SettingsField(placeholder: L10n.tr("settingsWindow.bot.token.from.botfather"), secure: true)], [save]), position: .last)
         }
         entries.note("botNote", L10n.tr("settingsWindow.create.a.bot.with.botfather.newbot.paste.its"))
+    }
+
+    @MainActor
+    static func botTopics(_ entries: inout SettingsEntries, _ controller: HarnessController, _ bot: TelegramBotStatus) {
+        let name = bot.bot.map { "@\($0)" } ?? L10n.tr("settingsWindow.the.bot")
+        let topics = bot.topics ?? TelegramBotTopics(enabled: false)
+        let ready = bot.enabled && bot.state == .polling && bot.bot != nil && !bot.topicsBusy
+        func change(_ edit: (inout TelegramBotTopics) -> Void) {
+            var changed = topics
+            edit(&changed)
+            controller.setTelegramBotTopics(changed)
+        }
+        entries.caption("botTopicsCaption", L10n.tr("telegramBotSetup.topics.caption"))
+        entries.row("botTopics", [topics.enabled, ready, name] as [AnyHashable], icon: ("bubble.left.and.text.bubble.right.fill", topics.enabled ? SettingsColors.mint : SettingsColors.accent), title: L10n.tr("telegramBotSetup.topics"), subtitle: topics.enabled ? L10n.tr("telegramBotSetup.topics.on", L10n.argument(name)) : L10n.tr("telegramBotSetup.topics.off", L10n.argument(name)), accessory: .toggle(topics.enabled, enabled: ready, { value in
+            change { $0.enabled = value }
+        }), position: topics.enabled ? .first : .single)
+        guard topics.enabled else { return }
+        entries.row("botTopicsCreate", [topics.usersCreate, ready] as [AnyHashable], title: L10n.tr("telegramBotSetup.topics.create"), subtitle: L10n.tr("telegramBotSetup.topics.create.subtitle"), accessory: .toggle(topics.usersCreate, enabled: ready, { value in
+            change { $0.usersCreate = value }
+        }), position: .inner)
+        entries.row("botTopicsSidebar", [topics.sidebar, ready] as [AnyHashable], title: L10n.tr("telegramBotSetup.topics.sidebar"), subtitle: L10n.tr("telegramBotSetup.topics.sidebar.subtitle"), accessory: .toggle(topics.sidebar, enabled: ready, { value in
+            change { $0.sidebar = value }
+        }), position: .last)
     }
 
     @MainActor
