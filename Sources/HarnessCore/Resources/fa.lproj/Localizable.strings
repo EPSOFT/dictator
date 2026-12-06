@@ -2407,3 +2407,5 @@
 "diagnostic.assets.not.started" = "Telegram بارگیری را شروع نکرد";
 "diagnostic.assets.stalled" = "بارگیری Telegram در %1$@ بایت متوقف شد";
 "modelConnection.invalidContext" = "برای تعداد توکن‌ها یک عدد صحیح مثبت وارد کنید.";
+"agentLink.historyMarker.retrying" = "مدل یک نشانگر داخلی تاریخچه برگرداند. در حال تلاش دوباره…";
+"agentLink.historyMarker.repeated" = "مدل دوباره یک نشانگر داخلی تاریخچه برگرداند. لطفاً دوباره تلاش کنید.";

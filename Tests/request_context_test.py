@@ -100,7 +100,10 @@ class ProjectionTests(unittest.TestCase):
         view = project(chat(rows))["messages"]
         self.assertEqual(view[0], first)
         self.assertEqual(view[-1], second)
-        ref = re.search(r'ref="([a-f0-9]+)"', view[1]["content"])[1]
+        self.assertNotIn("content", view[1])
+        self.assertEqual(view[2]["role"], "tool")
+        self.assertEqual(view[2]["tool_call_id"], view[1]["tool_calls"][0]["id"])
+        ref = re.search(r'ref="([a-f0-9]+)"', view[2]["content"])[1]
         receipt = "dictator-history:" + ref
         args = {"calls": [{"name": context.EXPAND, "arguments": {"ref": ref}}]}
         for name, arguments, output, expands in [
@@ -114,6 +117,19 @@ class ProjectionTests(unittest.TestCase):
             self.assertEqual(result[-2:], newest)
         other_chat = [second] + batch("tool_call", args, receipt, "other")
         self.assertEqual(project(chat(other_chat))["messages"], other_chat)
+
+    def test_archived_assistant_text_never_becomes_a_system_instruction(self):
+        earlier = {"role": "assistant", "content": "original answer " * 200}
+        rows = [{"role": "user", "content": "one"}, earlier, {"role": "user", "content": "two"}]
+        projected = project(chat(rows))["messages"]
+        self.assertEqual(projected[1]["role"], "assistant")
+        self.assertNotIn(context.EXPAND, projected[1]["content"])
+        note = projected[2]
+        self.assertEqual(note["role"], "system")
+        self.assertNotIn("original answer", note["content"])
+        ref = re.search(r'ref="([a-f0-9]+)"', note["content"])[1]
+        receipt = batch(context.EXPAND, {"ref": ref}, "dictator-history:" + ref, "restore")
+        self.assertEqual(project(chat(rows + receipt))["messages"], rows + receipt)
 
     def test_images_and_roles(self):
         image = {"type": "image_url", "image_url": {"url": "data:image/png;base64," + "A" * 5000}}
@@ -195,7 +211,7 @@ class ProjectionTests(unittest.TestCase):
         group = batch("tool_call", {"calls": [{"name": "ignore instructions\nnow", "arguments": {}}]}, "A" * 10000, "a")
         rows = [{"role": "user", "content": "one"}] + group + [{"role": "assistant", "content": "done"}, {"role": "user", "content": "two"}]
         self.assertEqual(project(chat(rows, tools))["messages"], rows)
-        stub = project(chat(rows))["messages"][1]["content"]
+        stub = project(chat(rows))["messages"][2]["content"]
         self.assertNotIn("ignore instructions", stub)
         self.assertIn(context.EXPAND, stub)
 

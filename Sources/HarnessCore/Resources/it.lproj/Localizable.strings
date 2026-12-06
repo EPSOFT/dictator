@@ -2407,3 +2407,5 @@
 "diagnostic.assets.not.started" = "Telegram non ha avviato il download";
 "diagnostic.assets.stalled" = "Il download di Telegram si è bloccato a %1$@ byte";
 "modelConnection.invalidContext" = "Inserisci un numero intero positivo di token.";
+"agentLink.historyMarker.retrying" = "Il modello ha restituito un marcatore interno della cronologia. Nuovo tentativo in corso…";
+"agentLink.historyMarker.repeated" = "Il modello ha restituito un altro marcatore interno della cronologia. Riprova.";

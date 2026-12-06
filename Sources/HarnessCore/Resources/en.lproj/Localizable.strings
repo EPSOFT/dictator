@@ -2407,3 +2407,5 @@
 "mcp.environment.expectedAssignment" = "Use NAME=value after the environment option.";
 "mcp.environment.excludedSecrets" = "Requested secrets withheld from this server: %1$@";
 "modelConnection.invalidContext" = "Enter a positive whole number of tokens.";
+"agentLink.historyMarker.retrying" = "The model returned an internal history marker. Retrying…";
+"agentLink.historyMarker.repeated" = "The model returned another internal history marker. Please try again.";

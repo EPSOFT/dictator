@@ -16,7 +16,13 @@ enum LLMRequestJSON {
             let ids = Set(calls.compactMap { $0["id"] as? String })
             guard ids.count == calls.count, outputs.allSatisfy({ $0["role"] as? String == "tool" }),
                   Set(outputs.compactMap { $0["tool_call_id"] as? String }) == ids else { continue }
-            messages.replaceSubrange(span, with: [["role": "assistant", "content": stub]])
+            guard var call = calls.first, let id = call["id"] as? String, var function = call["function"] as? [String: Any] else { continue }
+            function["arguments"] = "{}"
+            call["function"] = function
+            messages.replaceSubrange(span, with: [
+                ["role": "assistant", "tool_calls": [call]],
+                ["role": "tool", "tool_call_id": id, "content": stub]
+            ])
         }
         let tools = request["tools"] as? [[String: Any]] ?? []
         let hasHistoryTool = tools.contains { tool in

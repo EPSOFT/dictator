@@ -99,8 +99,11 @@ final class RequestContextTests: XCTestCase {
         let wire = try XCTUnwrap(try JSONSerialization.jsonObject(with: body) as? [String: Any])
         XCTAssertNil(wire["dictator_fold_batches"])
         let messages = try XCTUnwrap(wire["messages"] as? [[String: Any]])
-        XCTAssertEqual(messages[1]["content"] as? String, "restore group a")
-        XCTAssertEqual(messages.count, rows.count - 1)
+        XCTAssertNil(messages[1]["content"])
+        XCTAssertEqual(messages[2]["role"] as? String, "tool")
+        XCTAssertEqual(messages[2]["tool_call_id"] as? String, "a")
+        XCTAssertEqual(messages[2]["content"] as? String, "restore group a")
+        XCTAssertEqual(messages.count, rows.count)
         var auxiliary: [String: Any] = ["messages": rows]
         LLMRequestJSON.project(&auxiliary)
         let compact = try XCTUnwrap(auxiliary["messages"] as? [[String: Any]])

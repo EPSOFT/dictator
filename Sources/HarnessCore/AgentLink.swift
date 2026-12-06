@@ -826,9 +826,10 @@ public final class AgentLink {
         lock.unlock()
         let remember = remember && !temporary
         let record = record && !temporary
+        var retriedHistory = false
         do {
-            return try deliver(chat: chat, text: text, memoryText: memoryText, remember: remember, record: record, history: history, lane: lane, temporary: temporary, onQueued: onQueued, onStarted: onStarted, onDelta: onDelta, onProgress: onProgress, begins: begins)
-        } catch let AgentLinkError.agent(status, message) where lane != nil && AgentLink.rejectsLanes(status: status, message: message) {
+            return try deliver(chat: chat, text: text, memoryText: memoryText, remember: remember, record: record, history: history, lane: lane, temporary: temporary, onQueued: onQueued, onStarted: onStarted, onDelta: onDelta, onProgress: onProgress, begins: begins, onHistoryRetry: { retriedHistory = true })
+        } catch let AgentLinkError.agent(status, message) where !retriedHistory && lane != nil && AgentLink.rejectsLanes(status: status, message: message) {
             lock.lock()
             lanesRejectedAt = Date()
             lock.unlock()
@@ -855,7 +856,7 @@ public final class AgentLink {
         return (status == 502 || status == 409) && message.contains("permission_denied")
     }
 
-    private func deliver(chat: String, text: String, memoryText: String? = nil, remember: Bool, record: Bool, history: [ChatTurn], lane: AgentLane?, temporary: Bool, onQueued: ((Int) -> Void)?, onStarted: (() -> Void)?, onDelta: ((String) -> Void)?, onProgress: (([String: Any]) -> Void)?, begins: (() -> Bool)? = nil) throws -> AgentReply {
+    private func deliver(chat: String, text: String, memoryText: String? = nil, remember: Bool, record: Bool, history: [ChatTurn], lane: AgentLane?, temporary: Bool, onQueued: ((Int) -> Void)?, onStarted: (() -> Void)?, onDelta: ((String) -> Void)?, onProgress: (([String: Any]) -> Void)?, begins: (() -> Bool)? = nil, onHistoryRetry: (() -> Void)? = nil) throws -> AgentReply {
         guard isReady else { throw AgentLinkError.agentNotReady }
         if remember {
             lock.lock()
@@ -929,13 +930,14 @@ public final class AgentLink {
             }
             let started = Date()
             let response: HTTPResponse
-            let streamed: SSEReply?
+            let raw: String
+            let streamError: String?
             do {
                 let filter = SilentReplyFilter(forward: onDelta ?? { _ in })
                 if wasStopped(chat) {
                     throw AgentLinkError.cancelled
                 }
-                (response, streamed) = try complete(headers: headers, text: content, onDelta: { filter.feed($0) }, onProgress: onProgress ?? { _ in }, cancelKey: chat, lane: lane, patient: true)
+                (response, raw, streamError) = try chatReply(headers: headers, text: content, onDelta: { filter.feed($0) }, onProgress: onProgress ?? { _ in }, cancelKey: chat, lane: lane, patient: true, onHistoryRetry: onHistoryRetry)
             } catch {
                 pendingNotes.forEach { addNote($0, for: chat) }
                 memoryLost?(chat)
@@ -966,11 +968,10 @@ public final class AgentLink {
                     memoryLost?(chat)
                 }
             }
-            if let failure = streamed?.error {
+            if let failure = streamError {
                 memoryLost?(chat)
                 throw AgentLinkError.agent(status: 502, message: failure)
             }
-            let raw = streamed.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) } ?? AgentLink.replyText(response.body)
             let media = AgentLink.mediaLines(raw)
             let text = SilentReplyFilter.isSilent(media.text) ? "" : media.text
             journal.log("agent", "chat \(chat): \(text.isEmpty ? "no reply" : "\(text.count) chars") in \(String(format: "%.1f", Date().timeIntervalSince(started)))s")
@@ -1056,7 +1057,7 @@ public final class AgentLink {
         let prepared = memory ? AgentLink.noted(AgentLink.memoryBlock(memoryCard?()).map { $0 + "\n\n" + withPlugins } ?? withPlugins, plainChatNames: plainChatNames?() == true) : text
         let content = historyContent(prepared, for: key)
         register(agentSession: AgentLink.derivedSessionId(content), for: key)
-        let (response, streamed) = try complete(headers: [("X-Hermes-Session-Key", key)], text: content, onDelta: onProgress.map { _ in { onText?($0) } }, onProgress: onProgress, timeout: timeout, cancelKey: cancelKey, lane: lane, onSession: { [weak self] id in
+        let (response, reply, streamError) = try chatReply(headers: [("X-Hermes-Session-Key", key)], text: content, onDelta: onProgress.map { _ in { onText?($0) } }, onProgress: onProgress, timeout: timeout, cancelKey: cancelKey, lane: lane, onSession: { [weak self] id in
             self?.register(agentSession: id, for: key)
         })
         if let cancelKey, wasStopped(cancelKey) {
@@ -1065,10 +1066,10 @@ public final class AgentLink {
         guard response.status == 200 else {
             throw AgentLinkError.agent(status: response.status, message: AgentLink.errorMessage(response.body))
         }
-        if let failure = streamed?.error {
+        if let failure = streamError {
             throw AgentLinkError.agent(status: 502, message: failure)
         }
-        return streamed.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) } ?? AgentLink.replyText(response.body)
+        return reply
     }
 
     public static func derivedSessionId(_ content: String) -> String {
@@ -1077,6 +1078,35 @@ public final class AgentLink {
     }
 
     static let hermesTextCap = 65_536
+
+    private func chatReply(headers: [(String, String)], text: String, onDelta: ((String) -> Void)?, onProgress: (([String: Any]) -> Void)?, timeout: Int = 600, cancelKey: String?, lane: AgentLane?, patient: Bool = false, onSession: ((String) -> Void)? = nil, onHistoryRetry: (() -> Void)? = nil) throws -> (HTTPResponse, String, String?) {
+        var headers = headers
+        var prompt = text
+        var retrySession: String?
+        while true {
+            let filter = onDelta.map(HistoryMarkerStream.init)
+            var (response, stream) = try complete(headers: headers, text: prompt, onDelta: filter.map { $0.feed }, onProgress: onProgress, timeout: timeout, cancelKey: cancelKey, lane: lane, patient: patient, onSession: onSession)
+            if let retrySession, response.header("X-Hermes-Session-Id") == nil {
+                response.headers.append(("X-Hermes-Session-Id", retrySession))
+            }
+            let reply = stream.map { $0.text.trimmingCharacters(in: .whitespacesAndNewlines) } ?? AgentLink.replyText(response.body)
+            guard HistoryMarker.matches(reply) else {
+                if response.status == 200 && stream?.error == nil { filter?.flush() }
+                return (response, reply, stream?.error)
+            }
+            guard response.status == 200, stream?.error == nil, retrySession == nil else {
+                return (response, CoreL10n.tr("agentLink.historyMarker.repeated"), stream?.error)
+            }
+            if let cancelKey, lock.withLock({ stopped.contains(cancelKey) }) { throw AgentLinkError.cancelled }
+            onHistoryRetry?()
+            onProgress?(["type": "status", "kind": "context", "text": CoreL10n.tr("agentLink.historyMarker.retrying")])
+            let session = response.header("X-Hermes-Session-Id").flatMap { $0.isEmpty ? nil : $0 } ?? headers.first { $0.0 == "X-Hermes-Session-Id" }?.1 ?? AgentLink.derivedSessionId(text)
+            retrySession = session
+            headers.removeAll { $0.0 == "X-Hermes-Session-Id" }
+            headers.append(("X-Hermes-Session-Id", session))
+            prompt = "[Your last response contained only an internal history marker. Answer the user's pending request using the results already obtained. If you need archived details, use the history tool. Do not repeat completed actions or print the marker.]"
+        }
+    }
 
     private func complete(headers: [(String, String)], text: String, onDelta: ((String) -> Void)?, onProgress: (([String: Any]) -> Void)? = nil, timeout: Int = 600, cancelKey: String? = nil, lane: AgentLane? = nil, patient: Bool = false, onSession: ((String) -> Void)? = nil) throws -> (HTTPResponse, SSEReply?) {
         var announced = false

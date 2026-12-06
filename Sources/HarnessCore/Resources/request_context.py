@@ -88,13 +88,18 @@ def fold(messages, requested, label, budget):
     if ref in requested:
         return messages
     note = "[%s. Call %s(ref=\"%s\") alone to restore.]" % (label, EXPAND, ref)
-    if len(messages) == 1 and messages[0]["role"] == "assistant":
+    if len(messages) == 1:
         row = messages[0]
         content = row.get("content")
+        excerpt = []
         if isinstance(content, str) and "<data_" not in content and "<untrusted_" not in content and not content.startswith("["):
-            note = content[:240] + " … " + note
-        return [{"role": row["role"], "content": note}]
-    return [{"role": "assistant", "content": note}]
+            excerpt.append({"role": "assistant", "content": content[:240] + " …"})
+        return excerpt + [{"role": "system", "content": note}]
+    call = messages[0]["tool_calls"][0]
+    function = call["function"]
+    archived = dict(call, function=dict(function, arguments="{}"))
+    return [{"role": "assistant", "tool_calls": [archived]},
+            {"role": "tool", "tool_call_id": call["id"], "content": note}]
 
 
 def batch_end(messages, start):
@@ -191,7 +196,7 @@ def history(messages, local_batches):
             else:
                 short = fold(group, requested, label, 1024)
             if i >= current and short is not group:
-                local_batches.append([len(result), len(group), short[0]["content"]])
+                local_batches.append([len(result), len(group), short[-1]["content"]])
                 result.extend(group)
             else:
                 result.extend(short)

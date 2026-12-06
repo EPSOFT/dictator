@@ -2407,3 +2407,5 @@
 "diagnostic.assets.not.started" = "Telegram не почав завантаження";
 "diagnostic.assets.stalled" = "Завантаження в Telegram зупинилося на %1$@ байт";
 "modelConnection.invalidContext" = "Введіть ціле додатне число токенів.";
+"agentLink.historyMarker.retrying" = "Модель повернула службову позначку історії. Повторюємо запит…";
+"agentLink.historyMarker.repeated" = "Модель знову повернула службову позначку історії. Спробуйте ще раз.";
