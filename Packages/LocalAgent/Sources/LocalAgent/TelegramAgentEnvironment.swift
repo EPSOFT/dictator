@@ -729,7 +729,12 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             guard case let .MessageEntry(data) = entry, let peer = data.renderedPeer.peer, agentCanSee(peer.id) else {
                 return nil
             }
-            return chat(from: peer, unread: data.readState?.state.count ?? 0)
+            var chat = chat(from: peer, unread: data.readState?.state.count ?? 0)
+            if let last = data.messages.max(by: { $0.index < $1.index }) {
+                chat.lastOutgoing = isOutgoing(last)
+                chat.lastDate = last.timestamp
+            }
+            return chat
         }
     }
 
