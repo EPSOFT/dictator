@@ -11,6 +11,7 @@ public struct LLMProvider: Equatable {
     public var signIn: Bool = false
     public var isCustom: Bool = false
     public var api: CustomLLMEndpoint.API = .auto
+    public var sendsEffort: Bool = true
     public var publicModelList: Bool = false
 
     public static let localKey = "local"
@@ -73,8 +74,9 @@ public struct CustomLLMEndpoint: Codable, Equatable {
     public var api: API
     public var contextLength: Int?
     public var automaticContext: Bool
+    public var sendsEffort: Bool
 
-    public init(id: String, name: String, baseURL: String, model: String, hasKey: Bool, api: API = .auto, contextLength: Int? = nil, automaticContext: Bool = false) {
+    public init(id: String, name: String, baseURL: String, model: String, hasKey: Bool, api: API = .auto, contextLength: Int? = nil, automaticContext: Bool = false, sendsEffort: Bool = true) {
         self.id = id
         self.name = name
         self.baseURL = baseURL
@@ -83,6 +85,7 @@ public struct CustomLLMEndpoint: Codable, Equatable {
         self.api = api
         self.contextLength = contextLength
         self.automaticContext = automaticContext || contextLength == nil
+        self.sendsEffort = sendsEffort
     }
 
     public init(from decoder: Decoder) throws {
@@ -95,6 +98,7 @@ public struct CustomLLMEndpoint: Codable, Equatable {
         contextLength = try values.decodeIfPresent(Int.self, forKey: .contextLength)
         automaticContext = try values.decodeIfPresent(Bool.self, forKey: .automaticContext) ?? (contextLength == nil)
         api = try values.decodeIfPresent(API.self, forKey: .api) ?? .auto
+        sendsEffort = try values.decodeIfPresent(Bool.self, forKey: .sendsEffort) ?? true
     }
 }
 
@@ -195,6 +199,7 @@ public enum LLMProviders {
         var provider = LLMProvider(id: endpoint.id, title: endpoint.name, baseURL: endpoint.baseURL, defaultModel: endpoint.model, preferredModels: endpoint.model.isEmpty ? [] : [endpoint.model], keyPage: "")
         provider.isCustom = true
         provider.api = endpoint.api
+        provider.sendsEffort = endpoint.sendsEffort
         return provider
     }
 

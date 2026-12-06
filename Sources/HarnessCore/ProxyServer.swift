@@ -232,7 +232,7 @@ public final class ProxyServer {
         self.journal = journal
         self.chatGPTSockets = ChatGPTSockets(journal: journal)
         self.responseOptionsValue = config.responseOptions
-        self.llmValue = LLMPolicy(defaultModel: config.model, allowedModels: config.allowedModels, maxTokens: config.maxTokens, effort: config.effort, provider: config.provider, lanes: LLMPolicy.lanes(config))
+        self.llmValue = LLMPolicy(defaultModel: config.model, allowedModels: config.allowedModels, maxTokens: config.maxTokens, effort: config.effort, provider: config.provider, lanes: LLMPolicy.lanes(config), customEffort: config.customEndpoint(config.provider)?.sendsEffort ?? false)
         self.usage = UsageCounter(url: usageURL, limit: config.dailyRequestLimit)
         self.bootstrap = GuestScripts.bootstrap(config: config, agentAPIKey: agentAPIKey, runtime: true)
         tools.register("telegram", broker.map { TelegramToolHandler(broker: $0) })
@@ -787,7 +787,7 @@ public final class ProxyServer {
 
     public func updateModel(_ model: String, effort: String, lanes: [AgentLane: LLMPolicy.LaneRoute] = [:]) {
         llmLock.lock()
-        llmValue = LLMPolicy(defaultModel: model, allowedModels: [], maxTokens: llmValue.maxTokens, effort: effort, provider: llmValue.provider, lanes: lanes)
+        llmValue = LLMPolicy(defaultModel: model, allowedModels: [], maxTokens: llmValue.maxTokens, effort: effort, provider: llmValue.provider, lanes: lanes, customEffort: llmValue.customEffort)
         llmLock.unlock()
         journal.log("llm", "now using \(model)\(effort.isEmpty ? "" : " with \(effort) effort")")
     }

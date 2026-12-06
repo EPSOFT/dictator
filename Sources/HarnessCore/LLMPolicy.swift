@@ -84,6 +84,7 @@ public struct LLMPolicy {
     public let effort: String
     public let provider: String
     public let lanes: [AgentLane: LaneRoute]
+    public let customEffort: Bool
 
     public struct LaneRoute: Equatable {
         public let model: String
@@ -95,13 +96,14 @@ public struct LLMPolicy {
         }
     }
 
-    public init(defaultModel: String, allowedModels: [String], maxTokens: Int, effort: String = "", provider: String = "", lanes: [AgentLane: LaneRoute] = [:]) {
+    public init(defaultModel: String, allowedModels: [String], maxTokens: Int, effort: String = "", provider: String = "", lanes: [AgentLane: LaneRoute] = [:], customEffort: Bool = false) {
         self.defaultModel = defaultModel
         self.allowedModels = Set(allowedModels + [defaultModel] + lanes.values.map(\.model))
         self.maxTokens = maxTokens
         self.effort = effort
         self.provider = provider
         self.lanes = lanes
+        self.customEffort = customEffort
     }
 
     public static func lanes(_ config: HarnessConfig) -> [AgentLane: LaneRoute] {
@@ -133,14 +135,15 @@ public struct LLMPolicy {
         return ["gpt-5", "gpt-6", "o1", "o3", "o4"].contains { name.hasPrefix($0) }
     }
 
-    static func applyEffort(_ effort: String, provider: String, maxTokens: Int, efforts: ModelEfforts? = nil, to object: inout [String: Any]) {
+    static func applyEffort(_ effort: String, provider: String, maxTokens: Int, efforts: ModelEfforts? = nil, customEffort: Bool = false, to object: inout [String: Any]) {
         if let efforts, efforts.levels.isEmpty, ["openai", "xai"].contains(provider) {
             object.removeValue(forKey: "reasoning_effort")
         }
         if let efforts, !efforts.levels.isEmpty, let sent = object["reasoning_effort"] as? String, !efforts.ids.contains(sent) {
             object["reasoning_effort"] = ModelEffortCatalog.resolve(sent, efforts: efforts)
         }
-        let effort = ModelEffortCatalog.resolve(effort, efforts: efforts)
+        let custom = customEffort && LLMProviders.isCustomId(provider)
+        let effort = custom ? effort : ModelEffortCatalog.resolve(effort, efforts: efforts)
         guard !effort.isEmpty else {
             return
         }
@@ -164,7 +167,9 @@ public struct LLMPolicy {
                 object.removeValue(forKey: "temperature")
             }
         default:
-            break
+            if custom {
+                object["reasoning_effort"] = effort
+            }
         }
     }
 
@@ -312,7 +317,7 @@ public struct LLMPolicy {
             object["reasoning_effort"] = LLMPolicy.raisesDisabledReasoning(modelEfforts, requested: sentEffort) ? lowest : sentEffort
         }
         let routeEffort = designing ? DesignModel.lowestEffort(modelEfforts) : lane?.effort
-        LLMPolicy.applyEffort(routeEffort ?? effort, provider: provider, maxTokens: maxTokens, efforts: modelEfforts, to: &object)
+        LLMPolicy.applyEffort(routeEffort ?? effort, provider: provider, maxTokens: maxTokens, efforts: modelEfforts, customEffort: customEffort, to: &object)
         if provider == "openrouter" {
             if object["reasoning"] == nil, let requestedEffort = object["reasoning_effort"] as? String {
                 object["reasoning"] = ["effort": requestedEffort]

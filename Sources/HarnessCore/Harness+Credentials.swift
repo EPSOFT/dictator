@@ -215,6 +215,7 @@ extension Harness {
         } else {
             api = existing?.api ?? .auto
         }
+        let sendsEffort = object["effort"] as? Bool ?? existing?.sendsEffort ?? true
         var context = existing?.automaticContext == false ? existing?.contextLength : nil
         if let value = object["context"] {
             if value is String && (text("context") ?? "auto").lowercased() == "auto" {
@@ -244,7 +245,7 @@ extension Harness {
                         return existing.id
                     }
                     let id = config.nextCustomId
-                    config.store(CustomLLMEndpoint(id: id, name: name, baseURL: baseURL, model: model, hasKey: false, api: api))
+                    config.store(CustomLLMEndpoint(id: id, name: name, baseURL: baseURL, model: model, hasKey: false, api: api, sendsEffort: sendsEffort))
                     return id
                 }
             } catch let failure as HarnessFailure {
@@ -264,7 +265,7 @@ extension Harness {
                 }
                 return (500, ["error": "\(error)"])
             }
-            let endpoint = CustomLLMEndpoint(id: endpointId, name: name, baseURL: baseURL, model: model, hasKey: key != nil, api: api, contextLength: context ?? detectedContext, automaticContext: context == nil)
+            let endpoint = CustomLLMEndpoint(id: endpointId, name: name, baseURL: baseURL, model: model, hasKey: key != nil, api: api, contextLength: context ?? detectedContext, automaticContext: context == nil, sendsEffort: sendsEffort)
             do {
                 config = try changeConfig { config in
                     guard config.customEndpoint(endpointId) != nil else {

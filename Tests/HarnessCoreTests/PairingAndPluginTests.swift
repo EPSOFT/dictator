@@ -117,6 +117,7 @@ final class ProviderTests: XCTestCase {
         XCTAssertEqual(endpoint.api, .auto)
         XCTAssertNil(endpoint.contextLength)
         XCTAssertTrue(endpoint.automaticContext)
+        XCTAssertTrue(endpoint.sendsEffort, "saved endpoints send the effort unless the user turns it off")
         XCTAssertEqual(GuestScripts.contextLength(decoded), 32_768)
     }
 
@@ -381,6 +382,12 @@ final class PairingTests: XCTestCase {
         XCTAssertEqual(paths.suffix(2), ["/chat/completions", "/props"])
         XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "api": "invalid"]).0, 400)
         XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1")?.api, .chat)
+        XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1")?.sendsEffort, true)
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "effort": false]).0, 200)
+        XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1")?.sendsEffort, false)
+        XCTAssertEqual(harness.modelAccounts().first { $0.active }?.provider.sendsEffort, false)
+        XCTAssertEqual(harness.updateCredentials(["provider": "custom-1", "name": "Renamed again"]).0, 200)
+        XCTAssertEqual(try harness.loadConfig().customEndpoint("custom-1")?.sendsEffort, false, "an edit without the switch keeps it")
     }
 
     private func accept(models: [String] = ["claude-sonnet-5-5"], status: Int = 200) {

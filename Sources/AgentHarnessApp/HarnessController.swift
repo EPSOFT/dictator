@@ -1347,10 +1347,10 @@ final class HarnessController {
         }
     }
 
-    func saveCustom(id: String, name: String, baseURL: String, model: String, context: String, key: String, api: CustomLLMEndpoint.API, completion: @escaping (String?) -> Void) {
+    func saveCustom(id: String, name: String, baseURL: String, model: String, context: String, key: String, api: CustomLLMEndpoint.API, sendsEffort: Bool, completion: @escaping (String?) -> Void) {
         guard let harness else { return }
         DispatchQueue.global().async {
-            let (status, body) = harness.updateCredentials(["provider": id, "name": name, "baseURL": baseURL, "model": model, "context": context, "apiKey": key, "api": api.rawValue])
+            let (status, body) = harness.updateCredentials(["provider": id, "name": name, "baseURL": baseURL, "model": model, "context": context, "apiKey": key, "api": api.rawValue, "effort": sendsEffort])
             DispatchQueue.main.async {
                 completion(status == 200 ? nil : body["error"] as? String ?? L10n.tr("harnessController.couldn.t.connect.the.endpoint"))
             }

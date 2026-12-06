@@ -1333,3 +1333,4 @@
 "modelPage.context.detected" = "Авто (токенов: %1$@)";
 "modelPage.context.manual" = "Вручную";
 "modelPage.context.tokens" = "Количество токенов";
+"modelPage.sendEffort" = "Передавать глубину размышлений";

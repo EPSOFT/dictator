@@ -136,6 +136,39 @@ final class ProxyServerTests: XCTestCase {
         }
     }
 
+    func testCustomEndpointsGetTheReasoningEffortUnlessTheirSwitchIsOff() throws {
+        StubProtocol.respond = { request in
+            if request.url?.path == "/responses" {
+                return (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream)
+            }
+            return (200, ["Content-Type": "application/json"], Data("{}".utf8))
+        }
+        let cases: [(api: CustomLLMEndpoint.API, sends: Bool, effort: String, route: String, expected: String?)] = [
+            (.chat, true, "medium", "harness-deep", "high"),
+            (.chat, true, "medium", "MiniMax-M4", "medium"),
+            (.chat, true, "", "MiniMax-M4", nil),
+            (.chat, false, "medium", "harness-deep", nil),
+            (.responses, true, "low", "MiniMax-M4", "low")
+        ]
+        for item in cases {
+            var config = HarnessConfig.default
+            let endpoint = CustomLLMEndpoint(id: "custom-1", name: "Gateway", baseURL: "https://api.example.com", model: "MiniMax-M4", hasKey: true, api: item.api, sendsEffort: item.sends)
+            config.store(endpoint)
+            config.use(LLMProviders.custom(endpoint), model: endpoint.model)
+            config.effort = item.effort
+            let proxy = ProxyServer(config: config, llmKey: "test-key", agentAPIKey: "vm-test-key", journal: Journal(url: nil), usageURL: nil)
+            let body = #"{"model":"\#(item.route)","max_tokens":80,"messages":[{"role":"user","content":"Hello"}]}"#
+            let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: proxy.serve)
+            XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"), result.head)
+            let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: XCTUnwrap(StubProtocol.bodies.last)) as? [String: Any])
+            if item.api == .responses {
+                XCTAssertEqual((sent["reasoning"] as? [String: Any])?["effort"] as? String, item.expected)
+            } else {
+                XCTAssertEqual(sent["reasoning_effort"] as? String, item.expected, "\(item)")
+            }
+        }
+    }
+
     func testOnlyOpenCodeGoReceivesOpaqueConversationSessions() throws {
         StubProtocol.respond = { _ in (200, [:], Data("{}".utf8)) }
         var config = HarnessConfig.default

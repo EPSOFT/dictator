@@ -10,6 +10,7 @@ final class ModelPageState {
     var name = ""
     var address = ""
     var api: CustomLLMEndpoint.API = .auto
+    var sendsEffort = true
     var model = ""
     var automaticContext = true
     var context = ""
@@ -172,6 +173,7 @@ enum ModelSettingsPage {
         state.expanded = state.expanded == provider.id ? nil : provider.id
         state.address = provider.baseURL
         state.api = provider.api
+        state.sendsEffort = provider.sendsEffort
         state.automaticContext = account.endpoint?.automaticContext ?? true
         state.context = account.endpoint?.contextLength.map(String.init) ?? ""
         state.name = account.connected && provider.isCustom ? provider.title : (provider.id == LLMProviders.omniRouteId ? LLMProviders.omniRouteName : "")
@@ -253,6 +255,10 @@ enum ModelSettingsPage {
                 state.api = choices[index].api
                 invalidate()
             })
+            let effort: SettingsAccessory = .toggle(state.sendsEffort, enabled: true, { value in
+                state.sendsEffort = value
+                invalidate()
+            })
             let model = SettingsField(placeholder: L10n.tr("modelPage.model.empty.picks.the.first"), text: state.model, change: { state.model = $0 })
             let detected = account.endpoint.flatMap { $0.automaticContext ? $0.contextLength : nil }
             let auto = detected.map { L10n.tr("modelPage.context.detected", L10n.argument($0)) } ?? L10n.tr("modelPage.api.auto")
@@ -271,7 +277,7 @@ enum ModelSettingsPage {
                         done(CoreL10n.tr("modelConnection.invalidContext"))
                         return
                     }
-                    controller.saveCustom(id: provider.id, name: name, baseURL: address, model: model, context: context, key: key, api: state.api) { message in
+                    controller.saveCustom(id: provider.id, name: name, baseURL: address, model: model, context: context, key: key, api: state.api, sendsEffort: state.sendsEffort) { message in
                         if message == nil {
                             state.key = ""
                             state.expanded = nil
@@ -286,6 +292,7 @@ enum ModelSettingsPage {
             var rows: [SettingsRowSpec] = [
                 .init("\(provider.id).form.0", "custom.1", title: "", accessory: first),
                 .init("\(provider.id).api", state.api, title: L10n.tr("modelPage.api"), accessory: api),
+                .init("\(provider.id).effort", state.sendsEffort, title: L10n.tr("modelPage.sendEffort"), accessory: effort),
                 .init("\(provider.id).model", "model", title: "", accessory: .input([model], [])),
                 .init("\(provider.id).context", [auto, state.automaticContext] as [AnyHashable], title: L10n.tr("modelPage.context"), accessory: mode)
             ]

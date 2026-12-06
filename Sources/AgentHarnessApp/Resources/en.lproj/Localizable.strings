@@ -1333,3 +1333,4 @@
 "modelPage.context.detected" = "Auto (%1$@ tokens)";
 "modelPage.context.manual" = "Manual";
 "modelPage.context.tokens" = "Number of tokens";
+"modelPage.sendEffort" = "Send reasoning effort";
