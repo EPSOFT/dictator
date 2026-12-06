@@ -87,7 +87,15 @@ public enum TelegramCatalog {
         return Dictionary(uniqueKeysWithValues: tools.map { ($0.name, $0.rule) })
     }
 
-    public static let mcpTools = tools.map { ToolCatalog.tool($0.name, $0.description, $0.parameters, required: $0.required) }
+    private static let chatReads: Set<String> = ["read_messages", "get_messages", "search_messages", "message_context", "chat_info"]
+
+    public static let mcpTools = tools.map { tool in
+        var description = tool.description
+        if chatReads.contains(tool.name) {
+            description += " For a specific chat, pass its title, @username or id. Check the returned chat title, id and type against the user's request before using the result. If unsure, use search_chats and ask which chat they mean."
+        }
+        return ToolCatalog.tool(tool.name, description, tool.parameters, required: tool.required)
+    }
 
     public static func tool(_ name: String) -> Tool? {
         return tools.first { $0.name == name }

@@ -170,9 +170,37 @@ public enum TelegramFastPath {
         return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.not.read.you.declined.it.in.telegram"), note: "The user asked to read their Telegram and declined the request in Telegram, so nothing was read.", actions: actions))
     }
 
+    private struct ReadChat {
+        let id: String
+        let title: String
+
+        init?(_ value: Any?, matching reference: String) {
+            guard let chat = value as? [String: Any], let id = ClientServer.chatId(chat["id"]), Int64(id) != nil,
+                  let title = chat["title"] as? String, !title.isEmpty else {
+                return nil
+            }
+            if !reference.hasPrefix("+"), let requestedId = Int64(reference) {
+                guard requestedId == Int64(id) else {
+                    return nil
+                }
+            } else if reference.lowercased() == "@me" {
+                guard chat["type"] as? String == "saved" else {
+                    return nil
+                }
+            } else if reference.hasPrefix("@") {
+                guard let username = chat["username"] as? String, username.caseInsensitiveCompare(reference) == .orderedSame else {
+                    return nil
+                }
+            } else if !resembles(title, reference) {
+                return nil
+            }
+            self.id = id
+            self.title = title
+        }
+    }
+
     struct Collected {
         var title: String
-        var chatId: Any?
         var messages: [[String: Any]]
         var endReached: Bool
         var actions: Int
@@ -188,11 +216,11 @@ public enum TelegramFastPath {
         var seen = Set<Int>()
         var before: Int?
         var title = chat
-        var chatId: Any?
+        var chatId: String?
         var actions = 0
         var endReached = false
         paging: while collected.count < count, actions < maximumPages {
-            var params: [String: Any] = ["chat": chat, "limit": count - collected.count]
+            var params: [String: Any] = ["chat": chatId ?? chat, "limit": count - collected.count]
             if let before {
                 params["before"] = before
             }
@@ -210,14 +238,11 @@ public enum TelegramFastPath {
                     }
                     break paging
                 }
-                if actions == 1 {
-                    let resolved = (object["chat"] as? [String: Any])?["title"] as? String ?? ""
-                    guard resembles(resolved, chat) else {
-                        return .failed(.declined("Telegram found a chat with another title"))
-                    }
-                    title = resolved
-                    chatId = (object["chat"] as? [String: Any])?["id"]
+                guard let resolved = ReadChat(object["chat"], matching: chatId ?? chat) else {
+                    return .failed(.declined("Telegram returned a different chat"))
                 }
+                title = resolved.title
+                chatId = resolved.id
                 let fresh = messages.filter { message in
                     guard let id = (message["id"] as? NSNumber)?.intValue else { return false }
                     return seen.insert(id).inserted
@@ -234,7 +259,7 @@ public enum TelegramFastPath {
             }
         }
         let ordered = collected.sorted { (($0["id"] as? NSNumber)?.intValue ?? 0) < (($1["id"] as? NSNumber)?.intValue ?? 0) }
-        return .read(Collected(title: title, chatId: chatId, messages: ordered, endReached: endReached, actions: actions))
+        return .read(Collected(title: title, messages: ordered, endReached: endReached, actions: actions))
     }
 
     static func lastMessages(chat: String, count: Int, call: Call, timeZone: TimeZone, page: (String) -> Void) -> TelegramFastPathOutcome {
@@ -270,10 +295,10 @@ public enum TelegramFastPath {
             guard let object = json(data) as? [String: Any], let messages = object["messages"] as? [[String: Any]], let found = object["chat"] as? [String: Any] else {
                 return .declined("unexpected read_messages result")
             }
-            let title = found["title"] as? String ?? ""
-            guard resembles(title, chat) else {
-                return .declined("Telegram found a chat with another title")
+            guard let resolved = ReadChat(found, matching: chat) else {
+                return .declined("Telegram returned a different chat")
             }
+            let title = resolved.title
             let unread = (found["unread"] as? NSNumber)?.intValue ?? 0
             guard unread > 0 else {
                 return .answered(TelegramFastReply(text: CoreL10n.tr("telegramReply.no.unread.messages.in", CoreL10n.argument(escape(title))) + footer, note: "The user asked for the unread messages in “\(title)”; there were none.", actions: 1))
@@ -284,7 +309,7 @@ public enum TelegramFastPath {
                 let reply = "**“\(escape(title))”: \(unread) unread**\n\n" + render(Array(ordered), timeZone: timeZone) + footer //TODOLANG
                 return .answered(TelegramFastReply(text: reply, note: "The user asked for the unread messages in “\(title)”; Dictator showed them \(ordered.count) straight from Telegram, without you.", actions: 1))
             }
-            switch collect(chat: chat, count: wanted, call: call, page: { found, shown in page(header(title: found, shown: shown, wanted: wanted, partial: true)) }) {
+            switch collect(chat: resolved.id, count: wanted, call: call, page: { found, shown in page(header(title: found, shown: shown, wanted: wanted, partial: true)) }) {
             case let .failed(outcome):
                 return outcome
             case let .read(read):
@@ -307,10 +332,11 @@ public enum TelegramFastPath {
         var seen = Set<Int>()
         var before: Int?
         var title = chat
+        var chatId: String?
         var actions = 0
         var complete = false
         while actions < 4, collected.count < maximumMessages {
-            var params: [String: Any] = ["chat": chat, "limit": 100]
+            var params: [String: Any] = ["chat": chatId ?? chat, "limit": 100]
             if let before {
                 params["before"] = before
             } else {
@@ -323,13 +349,11 @@ public enum TelegramFastPath {
                 }
                 break
             }
-            if actions == 1 {
-                let resolved = (object["chat"] as? [String: Any])?["title"] as? String ?? ""
-                guard resembles(resolved, chat) else {
-                    return .declined("Telegram found a chat with another title")
-                }
-                title = resolved
+            guard let resolved = ReadChat(object["chat"], matching: chatId ?? chat) else {
+                return .declined("Telegram returned a different chat")
             }
+            title = resolved.title
+            chatId = resolved.id
             let fresh = messages.filter { message in
                 guard let id = (message["id"] as? NSNumber)?.intValue else { return false }
                 return seen.insert(id).inserted
@@ -375,9 +399,8 @@ public enum TelegramFastPath {
             guard !results.isEmpty else {
                 return .declined("nothing found")
             }
-            let found = (results.first?["chat"] as? [String: Any])?["title"] as? String ?? chat
-            guard resembles(found, chat) else {
-                return .declined("Telegram found a chat with another title")
+            guard let found = searchTitle(results, matching: chat) else {
+                return .declined("Telegram returned a different chat")
             }
             let timestamps = Timestamps(timeZone: timeZone, withDay: true)
             let lines = results.map { line($0, time: timestamps.time(timestamps.date($0))) }
@@ -404,7 +427,7 @@ public enum TelegramFastPath {
         }
         let found = skeleton(title)
         let wanted = skeleton(request)
-        return !found.isEmpty && !wanted.isEmpty && (found.contains(wanted) || wanted.contains(found))
+        return !found.isEmpty && !wanted.isEmpty && found.contains(wanted)
     }
 
     static func skeleton(_ text: String) -> String {
@@ -439,6 +462,14 @@ public enum TelegramFastPath {
         }
     }
 
+    private static func searchTitle(_ results: [[String: Any]], matching reference: String) -> String? {
+        guard let chat = ReadChat(results.first?["chat"], matching: reference),
+              results.dropFirst().allSatisfy({ ReadChat($0["chat"], matching: chat.id) != nil }) else {
+            return nil
+        }
+        return chat.title
+    }
+
     static func search(query: String, chat: String?, call: Call, timeZone: TimeZone) -> TelegramFastPathOutcome {
         var params: [String: Any] = ["query": query, "limit": 20]
         if let chat {
@@ -449,16 +480,20 @@ public enum TelegramFastPath {
             return failed(message, actions: 1)
         case let .success(data):
             let results = (json(data) as? [String: Any])?["results"] as? [[String: Any]] ?? []
-            let scope = chat.map { " in “\(escape($0))”" } ?? ""
             guard !results.isEmpty else {
                 return .declined("the search found nothing")
             }
+            let title = chat.flatMap { searchTitle(results, matching: $0) }
+            if chat != nil, title == nil {
+                return .declined("Telegram returned a different chat")
+            }
+            let scope = title.map { " in “\(escape($0))”" } ?? ""
             let timestamps = Timestamps(timeZone: timeZone, withDay: true)
             let lines = results.map { result -> String in
                 let where_ = chat == nil ? ((result["chat"] as? [String: Any])?["title"] as? String).map { "\(escape($0)) › " } ?? "" : ""
                 return where_ + line(result, time: timestamps.time(timestamps.date(result)))
             }
-            let note = "The user searched their messages for “\(query)”\(chat.map { " in “\($0)”" } ?? ""); Dictator showed \(results.count) results straight from Telegram, without you."
+            let note = "The user searched their messages for “\(query)”\(title.map { " in “\($0)”" } ?? ""); Dictator showed \(results.count) results straight from Telegram, without you."
             return .answered(TelegramFastReply(text: "**\(results.count) result\(results.count == 1 ? "" : "s") for “\(escape(query))”\(scope)**\n\n" + lines.joined(separator: "\n") + footer, note: note, actions: 1)) //TODOLANG
         }
     }
