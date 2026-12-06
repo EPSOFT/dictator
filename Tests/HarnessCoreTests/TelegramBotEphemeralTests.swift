@@ -115,6 +115,40 @@ final class TelegramBotEphemeralRulesTests: XCTestCase {
         XCTAssertFalse(command.prompt.contains("Team"))
     }
 
+    func testGroupCommandsKeepAHistoryPerGroupAndTopicApartFromTheDirectChat() {
+        let team = TelegramBotGroupCommand(kind: .ask, argument: "hi", chat: -1_001_234_567_890, title: "Team", ephemeral: 1, user: 42)
+        var topic = team
+        topic.thread = 12
+        var other = team
+        other.chat = -4567
+        let request = TelegramBotRunner.groupRequest(team)
+        let key = request.chat ?? ""
+        XCTAssertEqual(request.text, team.prompt)
+        XCTAssertFalse(request.temporary || request.fresh, "the group's history persists between commands")
+        XCTAssertEqual(TelegramBotRunner.groupRequest(team).chat, key, "the same group keeps one history")
+        XCTAssertNotEqual(key, TelegramBotRunner.chat, "group commands no longer share the direct chat's history")
+        XCTAssertNotEqual(TelegramBotRunner.groupRequest(topic).chat, key, "a forum topic has its own history")
+        XCTAssertNotEqual(TelegramBotRunner.groupRequest(other).chat, key)
+        for chat in [key, TelegramBotRunner.groupRequest(topic).chat ?? "", TelegramBotRunner.groupRequest(other).chat ?? ""] {
+            XCTAssertEqual(ClientServer.chatId(chat), chat, "the key is a chat id the client server takes")
+            XCTAssertEqual(chat.count, TelegramBotRunner.singleUseLength)
+            XCTAssertTrue(TelegramBotRunner.isGroupChat(chat))
+            XCTAssertTrue(TelegramBotRunner.isBotChat(chat), "deliveries from it go to the paired bot")
+            XCTAssertTrue(TelegramBotRunner.isOwnerSession(chat), "its approvals are asked in the paired bot like the direct chat's")
+            XCTAssertFalse(TelegramBotRunner.isSingleUse(chat), "it is never swept as a single-use session")
+            XCTAssertEqual(Automations.account(chat), TelegramBotRunner.chat, "lookups use the bot account")
+            XCTAssertTrue(ActiveCaller(session: chat, chat: chat, exact: true).ownsBotRequest(running: [chat, "1-2"]))
+            XCTAssertTrue(ActiveCaller(session: chat, chat: chat).ownsBotRequest(running: [chat]))
+            XCTAssertFalse(ActiveCaller(session: chat, chat: chat).ownsBotRequest(running: [chat, "1-2"]), "another running chat makes the caller unclear")
+        }
+        let single = TelegramBotRunner.singleUseChat()
+        XCTAssertFalse(TelegramBotRunner.isGroupChat(single))
+        XCTAssertFalse(TelegramBotRunner.isOwnerSession(single))
+        XCTAssertFalse(TelegramBotRunner.isOwnerSession(TelegramBotRunner.inlineChat))
+        XCTAssertTrue(TelegramBotRunner.isOwnerSession(TelegramBotRunner.chat))
+        XCTAssertFalse(TelegramBotRunner.isGroupChat("1-26828"))
+    }
+
     func testGroupCommandsAreEphemeralAndLocalizedInEveryLanguage() {
         let registrations = TelegramBotCommands.registrations
         XCTAssertEqual(registrations.map(\.language), [nil, "ru", "uk", "es", "it", "fa"])

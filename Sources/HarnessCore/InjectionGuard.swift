@@ -1945,7 +1945,7 @@ public final class InjectionGuard: @unchecked Sendable {
         let suffix = port == 443 || port == 80 || dns ? "" : ":\(port)"
         let reason = program.map { (InjectionGuard.isHermesProcess($0) ? CoreL10n.tr("injectionGuard.confirm.network.hermes") + "\n\n" : "") + CoreL10n.tr("injectionGuard.confirm.network.program", CoreL10n.argument(host), CoreL10n.argument(suffix), CoreL10n.argument($0)) } ?? (session == InjectionGuard.unattributed ? CoreL10n.tr(running.isEmpty ? "injectionGuard.confirm.network.detached" : "injectionGuard.confirm.network.recent", CoreL10n.argument(host), CoreL10n.argument(suffix)) : guest ? CoreL10n.tr("injectionGuard.confirm.network.guest", CoreL10n.argument(host), CoreL10n.argument(suffix)) : CoreL10n.tr("injectionGuard.confirm.network.description", CoreL10n.argument(host), CoreL10n.argument(suffix)))
         let attributed = process.map { $0.known && !$0.window.isEmpty && $0.window != InjectionGuard.ambiguousWindow && $0.window == window?.id } ?? false
-        let paired = session == TelegramBotRunner.chat && (attributed || (process?.window != InjectionGuard.ambiguousWindow && Set(running) == [session]))
+        let paired = TelegramBotRunner.isOwnerSession(session) && (attributed || (process?.window != InjectionGuard.ambiguousWindow && Set(running) == [session]))
         let approval = GuardApproval(kind: "network", key: host, title: CoreL10n.tr("injectionGuard.let.the.agent.s.computer.connect.to", CoreL10n.argument(host)), text: reason, session: shown, chat: shown, alone: true, botWebsite: paired, remembers: !taintedContext)
         if dns {
             let key = shown + "|" + host

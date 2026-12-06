@@ -43,7 +43,8 @@ public struct ActiveCaller: Equatable {
     }
 
     func ownsBotRequest(running: [String]) -> Bool {
-        return !ambiguous && chat == TelegramBotRunner.chat && session == chat && (exact || Set(running) == [TelegramBotRunner.chat])
+        guard !ambiguous, let chat, TelegramBotRunner.isOwnerSession(chat), session == chat else { return false }
+        return exact || Set(running) == [chat]
     }
 }
 

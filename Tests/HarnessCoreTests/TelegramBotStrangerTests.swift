@@ -418,7 +418,7 @@ final class TelegramBotStrangerTests: XCTestCase {
     }
 
     func testAnUnpairBeforeAGroupCommandReachesTheAgentCancelsItThere() {
-        unpairInsideAsk(EphemeralUpdates.command(1, text: "/ask summarize"), expecting: TelegramBotRunner.chat, script: true)
+        unpairInsideAsk(EphemeralUpdates.command(1, text: "/ask summarize"), expecting: TelegramBotRunner.groupChat(-1_001_234_567_890, thread: nil), script: true)
     }
 
     func testAnUnpairBeforeAnInlineQuestionReachesTheAgentCancelsItThere() {

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 public protocol TelegramBotSecrets {
@@ -81,8 +82,25 @@ public final class TelegramBotRunner {
         return key.count == singleUseLength && key.hasPrefix(singleUsePrefix) && key.dropFirst().allSatisfy(\.isNumber)
     }
 
+    public static let groupPrefix = "-26828"
+
+    public static func groupChat(_ chat: Int64, thread: Int64?) -> String {
+        let digest = SHA256.hash(data: Data("\(chat):\(thread ?? 0)".utf8))
+        let number = digest.prefix(8).reduce(UInt64(0)) { $0 << 8 | UInt64($1) } % 1_000_000_000_000
+        let digits = String(number)
+        return groupPrefix + String(repeating: "0", count: singleUseLength - groupPrefix.count - digits.count) + digits
+    }
+
+    public static func isGroupChat(_ key: String) -> Bool {
+        return key.count == singleUseLength && key.hasPrefix(groupPrefix) && key.dropFirst().allSatisfy(\.isNumber)
+    }
+
     public static func isBotChat(_ key: String) -> Bool {
-        return chats.contains(key) || isSingleUse(key)
+        return chats.contains(key) || isSingleUse(key) || isGroupChat(key)
+    }
+
+    public static func isOwnerSession(_ key: String) -> Bool {
+        return key == chat || isGroupChat(key)
     }
     public static let title = CoreL10n.tr("telegramBot.title")
     public static let pollTimeout = 25
@@ -1009,7 +1027,7 @@ public final class TelegramBotRunner {
             case let .group(command, target):
                 guard let message = placeholders[index] else { continue }
                 turns.async { [weak self] in
-                    self?.runSingle(TelegramBotRequest(text: command.prompt), own: command.argument, surface: .ephemeral(api, chat: command.chat, receiver: target.userId, message: message), owner: target, api: api, generation: current, subject: "/\(command.kind.rawValue)", answer: (command, message))
+                    self?.runSingle(TelegramBotRunner.groupRequest(command), own: command.argument, surface: .ephemeral(api, chat: command.chat, receiver: target.userId, message: message), owner: target, api: api, generation: current, subject: "/\(command.kind.rawValue)", answer: (command, message))
                 }
             case let .inline(query):
                 answerInline(query, api: api)
@@ -1440,6 +1458,12 @@ extension TelegramBotRunner {
             self.condition.unlock()
             self.notify()
         }
+    }
+
+    static func groupRequest(_ command: TelegramBotGroupCommand) -> TelegramBotRequest {
+        var request = TelegramBotRequest(text: command.prompt)
+        request.chat = TelegramBotRunner.groupChat(command.chat, thread: command.thread)
+        return request
     }
 
     static func inlineRequest(_ chosen: TelegramBotChosenResult) -> TelegramBotRequest {
