@@ -602,7 +602,7 @@
 "telegram.tool.current_screen.title" = "Current screen";
 "telegram.tool.current_screen.subtitle" = "What is open in Telegram";
 "telegram.tool.read_messages.title" = "Read messages";
-"telegram.tool.read_messages.subtitle" = "Messages of a chat, including older ones";
+"telegram.tool.read_messages.subtitle" = "Read chat history by date, message type or sender";
 "telegram.tool.get_messages.title" = "Get messages";
 "telegram.tool.get_messages.subtitle" = "Specific messages by id";
 "telegram.tool.message_context.title" = "Message context";
@@ -616,7 +616,7 @@
 "telegram.tool.resolve_link.title" = "Open links";
 "telegram.tool.resolve_link.subtitle" = "Resolve t.me links to chats and messages";
 "telegram.tool.search_messages.title" = "Search messages";
-"telegram.tool.search_messages.subtitle" = "Find messages across chats";
+"telegram.tool.search_messages.subtitle" = "Find messages by words, date, type or sender";
 "telegram.tool.list_topics.title" = "Forum topics";
 "telegram.tool.list_topics.subtitle" = "Topics of forum groups";
 "telegram.tool.translate.title" = "Translate";

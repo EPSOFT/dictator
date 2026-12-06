@@ -21,6 +21,12 @@ final class EngineEnvironment: LocalAgentEnvironment {
     }
 
     var titleFallback: [String: LocalAgentChat] = [:]
+    var titledChats: [LocalAgentChat] = []
+
+    func chatCandidates(_ reference: String) -> [LocalAgentChat] {
+        if let chat = resolveChat(reference) { return [chat] }
+        return AgentChatTitleMatch.candidates(reference, among: titledChats)
+    }
 
     func resolveChat(_ reference: String) -> LocalAgentChat? {
         let name = reference.hasPrefix("@") ? String(reference.dropFirst()).lowercased() : reference
@@ -317,11 +323,12 @@ final class EngineEnvironment: LocalAgentEnvironment {
 
     var searchFilters: [LocalAgentSearchFilter] = []
     var searchScopes: [String] = []
+    var searchHits: [LocalAgentPost] = []
 
     func searchMessages(_ query: String, in chat: LocalAgentChat?, filter: LocalAgentSearchFilter, limit: Int) -> [(chat: LocalAgentChat, message: LocalAgentMessage)] {
         searchFilters.append(filter)
         searchScopes.append(chat?.id ?? "all")
-        return []
+        return searchHits
     }
 
     var exportDirectory: URL?
@@ -1096,6 +1103,96 @@ final class LocalAgentEngineActionTests: LocalAgentTestCase {
     override func setUp() {
         environment = EngineEnvironment()
         dispatcher = LocalAgentActionDispatcher(environment: environment, permissions: { LocalAgentPermissions(fullAccess: false) })
+    }
+
+    func testAmbiguousChatListsOnlyPermittedCandidatesAndReadsNothing() throws {
+        environment.titledChats = [.user, .group, .secret, .service, .channel].enumerated().map { index, kind in
+            LocalAgentChat(id: String(index + 20), title: "Friends", kind: kind, username: nil, unread: nil)
+        }
+        var permissions = LocalAgentPermissions(fullAccess: true)
+        permissions.blockedChats = ["24"]
+        let result = dispatcher.perform(action: "read_messages", params: ["chat": "Friends"], permissions: permissions)
+        let error = try XCTUnwrap(result.failureValue)
+        let json = try XCTUnwrap(error.text.components(separatedBy: "Candidates: ").last?.data(using: .utf8))
+        let candidates = try XCTUnwrap(JSONSerialization.jsonObject(with: json) as? [[String: String]])
+        XCTAssertEqual(candidates, [["title": "Friends", "id": "20", "type": "user"], ["title": "Friends", "id": "21", "type": "group"]])
+        XCTAssertTrue(environment.calls.isEmpty)
+        permissions.fullAccess = false
+        permissions.actions["read_messages"] = .allow
+        permissions.actions["search_chats"] = .confirm
+        let guarded = dispatcher.perform(action: "read_messages", params: ["chat": "Friends"], permissions: permissions)
+        XCTAssertEqual(guarded.failureValue, .invalid("Ambiguous chat. Ask for the chat id or use search_chats."))
+    }
+
+    func testChatScopedToolsEchoTheSameResolvedIdentity() throws {
+        for (tool, extra): (String, [String: Any]) in [
+            ("read_messages", [:]), ("chat_info", [:]), ("message_context", ["message_id": 5]),
+            ("get_messages", ["message_ids": [5]]), ("search_messages", ["query": "unmatched"])
+        ] {
+            let params = extra.merging(["chat": "@team"]) { first, _ in first }
+            let value = try XCTUnwrap(dispatcher.perform(action: tool, params: params).get() as? [String: Any])
+            let resolved = try XCTUnwrap(value["chat"] as? [String: Any], tool)
+            XCTAssertEqual(resolved["id"] as? String, "-100", tool)
+            XCTAssertEqual(resolved["title"] as? String, "Team", tool)
+            XCTAssertEqual(resolved["type"] as? String, "group", tool)
+        }
+    }
+
+    func testScopedSearchRejectsHitsFromAnotherChat() throws {
+        environment.searchHits = [(environment.channel, try XCTUnwrap(environment.stored.first))]
+        let params: [String: Any] = ["chat": "@team", "query": "message"]
+        XCTAssertNotNil(dispatcher.perform(action: "search_messages", params: params).failureValue)
+    }
+
+    func testPublicChatIdentityKeepsTheContactNamePrivate() {
+        XCTAssertEqual(environment.alice.everyoneJSON["title"] as? String, "@alice")
+        XCTAssertEqual(environment.group.everyoneJSON["title"] as? String, "Team")
+    }
+
+    func testFilteredHistoryUsesRangeTypeAndSenderBeforeLimit() throws {
+        let base: Int32 = 1_790_812_800
+        environment.history = (1 ... 240).map { id in
+            var details = LocalAgentMessageDetails()
+            details.authorId = id % 2 == 0 ? 9 : 5
+            details.types = id % 5 == 0 ? [.photo] : [.voice]
+            return LocalAgentMessage(id: Int32(id), date: base + Int32(id), from: "same name", outgoing: id % 2 == 0, text: "", details: details)
+        }
+        func ids(_ tool: String, _ extra: [String: Any]) throws -> [Int] {
+            var params: [String: Any] = ["chat": "@team", "types": ["photo"], "from": "others", "limit": 2, "since": "2026-10-01", "until": "2026-10-01T00:01:05Z"]
+            params.merge(extra) { _, new in new }
+            let value = try XCTUnwrap(dispatcher.perform(action: tool, params: params).get() as? [String: Any])
+            let items = try XCTUnwrap(value[tool == "read_messages" ? "messages" : "results"] as? [[String: Any]])
+            return items.compactMap { $0["id"] as? Int }
+        }
+        XCTAssertEqual(try ids("read_messages", [:]), [45, 55])
+        XCTAssertEqual(try ids("read_messages", ["from": "me"]), [50, 60])
+        XCTAssertEqual(try ids("read_messages", ["from": "@alice", "oldest": true]), [5, 15])
+        XCTAssertEqual(try ids("read_messages", ["types": ["photo", "voice"], "since": "2026-10-01T00:01:03Z"]), [63])
+        XCTAssertEqual(try ids("search_messages", [:]), [55, 45])
+        let window = try XCTUnwrap(dispatcher.perform(action: "search_messages", params: ["chat": "@team", "since": "2026-10-01T00:03:58Z", "until": "2026-10-01T00:04:00Z"]).get() as? [String: Any])
+        XCTAssertEqual((window["results"] as? [[String: Any]])?.compactMap { $0["id"] as? Int }, [239, 238])
+        XCTAssertEqual(try ids("read_messages", ["types": ["voice", "photo"], "since": "2026-10-01T00:01:03.5Z", "until": "2026-10-01T00:01:05.5Z"]), [65])
+        let now = Date(timeIntervalSince1970: Double(base))
+        XCTAssertEqual(LocalAgentActionDispatcher.filterDate("24h", now: now), now.addingTimeInterval(-86400))
+        XCTAssertEqual(LocalAgentActionDispatcher.filterDate("7d", now: now), now.addingTimeInterval(-604800))
+        for invalid: [String: Any] in [["types": ["unknown"]], ["types": []], ["since": "-1d"], ["until": "yesterday"], ["since": "2026-02-30"], ["since": "2026-01-01 junk"], ["since": "1d", "until": "7d"]] {
+            XCTAssertNotNil(dispatcher.perform(action: "read_messages", params: invalid.merging(["chat": "@team"]) { first, _ in first }).failureValue)
+        }
+    }
+
+    func testNarrowHistoryFilterStopsAtTheScanCapAndCanResume() throws {
+        environment.history = (1 ... 504).map { id in
+            LocalAgentMessage(id: Int32(id), date: Int32(id), from: "A", outgoing: id == 4, text: "message")
+        }
+        var params: [String: Any] = ["chat": "@team", "limit": 1, "from": "me"]
+        let first = try XCTUnwrap(dispatcher.perform(action: "read_messages", params: params).get() as? [String: Any])
+        XCTAssertEqual((first["messages"] as? [[String: Any]])?.count, 0)
+        XCTAssertEqual(first["scan_limit_reached"] as? Bool, true)
+        XCTAssertEqual(first["next_before"] as? Int, 5)
+        XCTAssertEqual(environment.calls.count, 5)
+        params["before"] = first["next_before"]
+        let second = try XCTUnwrap(dispatcher.perform(action: "read_messages", params: params).get() as? [String: Any])
+        XCTAssertEqual((second["messages"] as? [[String: Any]])?.first?["id"] as? Int, 4)
     }
 
     func testCatalogLoadsEveryTool() {

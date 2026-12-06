@@ -32,11 +32,13 @@ public struct LocalAgentChat: Equatable {
         return kind == .secret || kind == .service
     }
 
+    var identity: [String: String] {
+        ["id": id, "title": title, "type": kind.rawValue]
+    }
+
     public var everyoneJSON: [String: Any] {
         var object: [String: Any] = ["id": id, "type": kind.rawValue]
-        if kind == .group || kind == .channel {
-            object["title"] = title
-        }
+        object["title"] = kind == .group || kind == .channel ? title : (username.map { "@" + $0 } ?? id)
         if let username {
             object["username"] = "@" + username
         }
@@ -44,7 +46,7 @@ public struct LocalAgentChat: Equatable {
     }
 
     public var json: [String: Any] {
-        var object: [String: Any] = ["id": id, "title": title, "type": kind.rawValue]
+        var object: [String: Any] = identity
         if let unread {
             object["unread"] = Int(unread)
         }
@@ -90,6 +92,8 @@ public struct LocalAgentMessageDetails: Equatable {
     public var sending: Bool
     public var fromId: Int64?
     public var authorUsername: String?
+    var authorId: Int64?
+    var types: Set<LocalAgentContentType> = []
     public var viaBot = false
 
     public init(replyTo: Int32? = nil, forwardedFrom: String? = nil, reactions: String? = nil, views: Int? = nil, buttons: [[String]] = [], poll: [String] = [], hasMedia: Bool = false, sending: Bool = false) {
@@ -320,7 +324,30 @@ public enum LocalAgentMessageType: String, CaseIterable {
     case pinned
 }
 
+enum LocalAgentContentType: String, CaseIterable {
+    case text, photo, video, voice, audio, file, link, sticker, poll
+
+    var searchType: LocalAgentMessageType? {
+        switch self {
+        case .audio: return .music
+        case .text, .sticker: return nil
+        default: return LocalAgentMessageType(rawValue: rawValue)
+        }
+    }
+}
+
 public struct LocalAgentSearchFilter: Equatable {
+    var types: Set<LocalAgentContentType> = []
+    var outgoing: Bool?
+
+    func matches(_ message: LocalAgentMessage) -> Bool {
+        if let since, message.date < since { return false }
+        if let until, message.date >= until { return false }
+        if let outgoing, message.outgoing != outgoing { return false }
+        if let from, message.details.authorId.map(String.init) != from.id { return false }
+        return types.isEmpty || !types.isDisjoint(with: message.details.types)
+    }
+
     public var from: LocalAgentChat?
     public var type: LocalAgentMessageType?
     public var since: Int32?

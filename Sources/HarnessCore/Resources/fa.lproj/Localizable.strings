@@ -593,7 +593,7 @@
 "telegram.tool.current_screen.title" = "صفحهٔ فعلی";
 "telegram.tool.current_screen.subtitle" = "آنچه در Telegram باز است";
 "telegram.tool.read_messages.title" = "خواندن پیام‌ها";
-"telegram.tool.read_messages.subtitle" = "پیام‌های گفتگو، از جمله قدیمی‌ها";
+"telegram.tool.read_messages.subtitle" = "خواندن تاریخچهٔ گفتگو بر اساس تاریخ، نوع پیام یا فرستنده";
 "telegram.tool.get_messages.title" = "دریافت پیام‌ها";
 "telegram.tool.get_messages.subtitle" = "پیام‌های مشخص با شناسه";
 "telegram.tool.message_context.title" = "بافت پیام";
@@ -607,7 +607,7 @@
 "telegram.tool.resolve_link.title" = "باز کردن پیوندها";
 "telegram.tool.resolve_link.subtitle" = "یافتن گفتگو و پیام از پیوندهای t.me";
 "telegram.tool.search_messages.title" = "جستجوی پیام‌ها";
-"telegram.tool.search_messages.subtitle" = "یافتن پیام در گفتگوها";
+"telegram.tool.search_messages.subtitle" = "جست‌وجوی پیام‌ها بر اساس واژه، تاریخ، نوع یا فرستنده";
 "telegram.tool.list_topics.title" = "موضوع‌های انجمن";
 "telegram.tool.list_topics.subtitle" = "موضوع‌های گروه‌های انجمنی";
 "telegram.tool.translate.title" = "ترجمه";

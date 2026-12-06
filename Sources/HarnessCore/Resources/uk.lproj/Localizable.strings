@@ -593,7 +593,7 @@
 "telegram.tool.current_screen.title" = "Поточний екран";
 "telegram.tool.current_screen.subtitle" = "Що відкрито в Telegram";
 "telegram.tool.read_messages.title" = "Читати повідомлення";
-"telegram.tool.read_messages.subtitle" = "Повідомлення чату, зокрема давні";
+"telegram.tool.read_messages.subtitle" = "Читати історію чату за датою, типом повідомлення або відправником";
 "telegram.tool.get_messages.title" = "Отримати повідомлення";
 "telegram.tool.get_messages.subtitle" = "Вказані повідомлення за ID";
 "telegram.tool.message_context.title" = "Контекст повідомлення";
@@ -607,7 +607,7 @@
 "telegram.tool.resolve_link.title" = "Відкрити посилання";
 "telegram.tool.resolve_link.subtitle" = "Знайти чати й повідомлення за посиланнями t.me";
 "telegram.tool.search_messages.title" = "Пошук повідомлень";
-"telegram.tool.search_messages.subtitle" = "Знайти повідомлення в усіх чатах";
+"telegram.tool.search_messages.subtitle" = "Шукати повідомлення за словами, датою, типом або відправником";
 "telegram.tool.list_topics.title" = "Теми форумів";
 "telegram.tool.list_topics.subtitle" = "Теми в групах-форумах";
 "telegram.tool.translate.title" = "Перекласти";

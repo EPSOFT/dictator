@@ -8,28 +8,48 @@ final class AgentChatTitleMatchTests: LocalAgentTestCase {
 
     func testLookalikeLatinFindsTheCyrillicTitle() {
         let chats = [chat("1", "Работа"), chat("2", "СНИКЕРС"), chat("3", "Snickers fans")]
-        XCTAssertEqual(AgentChatTitleMatch.best("CHUKEPC", among: chats)?.id, "2")
-        XCTAssertEqual(AgentChatTitleMatch.best("сникерс", among: chats)?.id, "2")
-        XCTAssertEqual(AgentChatTitleMatch.best("работа", among: chats)?.id, "1")
+        XCTAssertEqual(AgentChatTitleMatch.candidates("CHUKEPC", among: chats).map(\.id), ["2"])
+        XCTAssertEqual(AgentChatTitleMatch.candidates("сникерс", among: chats).map(\.id), ["2"])
+        XCTAssertEqual(AgentChatTitleMatch.candidates("работа", among: chats).map(\.id), ["1"])
     }
 
     func testCaseAccentsAndPunctuationDontMatter() {
         let chats = [chat("1", "Café — Team!"), chat("2", "Bedolaga Social Club")]
-        XCTAssertEqual(AgentChatTitleMatch.best("cafe team", among: chats)?.id, "1")
-        XCTAssertEqual(AgentChatTitleMatch.best("bedolaga", among: chats)?.id, "2")
+        XCTAssertEqual(AgentChatTitleMatch.candidates("cafe team", among: chats).map(\.id), ["1"])
+        XCTAssertEqual(AgentChatTitleMatch.candidates("bedolaga", among: chats).map(\.id), ["2"])
     }
 
     func testAPartialNameOnlyMatchesWhenItPointsAtOneChat() {
         let chats = [chat("1", "Design team"), chat("2", "Design review"), chat("3", "Zoomer News")]
-        XCTAssertNil(AgentChatTitleMatch.best("design", among: chats))
-        XCTAssertEqual(AgentChatTitleMatch.best("design rev", among: chats)?.id, "2")
-        XCTAssertEqual(AgentChatTitleMatch.best("zoomer", among: chats)?.id, "3")
-        XCTAssertNil(AgentChatTitleMatch.best("zo", among: chats), "two letters are too few to guess from")
+        XCTAssertEqual(AgentChatTitleMatch.candidates("design", among: chats).map(\.id), ["1", "2"])
+        XCTAssertEqual(AgentChatTitleMatch.candidates("design rev", among: chats).map(\.id), ["2"])
+        XCTAssertEqual(AgentChatTitleMatch.candidates("zoomer", among: chats).map(\.id), ["3"])
+        XCTAssertTrue(AgentChatTitleMatch.candidates("zo", among: chats).isEmpty, "two letters are too few to guess from")
     }
 
-    func testTheMostRecentExactTitleWins() {
+    func testDuplicateExactTitlesRequireAnId() {
         let chats = [chat("9", "Family"), chat("4", "family")]
-        XCTAssertEqual(AgentChatTitleMatch.best("FAMILY", among: chats)?.id, "9")
+        XCTAssertEqual(AgentChatTitleMatch.candidates("FAMILY", among: chats).map(\.id), ["9", "4"])
+    }
+
+    func testExactAndPartialTitlesBeatLookalikesInEitherOrder() {
+        let latin = chat("1", "COCHA")
+        let russian = chat("2", "СОСНА")
+        let longer = chat("3", "COCHA Club")
+        for chats in [[russian, latin], [latin, russian]] {
+            XCTAssertEqual(AgentChatTitleMatch.candidates("сосна", among: chats), [russian])
+            XCTAssertEqual(AgentChatTitleMatch.candidates("cocha", among: chats), [latin])
+            XCTAssertEqual(AgentChatTitleMatch.candidates("СOСHA", among: chats + [latin]), chats)
+        }
+        XCTAssertEqual(AgentChatTitleMatch.candidates("COCH", among: [russian, longer]), [longer])
+        XCTAssertEqual(AgentChatTitleMatch.candidates("   café   клуб ", among: [chat("4", "Cafe КЛУБ")]).map(\.id), ["4"])
+        XCTAssertTrue(AgentChatTitleMatch.candidates("Weekend in Rome", among: [chat("5", "Tennis group")]).isEmpty)
+    }
+
+    func testTiedPrefixAndContainsKeepEveryCandidateAtTheWinningStep() {
+        let chats = [chat("1", "Weekend in Rome"), chat("2", "Weekend in Oslo"), chat("3", "My Weekend in Lima")]
+        XCTAssertEqual(AgentChatTitleMatch.candidates("weekend", among: chats), Array(chats.prefix(2)))
+        XCTAssertEqual(AgentChatTitleMatch.candidates("end in", among: chats), chats)
     }
 
     func testAFailedUsernameIsNotAskedAgainForTenMinutes() {

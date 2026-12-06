@@ -61,6 +61,37 @@ extension TelegramAgentEnvironment {
         return onMain { Optional(make()) }
     }
 
+    static func contentTypes(_ message: Message) -> Set<LocalAgentContentType> {
+        var types = Set<LocalAgentContentType>()
+        let hasText = !message.text.isEmpty || message.attributes.contains { $0 is RichTextMessageAttribute }
+        if hasText && message.media.allSatisfy({ $0 is TelegramMediaWebpage }) {
+            types.insert(.text)
+        }
+        if message.tags.contains(.webPage) || message.media.contains(where: { $0 is TelegramMediaWebpage }) {
+            types.insert(.link)
+        }
+        for media in message.media {
+            if media is TelegramMediaImage {
+                types.insert(.photo)
+            } else if media is TelegramMediaPoll {
+                types.insert(.poll)
+            } else if let file = media as? TelegramMediaFile {
+                if file.isSticker || file.isAnimatedSticker || file.isVideoSticker {
+                    types.insert(.sticker)
+                } else if file.isVoice {
+                    types.insert(.voice)
+                } else if file.isVideo || file.isInstantVideo {
+                    types.insert(.video)
+                } else if file.isMusic || file.mimeType.hasPrefix("audio/") {
+                    types.insert(.audio)
+                } else {
+                    types.insert(.file)
+                }
+            }
+        }
+        return types
+    }
+
     static func details(_ message: Message) -> LocalAgentMessageDetails {
         var details = LocalAgentMessageDetails()
         details.sending = message.id.namespace != Namespaces.Message.Cloud
@@ -68,6 +99,8 @@ extension TelegramAgentEnvironment {
             details.fromId = author.id.toInt64()
         }
         details.authorUsername = message.author?.addressName
+        details.authorId = message.author?.id.toInt64()
+        details.types = contentTypes(message)
         for attribute in message.attributes {
             if let reply = attribute as? ReplyMessageAttribute, reply.messageId.peerId == message.id.peerId {
                 details.replyTo = reply.messageId.id

@@ -62,7 +62,7 @@ extension LocalAgentActionDispatcher {
         return .success(result)
     }
 
-    func searchFilter(_ params: [String: Any], permissions: LocalAgentPermissions) -> Result<LocalAgentSearchFilter, LocalAgentActionError> {
+    func searchFilter(_ params: [String: Any], permissions: LocalAgentPermissions, messageFilters: Bool = false, now: Date = Date()) -> Result<LocalAgentSearchFilter, LocalAgentActionError> {
         var filter = LocalAgentSearchFilter()
         if let raw = LocalAgentActionDispatcher.string(params["type"]) {
             guard let type = LocalAgentMessageType(rawValue: raw.lowercased()) else {
@@ -70,13 +70,29 @@ extension LocalAgentActionDispatcher {
             }
             filter.type = type
         }
-        for (key, keyPath) in [("since", \LocalAgentSearchFilter.since), ("until", \LocalAgentSearchFilter.until)] where params[key] != nil {
-            guard let instant = LocalAgentActionDispatcher.instant(params[key]) else {
-                return .failure(.invalid("\(key) must be an ISO 8601 date or a unix time"))
+        if messageFilters, let value = params["types"] {
+            guard let names = value as? [String], !names.isEmpty, names.allSatisfy({ LocalAgentContentType(rawValue: $0) != nil }) else {
+                return .failure(.invalid("types must be a non-empty list of " + LocalAgentContentType.allCases.map(\.rawValue).joined(separator: ", ")))
             }
-            filter[keyPath: keyPath] = LocalAgentActionDispatcher.unixTime(instant)
+            filter.types = Set(names.compactMap(LocalAgentContentType.init(rawValue:)))
+        }
+        for (key, keyPath) in [("since", \LocalAgentSearchFilter.since), ("until", \LocalAgentSearchFilter.until)] where params[key] != nil {
+            let date = messageFilters ? Self.filterDate(params[key], now: now) : Self.instant(params[key])
+            guard let instant = date else {
+                let formats = messageFilters ? "an ISO 8601 date, datetime, unix time or duration such as 24h or 7d" : "an ISO 8601 date or a unix time"
+                return .failure(.invalid("\(key) must be \(formats)"))
+            }
+            let boundary = messageFilters ? Date(timeIntervalSince1970: instant.timeIntervalSince1970.rounded(.up)) : instant
+            filter[keyPath: keyPath] = Self.unixTime(boundary)
+        }
+        if messageFilters, let since = filter.since, let until = filter.until, since >= until {
+            return .failure(.invalid("since must be earlier than until"))
         }
         filter.tag = LocalAgentActionDispatcher.string(params["tag"])
+        if messageFilters, let from = LocalAgentActionDispatcher.string(params["from"])?.lowercased(), ["me", "others"].contains(from) {
+            filter.outgoing = from == "me"
+            return .success(filter)
+        }
         if params["from"] != nil {
             switch chat(params, key: "from", permissions: permissions) {
             case let .success(person):
@@ -228,7 +244,19 @@ extension LocalAgentActionDispatcher {
         if reference.contains("/"), let link = LocalAgentActionDispatcher.parseLink(reference) {
             return linkChat(link, permissions: permissions)
         }
-        guard reference.count <= 128, let chat = environment.resolveChat(reference) else {
+        guard reference.count <= 128 else { return .failure(.chatNotFound(reference)) }
+        let matches = environment.chatCandidates(reference)
+        if matches.count > 1 {
+            let visible = matches.filter { !$0.isNeverAvailable && !permissions.isBlocked($0) && ($0.kind != .saved || permissions.savedMessages == .allow) }
+            guard !visible.isEmpty else { return .failure(.chatNotFound(reference)) }
+            guard permissions.rule(for: "search_chats") == .allow else {
+                return .failure(.invalid("Ambiguous chat. Ask for the chat id or use search_chats."))
+            }
+            let candidates = visible.map(\.identity)
+            let data = try? JSONSerialization.data(withJSONObject: candidates)
+            return .failure(.invalid("ambiguous_chat: Ask which chat the user means and retry with its id. Candidates: " + (data.flatMap { String(data: $0, encoding: .utf8) } ?? "[]")))
+        }
+        guard let chat = matches.first else {
             return .failure(.chatNotFound(reference))
         }
         if chat.isNeverAvailable {
@@ -284,6 +312,33 @@ extension LocalAgentActionDispatcher {
             return unixTime(next)
         }
         return instant(value).map { unixTime($0) }
+    }
+
+    static func filterDate(_ value: Any?, now: Date) -> Date? {
+        guard let text = string(value) else { return instant(value) }
+        guard text.utf8.count <= 64 else { return nil }
+        if let unit = text.last, unit == "h" || unit == "d" {
+            let digits = text.dropLast()
+            guard !digits.isEmpty, digits.allSatisfy({ $0.isASCII && $0.isNumber }), let n = UInt32(digits) else { return nil }
+            return now.addingTimeInterval(-Double(n) * (unit == "h" ? 3600 : 86400))
+        }
+        if let seconds = Int(text) { return Date(timeIntervalSince1970: TimeInterval(seconds)) }
+        let pattern = #"^[0-9]{4}-[0-9]{2}-[0-9]{2}(T([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\.[0-9]+)?)?(Z|[+-]([01][0-9]|2[0-3]):?[0-5][0-9])?)?$"#
+        guard text.range(of: pattern, options: .regularExpression) != nil else { return nil }
+        let day = String(text.prefix(10))
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withFullDate]
+        guard let date = formatter.date(from: day), formatter.string(from: date) == day else { return nil }
+        if text == day { return date }
+        var time = String(text.dropFirst(11))
+        let zone = time.firstIndex(where: { "Z+-".contains($0) }).map { index in
+            let suffix = String(time[index...])
+            time.removeSubrange(index...)
+            return suffix
+        } ?? "Z"
+        if time.count == 5 { time += ":00" }
+        formatter.formatOptions = time.contains(".") ? [.withInternetDateTime, .withFractionalSeconds] : [.withInternetDateTime]
+        return formatter.date(from: day + "T" + time + zone)
     }
 
     static func instant(_ value: Any?) -> Date? {

@@ -197,7 +197,9 @@ extension LocalAgentActionDispatcher {
         case "chat_info":
             return chat(params, permissions: permissions).flatMap { chat in
                 self.confirmIfNeeded(rule, self.request(L.chatsActions.seeDetails(chat.title))).map {
-                    self.environment.chatInfo(chat)
+                    var details = self.environment.chatInfo(chat)
+                    details["chat"] = chat.identity
+                    return details
                 }
             }
         case "open_chat":

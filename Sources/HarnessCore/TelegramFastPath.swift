@@ -624,11 +624,7 @@ public enum TelegramFastPath {
     }
 
     static func chatName(_ raw: String?) -> String? {
-        var name = clean(raw)
-        for suffix in [" chat", " group", " channel"] where name.lowercased().hasSuffix(suffix) && name.count > suffix.count + 1 {
-            name = String(name.dropLast(suffix.count)).trimmingCharacters(in: .whitespaces)
-        }
-        name = clean(name)
+        let name = clean(raw)
         guard !name.isEmpty, name.count <= maximumChatName, !hasSecondClause(name), !name.contains(":"), !name.contains("?"), !selfNames.contains(name.lowercased()), !isOnlyFunctionWords(name) else {
             return nil
         }
@@ -674,7 +670,7 @@ public enum TelegramFastPath {
     static let fetch = #"(?:please\s+)?(?:(?:can|could)\s+you\s+)?(?:(?:(?:give|show|get|read|fetch|list|display|pull)(?:\s+me)?|send\s+me)\s+)?(?:the\s+)?"#
 
     static let lastMessagesPatterns: [NSRegularExpression] = [
-        regex(fetch + #"(?:(\d{1,3})\s+)?(?:last|latest|recent|newest)\s+(?:(\d{1,3})\s+)?(messages?|msgs?)\s+(?:in|from|of|at)\s+(?:the\s+)?(?:chat\s+|group\s+|channel\s+)?(.+)"#)
+        regex(fetch + #"(?:(\d{1,3})\s+)?(?:last|latest|recent|newest)\s+(?:(\d{1,3})\s+)?(messages?|msgs?)\s+(?:in|from|of|at)\s+(?:(?:the\s+)?(?:chat|group|channel)\s+(?=["“«']))?(.+)"#)
     ]
 
     static let unreadPatterns: [NSRegularExpression] = [
@@ -693,8 +689,8 @@ public enum TelegramFastPath {
     ]
 
     static let scopedSearchPatterns: [(NSRegularExpression, Bool)] = [
-        (regex(#"(?:search|find|look\s+for)\s+(?:messages\s+)?(?:about\s+|for\s+|with\s+)?["“«'](.+?)["”»']\s+in\s+(?:the\s+)?(?:chat\s+|group\s+|channel\s+)?(.+)"#), true),
-        (regex(#"search\s+in\s+(?:the\s+)?(?:chat\s+|group\s+|channel\s+)?(.+?)\s+for\s+(.+)"#), false)
+        (regex(#"(?:search|find|look\s+for)\s+(?:messages\s+)?(?:about\s+|for\s+|with\s+)?["“«'](.+?)["”»']\s+in\s+(?:(?:the\s+)?(?:chat|group|channel)\s+(?=["“«']))?(.+)"#), true),
+        (regex(#"search\s+in\s+(?:(?:the\s+)?(?:chat|group|channel)\s+(?=["“«']))?(.+?)\s+for\s+(.+)"#), false)
     ]
 
     static let globalSearchPatterns: [NSRegularExpression] = [

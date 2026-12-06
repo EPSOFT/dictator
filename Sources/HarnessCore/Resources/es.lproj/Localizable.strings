@@ -593,7 +593,7 @@
 "telegram.tool.current_screen.title" = "Pantalla actual";
 "telegram.tool.current_screen.subtitle" = "Qué está abierto en Telegram";
 "telegram.tool.read_messages.title" = "Leer mensajes";
-"telegram.tool.read_messages.subtitle" = "Mensajes de un chat, incluidos los antiguos";
+"telegram.tool.read_messages.subtitle" = "Leer el historial por fecha, tipo de mensaje o remitente";
 "telegram.tool.get_messages.title" = "Obtener mensajes";
 "telegram.tool.get_messages.subtitle" = "Mensajes concretos por ID";
 "telegram.tool.message_context.title" = "Contexto del mensaje";
@@ -607,7 +607,7 @@
 "telegram.tool.resolve_link.title" = "Abrir enlaces";
 "telegram.tool.resolve_link.subtitle" = "Resolver enlaces t.me a chats y mensajes";
 "telegram.tool.search_messages.title" = "Buscar mensajes";
-"telegram.tool.search_messages.subtitle" = "Encontrar mensajes en todos los chats";
+"telegram.tool.search_messages.subtitle" = "Buscar mensajes por palabras, fecha, tipo o remitente";
 "telegram.tool.list_topics.title" = "Temas de foro";
 "telegram.tool.list_topics.subtitle" = "Temas de grupos con foro";
 "telegram.tool.translate.title" = "Traducir";

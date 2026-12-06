@@ -4,7 +4,7 @@ import XCTest
 final class TelegramFastPathTests: XCTestCase {
     func testClearTelegramReadRequestsAreRecognized() {
         XCTAssertEqual(TelegramFastPath.intent("give me last 100 messages from Work"), .lastMessages(chat: "Work", count: 100))
-        XCTAssertEqual(TelegramFastPath.intent("Last 100 messages in Work chat"), .lastMessages(chat: "Work", count: 100))
+        XCTAssertEqual(TelegramFastPath.intent("Last 100 messages in Work chat"), .lastMessages(chat: "Work chat", count: 100))
         XCTAssertEqual(TelegramFastPath.intent("show me the latest 30 messages in @durov"), .lastMessages(chat: "@durov", count: 30))
         XCTAssertEqual(TelegramFastPath.intent("last messages from \"Family\"?"), .lastMessages(chat: "Family", count: 20))
         XCTAssertEqual(TelegramFastPath.intent("Can you show me 50 last messages in Saved Messages"), .lastMessages(chat: "Saved Messages", count: 50))
@@ -21,6 +21,14 @@ final class TelegramFastPathTests: XCTestCase {
         XCTAssertEqual(TelegramFastPath.intent("send me the last 5 messages from Work"), .lastMessages(chat: "Work", count: 5))
         XCTAssertEqual(TelegramFastPath.intent("show the last message from Saved Messages"), .lastMessages(chat: "Saved Messages", count: 1), "the chat's name doesn't make it plural")
         XCTAssertEqual(TelegramFastPath.intent("search my messages for flights from Berlin"), .search(query: "flights from Berlin", chat: nil))
+    }
+
+    func testChatNamesReachTheResolverWithTheirFullTitle() {
+        for name in ["The Office", "Weekend group", "Group Therapy", "Tennis channel"] {
+            XCTAssertEqual(TelegramFastPath.intent("last 5 messages in " + name), .lastMessages(chat: name, count: 5))
+            XCTAssertEqual(TelegramFastPath.intent("search in " + name + " for maple"), .search(query: "maple", chat: name))
+            XCTAssertEqual(TelegramFastPath.intent("last 5 messages in the group «" + name + "»"), .lastMessages(chat: name, count: 5))
+        }
     }
 
     func testAnythingMoreThanAPlainReadGoesToTheAgent() {

@@ -593,7 +593,7 @@
 "telegram.tool.current_screen.title" = "Текущий экран";
 "telegram.tool.current_screen.subtitle" = "Что открыто в Telegram";
 "telegram.tool.read_messages.title" = "Читать сообщения";
-"telegram.tool.read_messages.subtitle" = "Сообщения чата, включая старые";
+"telegram.tool.read_messages.subtitle" = "Читать историю чата по дате, типу сообщения или отправителю";
 "telegram.tool.get_messages.title" = "Получить сообщения";
 "telegram.tool.get_messages.subtitle" = "Указанные сообщения по ID";
 "telegram.tool.message_context.title" = "Контекст сообщения";
@@ -607,7 +607,7 @@
 "telegram.tool.resolve_link.title" = "Открыть ссылки";
 "telegram.tool.resolve_link.subtitle" = "Найти чаты и сообщения по ссылкам t.me";
 "telegram.tool.search_messages.title" = "Поиск сообщений";
-"telegram.tool.search_messages.subtitle" = "Найти сообщения во всех чатах";
+"telegram.tool.search_messages.subtitle" = "Искать сообщения по словам, дате, типу или отправителю";
 "telegram.tool.list_topics.title" = "Темы форумов";
 "telegram.tool.list_topics.subtitle" = "Темы в группах-форумах";
 "telegram.tool.translate.title" = "Перевести";

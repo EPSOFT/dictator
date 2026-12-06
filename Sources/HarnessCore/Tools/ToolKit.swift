@@ -287,7 +287,15 @@ public final class ToolRouter {
         if InjectionGuard.persistingTools[service]?.contains(tool) == true, reply.body["ok"] as? Bool == true {
             guardian.persistFinished(session, kind: service + "/" + tool)
         }
-        if effect.outside, reply.body["ok"] as? Bool == true {
+        if service == "telegram", let error = reply.body["error"] as? String, error.hasPrefix("ambiguous_chat:") {
+            if scoped {
+                reply = .fail("The public read could not identify the chat.")
+            } else {
+                guardian.noteOutside(session, privateData: true, text: error, because: "\(service)/\(tool)")
+                let fence = InjectionGuard.nonce()
+                reply = .fail("<data_\(fence)>\n\(InjectionGuard.defused(error))\n</data_\(fence)>")
+            }
+        } else if effect.outside, reply.body["ok"] as? Bool == true {
             guardian.noteOutside(session, privateData: effect.privateData, text: ToolRouter.text(reply.body["result"].map(InjectionGuard.withoutData)), because: "\(service)/\(tool)")
         } else if effect.privateData, reply.body["ok"] as? Bool == true {
             guardian.notePrivate(session, because: "\(service)/\(tool)")

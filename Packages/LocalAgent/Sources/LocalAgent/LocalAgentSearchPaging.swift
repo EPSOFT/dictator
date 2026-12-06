@@ -36,7 +36,7 @@ final class LocalAgentSearchCursor<Item, Key: Hashable, State> {
             guard items.count < scanLimit else {
                 return .scanLimit
             }
-            guard let batch = fetch(state, min(100, max(20, wanted - visible)), min(remaining, 20)) else {
+            guard let batch = fetch(state, min(scanLimit - items.count, 100, max(20, wanted - visible)), min(remaining, 20)) else {
                 return .failed
             }
             fetched = true
@@ -97,7 +97,12 @@ extension LocalAgentActionDispatcher {
     static let searchCursorLifetime: TimeInterval = 180
 
     static func searchCursorKey(_ query: String, in chat: LocalAgentChat?, filter: LocalAgentSearchFilter) -> String {
-        let parts: [String] = [query, chat?.id ?? "-", filter.from?.id ?? "-", filter.type?.rawValue ?? "-", filter.since.map { String($0) } ?? "-", filter.until.map { String($0) } ?? "-", filter.tag ?? "-"]
+        let types = filter.types.map(\.rawValue).sorted().joined(separator: ",")
+        let parts: [String] = [
+            query, chat?.id ?? "-", filter.from?.id ?? "-", filter.type?.rawValue ?? "-",
+            filter.since.map { String($0) } ?? "-", filter.until.map { String($0) } ?? "-",
+            filter.tag ?? "-", types, filter.outgoing.map { String($0) } ?? "-"
+        ]
         return parts.map { "\($0.count):\($0)" }.joined()
     }
 

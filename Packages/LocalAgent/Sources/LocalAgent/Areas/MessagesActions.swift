@@ -47,6 +47,10 @@ extension LocalAgentActionDispatcher {
                 var before = LocalAgentActionDispatcher.optionalInt(params["before"]).map { Int32(clamping: $0) }
                 let topic = LocalAgentActionDispatcher.optionalInt(params["topic"]).map { Int64($0) }
                 let after = LocalAgentActionDispatcher.optionalInt(params["after"]).map { Int32(clamping: $0) }
+                if ["since", "until", "types", "from"].contains(where: { params[$0] != nil }) {
+                    guard !everyone else { return .failure(.invalid("public reads cover recent messages only")) }
+                    return self.readFilteredMessages(params, in: chat, permissions: permissions, rule: rule, limit: limit, before: before, after: after, topic: topic, note: note)
+                }
                 if after != nil || params["oldest"] as? Bool == true {
                     return self.confirmIfNeeded(rule, self.request(L.messagesActions.readTheFirstMessagesIn(limit, chat.title))).flatMap {
                         guard let read = self.environment.page(in: chat, limit: limit, after: after, topic: topic) else {
@@ -151,7 +155,8 @@ extension LocalAgentActionDispatcher {
         case "search_messages":
             let deadline = Date().addingTimeInterval(LocalAgentActionDispatcher.searchActionBudget)
             let query = LocalAgentActionDispatcher.string(params["query"]) ?? ""
-            if query.isEmpty && params["type"] == nil && params["from"] == nil && params["tag"] == nil {
+            let scopedWindow = params["chat"] != nil && (params["since"] != nil || params["until"] != nil)
+            if query.isEmpty && !scopedWindow && params["type"] == nil && params["types"] == nil && params["from"] == nil && params["tag"] == nil {
                 return .failure(.invalid("query is required unless type, from or tag is given"))
             }
             let offset = LocalAgentActionDispatcher.optionalInt(params["offset"]) ?? 0
@@ -166,7 +171,7 @@ extension LocalAgentActionDispatcher {
                 params["tag"] != nil && chat.kind != .saved ? .failure(.invalid("tags exist only in Saved Messages; leave chat out or use me")) : .success(chat)
             }
             return scope.flatMap { picked in
-                self.searchFilter(params, permissions: permissions).flatMap { searched in
+                self.searchFilter(params, permissions: permissions, messageFilters: true).flatMap { searched in
                     let (scope, resolved) = LocalAgentActionDispatcher.chatSenderAsScope(picked, searched)
                     var filter = resolved
                     let window = LocalAgentActionDispatcher.timeWindow
@@ -195,14 +200,21 @@ extension LocalAgentActionDispatcher {
                             }
                             return !chat.isNeverAvailable && !permissions.isBlocked(chat)
                         }
-                        switch self.environment.foundMessages(query, in: scope, filter: filter, offset: offset, limit: limit, timeout: max(2, scanTime), visible: visible) {
+                        switch self.messageSearchPage(query, scope: scope, filter: filter, offset: offset, limit: limit, timeout: max(2, scanTime), visible: visible) {
                         case let .success(found):
                             page = found
                         case let .failure(error):
                             return .failure(error)
                         }
+                        let searchedChat = scope ?? filter.from
+                        if let searchedChat, page.results.contains(where: { $0.chat.id != searchedChat.id }) {
+                            return .failure(.failed("Telegram returned messages from a different chat. Retry with the chat id."))
+                        }
                         let found = Array(page.results.filter { visible($0.chat) }.prefix(limit))
                         var result: [String: Any] = ["note": note]
+                        if let searchedChat, visible(searchedChat) {
+                            result["chat"] = searchedChat.identity
+                        }
                         if leftOutSaved.seen {
                             result["saved_messages_note"] = LocalAgentActionDispatcher.savedMessagesSearchNote(permissions.savedMessages)
                         }

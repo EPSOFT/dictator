@@ -390,10 +390,20 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
     }
 
     func resolveChat(_ reference: String) -> LocalAgentChat? {
-        return visibleChat(resolveAnyChat(reference))
+        let matches = chatCandidates(reference)
+        return matches.count == 1 ? matches[0] : nil
     }
 
-    private func resolveAnyChat(_ reference: String) -> LocalAgentChat? {
+    func chatCandidates(_ reference: String) -> [LocalAgentChat] {
+        let isPhone = reference.hasPrefix("+") && reference.dropFirst().allSatisfy { $0.isNumber || $0 == " " || $0 == "-" }
+        if Self.savedAliases.contains(reference.lowercased()) || reference.hasPrefix("@") || isPhone || Int64(reference) != nil {
+            return visibleChat(resolveReference(reference)).map { [$0] } ?? []
+        }
+        let chats = recentChats(limit: 400) + archivedChats(limit: 100)
+        return AgentChatTitleMatch.candidates(reference, among: chats).compactMap(visibleChat)
+    }
+
+    private func resolveReference(_ reference: String) -> LocalAgentChat? {
         if TelegramAgentEnvironment.savedAliases.contains(reference.lowercased()) {
             return wait(context.account.postbox.transaction { $0.getPeer(self.context.peerId) }).flatMap { $0 }.map { chat(from: $0) }
         }
@@ -411,21 +421,12 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             })
             return peer.flatMap { $0 }.map { chat(from: $0) }
         }
-        let isUsername = reference.hasPrefix("@")
-        let titleMatch: () -> LocalAgentChat? = {
-            return AgentChatTitleMatch.best(reference, among: self.recentChats(limit: 400) + self.archivedChats(limit: 100))
+        guard reference.hasPrefix("@") else { return nil }
+        let name = String(reference.dropFirst())
+        guard name.count >= 4, name.allSatisfy({ ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" }) else {
+            return nil
         }
-        if !isUsername, let match = titleMatch() {
-            return match
-        }
-        let name = isUsername ? String(reference.dropFirst()) : reference
-        guard !name.isEmpty, name.count >= 4, name.allSatisfy({ ($0.isASCII && ($0.isLetter || $0.isNumber)) || $0 == "_" }), !TelegramAgentEnvironment.recentlyUnresolved(name) else {
-            return isUsername ? titleMatch() : nil
-        }
-        if let found = resolveUsername(name) {
-            return found
-        }
-        return isUsername ? titleMatch() : nil
+        return resolveUsername(name)
     }
 
     func resolveUsername(_ name: String) -> LocalAgentChat? {
@@ -607,10 +608,18 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
     }
 
     func foundMessages(_ query: String, in chat: LocalAgentChat?, filter: LocalAgentSearchFilter, offset: Int, limit: Int, timeout: TimeInterval, visible: @escaping (LocalAgentChat) -> Bool) -> Result<LocalAgentSearchPage, LocalAgentActionError> {
-        if filter.tag == nil, let problem = emptySearchProblem(query, in: chat, filter: filter) {
+        var engineFilter = filter
+        if filter.type == nil, filter.types.count == 1, let type = filter.types.first {
+            engineFilter.type = type.searchType
+        }
+        if query.isEmpty, chat == nil, filter.tag == nil, engineFilter.type == nil, filter.from == nil {
+            return .failure(.invalid("Provide search words or a chat for these filters."))
+        }
+        if engineFilter.tag == nil, let problem = emptySearchProblem(query, in: chat, filter: engineFilter) {
             return .failure(problem)
         }
-        guard let location = searchLocation(in: chat, filter: filter, query: query) else {
+        if let since = filter.since, since > Int32.min { engineFilter.since = since - 1 }
+        guard let location = searchLocation(in: chat, filter: engineFilter, query: query) else {
             return .failure(.chatNotFound(chat?.title ?? filter.from?.title ?? ""))
         }
         let key = LocalAgentActionDispatcher.searchCursorKey(query, in: chat, filter: filter)
@@ -620,6 +629,11 @@ final class TelegramAgentEnvironment: LocalAgentEnvironment {
             guard self.agentCanSee(message.id.peerId), let peer = message.peers[message.id.peerId] else {
                 return false
             }
+            if let chat, chat.id != String(peer.id.toInt64()) { return false }
+            if let outgoing = filter.outgoing, self.isOutgoing(message) != outgoing { return false }
+            if let since = filter.since, message.timestamp < since { return false }
+            if let until = filter.until, message.timestamp >= until { return false }
+            if !filter.types.isEmpty, filter.types.isDisjoint(with: Self.contentTypes(message)) { return false }
             return visible(self.chat(from: peer, unread: nil))
         }
         let messages = context.engine.messages
