@@ -382,6 +382,10 @@ final class GuestResolverTests: XCTestCase {
         XCTAssertFalse(script.contains("if [ -n \"$upstream\" ]; then"), "an empty route no longer skips resolv.conf for the whole boot")
         XCTAssertTrue(script.contains("mv -f /usr/local/bin/harness-resolver.new /usr/local/bin/harness-resolver"), "a running resolver never reads a script rewritten under it")
         let boot = try XCTUnwrap(HarnessPlugins.bootScript(internet: true, whisper: false))
+        XCTAssertTrue(boot.contains(HarnessPlugins.runtimeDirectoryScript), "the agent gets a private runtime folder before the gateway starts")
+        XCTAssertLessThan(try XCTUnwrap(boot.range(of: HarnessPlugins.runtimeDirectoryScript)).lowerBound, try XCTUnwrap(boot.range(of: HarnessPlugins.gatewayTimeoutScript)).lowerBound, "its drop-in is loaded by the daemon-reload that follows")
+        XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("install -d -m 700 -o hermes -g hermes \"/run/user/$uid\""))
+        XCTAssertTrue(HarnessPlugins.runtimeDirectoryScript.contains("Environment=XDG_RUNTIME_DIR=/run/user/%s"))
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("boot-\(UUID().uuidString).sh")
         defer { try? FileManager.default.removeItem(at: file) }
         try boot.write(to: file, atomically: true, encoding: .utf8)
