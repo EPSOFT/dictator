@@ -264,13 +264,17 @@ def register(ctx):
         }
     }
 
-    static func bootstrapLines(config: HarnessConfig) -> [String] {
+    static let historyMarkerLines = [
+        "fetch harness-context/history-marker.regex \"$HOME/.hermes/plugins/harness-context/history-marker.regex\"",
+        "fetch harness-context/history_markers.py \"$HOME/.hermes/plugins/harness-context/history_markers.py\"",
+        "python3 \"$HOME/.hermes/plugins/harness-context/history_markers.py\" \"$HOME/.hermes\" 2>&1 | /usr/local/bin/harness-log || echo 'history: transcript cleanup will retry at next boot' | /usr/local/bin/harness-log",
+    ]
+
+    static func bootstrapLines(config: HarnessConfig, runtime: Bool = false) -> [String] {
         let guardLines = [
             "mkdir -p \"$HOME/.hermes/plugins/harness-context\"",
             "fetch harness-context/plugin.yaml \"$HOME/.hermes/plugins/harness-context/plugin.yaml\"",
-            "fetch harness-context/history-marker.regex \"$HOME/.hermes/plugins/harness-context/history-marker.regex\"",
-            "fetch harness-context/history_markers.py \"$HOME/.hermes/plugins/harness-context/history_markers.py\"",
-            "python3 \"$HOME/.hermes/plugins/harness-context/history_markers.py\" \"$HOME/.hermes\" 2>&1 | /usr/local/bin/harness-log || echo 'history: transcript cleanup will retry at next boot' | /usr/local/bin/harness-log",
+        ] + (runtime ? historyMarkerLines : []) + [
             "fetch harness-context/__init__.py \"$HOME/.hermes/plugins/harness-context/__init__.py\"",
             "mkdir -p \"$HOME/.hermes/plugins/\(GuestGuardPlugin.name)\"",
             "fetch \(GuestGuardPlugin.name)/plugin.yaml \"$HOME/.hermes/plugins/\(GuestGuardPlugin.name)/plugin.yaml\"",

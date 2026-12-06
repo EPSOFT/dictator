@@ -308,7 +308,8 @@ final class PairingTests: XCTestCase {
             XCTAssertEqual(GuestScripts.compressionThresholdTokens(contextLength: window), trigger)
         }
         XCTAssertNil(GuestScripts.compressionThresholdTokens(contextLength: 131_073))
-        XCTAssertTrue(GuestScripts.bootstrap(config: .default, agentAPIKey: "").contains("compression.threshold_tokens null"))
+        XCTAssertFalse(GuestScripts.bootstrap(config: .default, agentAPIKey: "").contains("compression.threshold_tokens"), "the golden base bootstrap stays as published")
+        XCTAssertTrue(GuestScripts.bootstrap(config: .default, agentAPIKey: "", runtime: true).contains("compression.threshold_tokens null"), "a running agent clears a cap left from a smaller window")
         var config = HarnessConfig.default
         for (provider, window) in [("chatgpt", 272_000), ("openai", 200_000), ("custom-42", 32_768)] {
             config.provider = provider

@@ -435,7 +435,6 @@ if sys.platform.startswith("linux"):
             "hermes config set auxiliary.compression.context_length \(context)",
             "hermes config set compression.enabled true",
             "hermes config set compression.threshold 0.25",
-            "hermes config set compression.threshold_tokens \(compressionThresholdTokens(contextLength: context).map(String.init) ?? "null")",
             "hermes config set tools.tool_search.listing_max_tokens \(GuestScripts.toolListingTokens)",
             "hermes config set tools.tool_search.defer \(shellQuote("[" + deferredTools.joined(separator: ", ") + "]"))",
             "hermes config set tools.tool_search.threshold_pct \(GuestScripts.toolListingPercent)",
@@ -443,6 +442,10 @@ if sys.platform.startswith("linux"):
             "hermes config set platform_toolsets.api_server \"[\(toolsets)$extra]\" || hermes config set platform_toolsets.api_server \(shellQuote("[" + toolsets + "]"))",
             "hermes config set delegation.max_concurrent_children \(GuestScripts.parallelAgents) || true",
         ]
+        let thresholdCap = compressionThresholdTokens(contextLength: context)
+        if runtime || thresholdCap != nil, let index = lines.firstIndex(of: "hermes config set compression.threshold 0.25") {
+            lines.insert("hermes config set compression.threshold_tokens \(thresholdCap.map(String.init) ?? "null")", at: index + 1)
+        }
         if runtime {
             lines.insert("if grep -q '/hermes-gateway.service' /proc/self/cgroup 2>/dev/null && [ ! -r \(GuestAgentAccess.gatewayUnitPath) ]; then echo \"gateway: host-only agent API access hasn't been installed\" | /usr/local/bin/harness-log; exit 1; fi", at: 2)
         }
@@ -481,7 +484,7 @@ if sys.platform.startswith("linux"):
             "fetch SOUL.md \"$HOME/.hermes/SOUL.md\"",
             "fetch ASSISTANT.md \"$HOME/.harness/ASSISTANT.md\"",
             "if [ -f \(HarnessPlugins.desktopMarker) ]; then fetch DESKTOP.md \"$HOME/.harness/DESKTOP.md\" && echo 'Desktop installed: read ~/.harness/DESKTOP.md for desktop tasks.' >> \"$HOME/.hermes/SOUL.md\" || true; fi",
-            "for marker in \(HarnessPlugins.addonMarkers)/*; do [ -f \"$marker\" ] || continue; addon=${marker##*/}; fetch \"addon-$addon.md\" \"$HOME/.harness/addon-$addon.md\" && { echo; echo \"Installed add-on $addon (ready to use now; the same text is in ~/.harness/addon-$addon.md):\"; cat \"$HOME/.harness/addon-$addon.md\"; } >> \"$HOME/.hermes/SOUL.md\" || true; done",
+            runtime ? "for marker in \(HarnessPlugins.addonMarkers)/*; do [ -f \"$marker\" ] || continue; addon=${marker##*/}; fetch \"addon-$addon.md\" \"$HOME/.harness/addon-$addon.md\" && { echo; echo \"Installed add-on $addon (ready to use now; the same text is in ~/.harness/addon-$addon.md):\"; cat \"$HOME/.harness/addon-$addon.md\"; } >> \"$HOME/.hermes/SOUL.md\" || true; done" : "for marker in \(HarnessPlugins.addonMarkers)/*; do [ -f \"$marker\" ] || continue; addon=${marker##*/}; fetch \"addon-$addon.md\" \"$HOME/.harness/addon-$addon.md\" && echo \"Installed $addon: read ~/.harness/addon-$addon.md for this feature.\" >> \"$HOME/.hermes/SOUL.md\" || true; done",
             "fetch WIDGETS.md \"$HOME/.harness/WIDGETS.md\"",
             "fetch \(GuestMiniApps.fileName) \"$HOME/.harness/\(GuestMiniApps.fileName)\"",
             "fetch \(GuestAddons.fileName) \"$HOME/.harness/\(GuestAddons.fileName)\"",
@@ -494,7 +497,7 @@ if sys.platform.startswith("linux"):
             "fetch opencode.json \"$HOME/.config/opencode/opencode.json\"",
             "fetch PLUGINS.md \"$HOME/.harness/PLUGINS.md\""
         ])
-        lines.append(contentsOf: GuestWebPlugin.bootstrapLines(config: config))
+        lines.append(contentsOf: GuestWebPlugin.bootstrapLines(config: config, runtime: runtime))
         lines.append(contentsOf: mcp)
         if runtime {
             lines.append("if [ -r \(GuestAgentAccess.mcpConfigPath) ]; then . \(GuestAgentAccess.mcpConfigPath); fi")
