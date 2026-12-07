@@ -859,6 +859,15 @@ public final class BackgroundTasks {
         return tasks.first { BackgroundTasks.runKey($0) == key }?.callerSession ?? key
     }
 
+    public func delegatedByAutomaticRun(runKey key: String) -> Bool {
+        guard BackgroundTasks.isRunKey(key) else {
+            return false
+        }
+        condition.lock()
+        defer { condition.unlock() }
+        return tasks.first { BackgroundTasks.runKey($0) == key }?.delegatedBy?.contains(TaskToolHandler.automaticRun) == true
+    }
+
     public func delegatedAgent(runKey key: String) -> Int? {
         condition.lock()
         defer { condition.unlock() }

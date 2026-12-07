@@ -252,7 +252,17 @@ starts (a task, a file, a widget) is delivered to the right chat.
   posted only if the wake fails or stays silent. `unreported` keeps the report across restarts. Delegations have their
   own cap (`maxDelegations`) and depth limit (`maxDelegationDepth`).
 - The caller is identified from the calling session, not from what the model says; `from` is only a fallback.
-  Messages from other agents are framed as not coming from the user, and can't approve anything.
+  The asked agent sees who asks (`Your fellow agent "X" asks you:`, `The user's main assistant asks you:`), never
+  "the user". SOUL and `ASSISTANT.md` tell every agent that a teammate's request is a task within its role, so a
+  harmless question isn't refused for not coming from the user directly, and that no agent can approve anything for
+  the user.
+- Provenance follows the chain. A question that starts in a hook or automation run (`AppHooks.capsWrites`) is marked
+  "in an automatic run … which may pass on text written by someone other than the user", and so is every question
+  asked further down that chain (`TaskToolHandler.automaticKeys`) and every job delegated from it
+  (`BackgroundTasks.delegatedByAutomaticRun`). An agent asked that way answers but sends, changes, deletes, installs
+  or reveals nothing because it asked. Conversations started by incoming messages (hooks, watches) can't ask or
+  delegate at all (`InjectionGuard.othersAllowed`), and an asked agent inherits its asker's taint
+  (`InjectionGuard.inherit`), so its tools are gated as the asker's are.
 
 Live checks run against the real agent with `agent-harness eval --suite team`. Agents created from an evaluation
 chat are scratch agents: kept in memory only, hidden from Telegram, mapped to the read-only evaluation chat, and the

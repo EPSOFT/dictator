@@ -74,7 +74,11 @@ When the agent is stopped, they read the last saved count.
 
 Custom agents are named specialists with their own memory. Any agent can ask another (`ask_agent`), ask several in
 parallel (`ask_agents`), or hand one a whole job in the background (`delegate_to_agent`); the delegating agent gets a
-turn with the result. Missions keep long jobs with other people (hotel quotes, bookings, staff tasks) on record with
+turn with the result. An asked agent treats a teammate's request as work within its role, so a "director" agent can
+split a request you gave it between specialists. A teammate is never you, though: no agent can approve a send, a
+payment, a booking or a risky command on your behalf, those still ask you. Questions that start in a hook or an
+automation are marked as such all the way down the chain, and agents asked that way only answer and research.
+Missions keep long jobs with other people (hotel quotes, bookings, staff tasks) on record with
 contacts, offers and follow-ups that wake the agent, and every message to a contact waits for the user's approval
 unless they allow otherwise. Once a mission reaches 40 contacts, existing contacts can still be updated. An
 addition rejected at the limit leaves the saved mission and its update time alone. See CONTRIBUTING.md for

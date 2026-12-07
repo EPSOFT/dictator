@@ -76,6 +76,7 @@ final class TaskToolHandler: ToolHandler {
     private let lock = NSLock()
     private var chains: [String: [Int]] = [:]
     private var depths: [String: Int] = [:]
+    private var automaticKeys: Set<String> = []
     let calling: (String) -> ActiveCaller
 
     init(tasks: BackgroundTasks?, automations: Automations?, agents: CustomAgents?, missions: Missions? = nil, timers: ChatTimers? = nil, appHooks: AppHooks? = nil, groups: AgentGroups? = nil, account: @escaping (String) -> String?, callingSession: ((String) -> String?)? = nil, calling: ((String) -> ActiveCaller)? = nil) {
@@ -241,14 +242,17 @@ final class TaskToolHandler: ToolHandler {
         if agent == nil, !from.isEmpty {
             agent = agents?.find(from)
         }
+        let origin = session.map { tasks?.originSession($0) ?? $0 }
         lock.lock()
         var (chain, answering, floor) = TaskToolHandler.chain(of: session, agent: agent?.id, open: chains, depths: depths)
+        let inherited = [session, origin].contains { $0.map(automaticKeys.contains) ?? false }
         lock.unlock()
         if let agent, !chain.contains(agent.id) {
             chain.append(agent.id)
         }
-        let origin = session.map { tasks?.originSession($0) ?? $0 }
-        return Caller(session: session, agent: agent, chain: chain, automatic: origin.map(AppHooks.capsWrites) ?? false, sessionAgent: sessionAgent, called: called, answering: answering, depth: max(chain.count, floor), ambiguous: found.ambiguous)
+        let delegated = session.map { tasks?.delegatedByAutomaticRun(runKey: $0) ?? false } ?? false
+        let automatic = inherited || delegated || (origin.map(AppHooks.capsWrites) ?? false)
+        return Caller(session: session, agent: agent, chain: chain, automatic: automatic, sessionAgent: sessionAgent, called: called, answering: answering, depth: max(chain.count, floor), ambiguous: found.ambiguous)
     }
 
     static let automaticRun = " started by a hook or an automation, which may pass on text written by someone other than the user,"
@@ -314,6 +318,9 @@ final class TaskToolHandler: ToolHandler {
         if caller.depth > caller.chain.count {
             depths[key] = caller.depth + 1
         }
+        if caller.automatic {
+            automaticKeys.insert(key)
+        }
         lock.unlock()
         let progress = AgentAskProgress(tool: tool, agent: agent.name, title: count > 1 ? CoreL10n.tr("task.askAgents", count) : nil, prefixed: count > 1)
         progress.begin()
@@ -322,6 +329,7 @@ final class TaskToolHandler: ToolHandler {
             lock.lock()
             chains[key] = nil
             depths[key] = nil
+            automaticKeys.remove(key)
             lock.unlock()
         }
         return agents.ask(agent, message: message, from: caller.description, busy: busy, session: key, sender: caller.sessionAgent, callerChat: callerChat(caller), callerSession: caller.session, calledAt: caller.called, announces: caller.isKnown, onProgress: { progress.note($0) })
