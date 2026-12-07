@@ -1,6 +1,6 @@
 import AppKit
 import HarnessCore
-import NeuralActivityUI
+import NeuralActivityViews
 import Observation
 import TGUIKit
 

@@ -1,6 +1,6 @@
 import AppKit
 import HarnessCore
-import NeuralActivityUI
+import NeuralActivityViews
 import TGUIKit
 
 final class HomePageState {

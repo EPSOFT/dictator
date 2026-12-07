@@ -14,7 +14,7 @@ let package = Package(
     dependencies: [
         .package(name: "TGUIKit", path: "../../packages/TGUIKit"),
         .package(name: "ColorPalette", path: "../../packages/ColorPalette"),
-        .package(name: "NeuralActivityUI", path: "../../packages/NeuralActivityUI"),
+        .package(name: "NeuralActivityViews", path: "../../packages/NeuralActivityViews"),
         .package(name: "Loom", path: "../../packages/Loom"),
         .package(name: "LoomWidgets", path: "../../packages/LoomWidgets"),
         .package(name: "LoomCompilerXPC", path: "../../packages/LoomCompilerXPC"),
@@ -62,7 +62,7 @@ let package = Package(
                 "HarnessCore",
                 "DictatorSetup",
                 .product(name: "TGUIKit", package: "TGUIKit"),
-                .product(name: "NeuralActivityUI", package: "NeuralActivityUI"),
+                .product(name: "NeuralActivityViews", package: "NeuralActivityViews"),
                 .product(name: "ColorPalette", package: "ColorPalette")
             ],
             resources: [.process("Resources")]
