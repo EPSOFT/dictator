@@ -1039,14 +1039,15 @@ public final class ProxyServer {
         }
         upstream.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         let conversation = upstream.value(forHTTPHeaderField: "session_id")
-        if isCompletion, let conversation, chatGPTGiveUps.justGaveUp(conversation) {
-            journal.log("llm", "← ChatGPT gave up on this conversation \(Int(ChatGPTGiveUps.window))s ago or less; answered the repeat with the same error instead of waiting again")
+        let retryKey = isCompletion ? upstream.httpBody.map(LoopCuts.fingerprint) : nil
+        if let retryKey, chatGPTGiveUps.justGaveUp(retryKey) {
+            journal.log("llm", "← ChatGPT gave up on this request \(Int(ChatGPTGiveUps.window))s ago or less; answered the repeat with the same error instead of waiting again")
             ProxyServer.respondNotAnswering(writer)
             return
         }
         let started = Date()
-        if isCompletion, let translator = translating, let socketRequest, UpstreamFetcher.protocolClasses == nil, webSocketsEnabled(), !chatGPTSockets.isPaused {
-            if streamOverChatGPTSocket(base: base, token: token, request: socketRequest, writer: writer, translator: translator, started: started) {
+        if isCompletion, let translator = translating, let socketRequest, let retryKey, UpstreamFetcher.protocolClasses == nil, webSocketsEnabled(), !chatGPTSockets.isPaused {
+            if streamOverChatGPTSocket(base: base, token: token, request: socketRequest, retryKey: retryKey, writer: writer, translator: translator, started: started) {
                 if translator.looping {
                     loopCuts.record(loopFingerprint)
                 }
@@ -1067,7 +1068,7 @@ public final class ProxyServer {
             }
             guard attempt < ProxyServer.chatGPTAttempts, let previous = translating else {
                 journal.log("llm", "← ChatGPT sent nothing for \(Int(ProxyServer.chatGPTFirstByteTimeout))s, \(attempt) attempts; giving up")
-                conversation.map { chatGPTGiveUps.record($0) }
+                if let retryKey { chatGPTGiveUps.record(retryKey) }
                 ProxyServer.respondNotAnswering(writer)
                 return
             }
@@ -1082,7 +1083,7 @@ public final class ProxyServer {
         }
         if result.idled {
             journal.log("llm", "ChatGPT stopped sending for \(Int(ProxyServer.chatGPTIdleTimeout))s in the middle of an answer; ended it with an error")
-            conversation.map { chatGPTGiveUps.record($0) }
+            if let retryKey { chatGPTGiveUps.record(retryKey) }
         }
         if isCompletion, let reason = ProxyServer.dropsServiceTier(status: result.status, error: result.errorText), dropServiceTier() {
             journal.log("llm", "priority speed turned off until Dictator restarts: the ChatGPT plan answered \(result.status) (\(reason))")
@@ -1180,17 +1181,17 @@ final class ChatGPTGiveUps {
     private let lock = NSLock()
     private var stamps: [String: Date] = [:]
 
-    func record(_ conversation: String, now: Date = Date()) {
+    func record(_ requestKey: String, now: Date = Date()) {
         lock.lock()
         defer { lock.unlock() }
         stamps = stamps.filter { now.timeIntervalSince($0.value) < ChatGPTGiveUps.window }
-        stamps[conversation] = now
+        stamps[requestKey] = now
     }
 
-    func justGaveUp(_ conversation: String, now: Date = Date()) -> Bool {
+    func justGaveUp(_ requestKey: String, now: Date = Date()) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard let stamp = stamps[conversation] else {
+        guard let stamp = stamps[requestKey] else {
             return false
         }
         return now.timeIntervalSince(stamp) < ChatGPTGiveUps.window

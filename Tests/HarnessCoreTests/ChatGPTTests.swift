@@ -985,9 +985,9 @@ final class ChatGPTProxyTests: XCTestCase {
         XCTAssertLessThan(Date().timeIntervalSince(started), 0.3)
         StubProtocol.silentRequests = 0
         StubProtocol.requests = []
-        let other = exchange(request("{\"model\":\"gpt-6.1-sol\",\"stream\":true,\"messages\":[{\"role\":\"system\",\"content\":\"other chat\"},{\"role\":\"user\",\"content\":\"hi\"}]}"), serve: proxy.serve)
+        let other = exchange(request("{\"model\":\"gpt-6.1-sol\",\"stream\":true,\"messages\":[{\"role\":\"user\",\"content\":\"a different question\"}]}"), serve: proxy.serve)
         XCTAssertTrue(other.head.hasPrefix("HTTP/1.1 200"), other.head)
-        XCTAssertEqual(StubProtocol.requests.count, 1, "another conversation still asks ChatGPT")
+        XCTAssertEqual(StubProtocol.requests.count, 1, "a different request still asks ChatGPT even with the same prompt cache key")
     }
 
     func testUpstreamOverrideOnlyAcceptsLoopback() {

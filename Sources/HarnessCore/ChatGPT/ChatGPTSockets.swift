@@ -312,11 +312,11 @@ extension ProxyServer {
         case fallback
     }
 
-    func streamOverChatGPTSocket(base: String, token: String, request: [String: Any], writer: SocketWriter, translator: ResponsesStreamTranslator, started: Date) -> Bool {
+    func streamOverChatGPTSocket(base: String, token: String, request: [String: Any], retryKey: String, writer: SocketWriter, translator: ResponsesStreamTranslator, started: Date) -> Bool {
         guard let socket = chatGPTSockets.checkout(base: base, token: token) else {
             return false
         }
-        switch streamOverSocket(socket, request: request, writer: writer, translator: translator, started: started, firstEventTimeout: socket.served > 0 ? ChatGPTSockets.reusedFirstEventTimeout : ChatGPTSockets.firstEventTimeout) {
+        switch streamOverSocket(socket, request: request, retryKey: retryKey, writer: writer, translator: translator, started: started, firstEventTimeout: socket.served > 0 ? ChatGPTSockets.reusedFirstEventTimeout : ChatGPTSockets.firstEventTimeout) {
         case .answered:
             return true
         case .fallback:
@@ -325,7 +325,7 @@ extension ProxyServer {
             guard let fresh = chatGPTSockets.checkout(base: base, token: token, fresh: true) else {
                 return false
             }
-            switch streamOverSocket(fresh, request: request, writer: writer, translator: translator, started: started) {
+            switch streamOverSocket(fresh, request: request, retryKey: retryKey, writer: writer, translator: translator, started: started) {
             case .answered:
                 return true
             case .fallback:
@@ -337,7 +337,7 @@ extension ProxyServer {
         }
     }
 
-    func streamOverSocket(_ socket: ResponsesSocket, request: [String: Any], writer: SocketWriter, translator: ResponsesStreamTranslator, started: Date, firstEventTimeout: TimeInterval = ChatGPTSockets.firstEventTimeout) -> SocketOutcome {
+    func streamOverSocket(_ socket: ResponsesSocket, request: [String: Any], retryKey: String, writer: SocketWriter, translator: ResponsesStreamTranslator, started: Date, firstEventTimeout: TimeInterval = ChatGPTSockets.firstEventTimeout) -> SocketOutcome {
         var request = request
         request["stream"] = true
         var startedOutput = false
@@ -353,7 +353,6 @@ extension ProxyServer {
                 capped = true
             }
         }
-        let conversation = request["prompt_cache_key"] as? String
         switch streamed.end {
         case let .rejected(reason):
             chatGPTSockets.checkin(socket, reusable: false)
@@ -385,7 +384,7 @@ extension ProxyServer {
             return .answered
         case let .broken(reason):
             chatGPTSockets.checkin(socket, reusable: false)
-            conversation.map { chatGPTGiveUps.record($0) }
+            chatGPTGiveUps.record(retryKey)
             ProxyServer.emit(translator.finish(transportError: reason), writer: writer)
         case .failed:
             chatGPTSockets.checkin(socket, reusable: false)
