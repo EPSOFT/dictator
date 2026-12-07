@@ -74,7 +74,7 @@ enum ComputerSettingsPage {
     static func build(_ entries: inout SettingsEntries, _ controller: HarnessController, _ state: ComputerPageState, anchor: @escaping () -> NSView?, _ invalidate: @escaping () -> Void) {
         var menu = [
             SettingsMenuAction(title: L10n.tr("desktopView.restart.vm"), enabled: controller.isRunning, action: { controller.ensureRunning(restart: true) }),
-            SettingsMenuAction(title: controller.isProvisioned ? L10n.tr("computerPage.rebuild.vm") : L10n.tr("computerPage.set.up.vm"), enabled: !controller.isBusy && !controller.isRunning, action: { controller.provision() })
+            SettingsMenuAction(title: controller.isProvisioned ? L10n.tr("computerPage.rebuild.vm") : L10n.tr("computerPage.set.up.vm"), enabled: !controller.isBusy && !controller.isRunning, action: { controller.provision(thenStart: controller.paired) })
         ]
         if controller.isProvisioned {
             menu += [.separator, SettingsMenuAction(title: L10n.tr("computerPage.remove.vm"), enabled: !controller.isBusy && !controller.removingVM && controller.storageProgress == nil, destructive: true, action: { controller.removeVM() })]

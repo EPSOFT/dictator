@@ -1306,12 +1306,11 @@
 "homePage.let.an.ai.agent.set.up.and.check" = "Lascia che un agente IA configuri e controlli Dictator";
 "telegramActivityPage.bot.ignored" = "Ignorato dal bot";
 "telegramActivityPage.remote.control.bot" = "Bot di controllo remoto";
-"homePage.repair.reinstall" = "Ripara";
 "homePage.repair.restart" = "Riavvia";
 "harnessController.updating.the.agent" = "Aggiornamento dell'agente";
 "homePage.start.anyway" = "Avvia comunque";
 "homePage.start.anyway.title" = "Avviare l'agente senza reinstallarlo?";
-"homePage.start.anyway.text" = "Dictator ha fermato l'agente perché il suo programma è cambiato dopo aver letto messaggi di altri. Avvialo comunque solo se sei sicuro che nessuno l'abbia manomesso, ad esempio quando la reinstallazione non riesce.";
+"homePage.start.anyway.text" = "Dictator ha fermato l'agente perché il suo programma è cambiato dopo aver letto messaggi di altri. Avvialo comunque solo se sei sicuro che nessuno l'abbia manomesso, ad esempio quando la VM non si può ricreare.";
 "computerPage.saved.disks" = "Dischi salvati";
 "computerPage.put.back" = "Ripristina";
 "computerPage.remove.disk" = "Rimuovi";

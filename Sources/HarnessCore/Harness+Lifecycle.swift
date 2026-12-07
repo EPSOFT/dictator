@@ -120,6 +120,35 @@ extension Harness {
         }
     }
 
+    func saveProvisionedSnapshot(installed: [HarnessPlugin], pending: [String]) throws {
+        try Harness.replace(paths.baseDisk, with: paths.disk)
+        try? FileManager.default.removeItem(at: paths.plugins)
+        if !installed.isEmpty {
+            var store = PluginStore()
+            for plugin in installed {
+                store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: HarnessPlugins.signature(plugin))
+            }
+            try? store.save(to: paths.plugins)
+        }
+        try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion]).write(to: paths.imageInfo)
+        journal.log("provision", "done; base snapshot saved\(installed.isEmpty ? "" : " with \(ListFormatter.localizedString(byJoining: installed.map(\.name)))")\(pending.isEmpty ? "" : "; \(ListFormatter.localizedString(byJoining: pending)) install before the agent starts")")
+        liftGatewayBlockAfterRebuild(from: "the checked Debian image")
+    }
+
+    func liftGatewayBlockAfterRebuild(from source: String) {
+        let lifted = (try? changeConfig { config -> Bool in
+            guard config.gatewayBlocked else {
+                return false
+            }
+            config.gatewayBlocked = false
+            return true
+        }) ?? false
+        guard lifted else {
+            return
+        }
+        journal.log("guard", "the integrity block is lifted: the agent's computer was rebuilt from \(source) and saved as a clean snapshot, which doesn't have the changed Hermes install that raised the block")
+    }
+
     private func bootProvisioning(config: HarnessConfig, defaults: [HarnessPlugin], attempt: Int, completion: @escaping (Result<Void, Error>) -> Void) {
         var created: HarnessVirtualMachine?
         var watching: DispatchSourceTimer?
@@ -217,21 +246,11 @@ extension Harness {
                     result = .failure(HarnessFailure(message))
                 } else if let outcome, outcome.hasPrefix(GuestScripts.provisionSucceeded) {
                     do {
-                        try Harness.replace(self.paths.baseDisk, with: self.paths.disk)
-                        try? FileManager.default.removeItem(at: self.paths.plugins)
                         eventLock.lock()
                         let installed = defaults.filter { installedDefaults.contains($0.id) }
-                        eventLock.unlock()
-                        if !installed.isEmpty {
-                            var store = PluginStore()
-                            for plugin in installed {
-                                store.installed[plugin.id] = PluginStore.Record(version: plugin.version, installedAt: Date(), signature: HarnessPlugins.signature(plugin))
-                            }
-                            try? store.save(to: self.paths.plugins)
-                        }
-                        try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion]).write(to: self.paths.imageInfo)
                         let pending = defaults.filter { !installedDefaults.contains($0.id) }.map(\.name)
-                        self.journal.log("provision", "done; base snapshot saved\(installed.isEmpty ? "" : " with \(ListFormatter.localizedString(byJoining: installed.map(\.name)))")\(pending.isEmpty ? "" : "; \(ListFormatter.localizedString(byJoining: pending)) install before the agent starts")")
+                        eventLock.unlock()
+                        try self.saveProvisionedSnapshot(installed: installed, pending: pending)
                         result = .success(())
                     } catch {
                         result = .failure(error)
@@ -811,7 +830,7 @@ extension Harness {
                     self.watch(link)
                 } else if (try? self.loadConfig())?.gatewayBlocked == true {
                     try? Data(Harness.gatewayBlockedMarker.utf8).write(to: self.paths.runningMarker)
-                    journal.log("agent", "the agent's gateway stays off after the integrity check; the VM keeps its disk and keeps running so the agent can be reinstalled from Updates")
+                    journal.log("agent", "the agent's gateway stays off after the integrity check; the VM keeps its disk and keeps running; Rebuild VM starts it from a clean disk")
                     self.setPhase(.failed, CoreL10n.tr("agentUpdate.gateway.blocked"))
                 } else {
                     self.bootTimedOut(machine)

@@ -1306,12 +1306,11 @@
 "homePage.let.an.ai.agent.set.up.and.check" = "بگذارید یک عامل هوش مصنوعی Dictator را راه‌اندازی و بررسی کند";
 "telegramActivityPage.bot.ignored" = "ربات نادیده گرفت";
 "telegramActivityPage.remote.control.bot" = "ربات کنترل از راه دور";
-"homePage.repair.reinstall" = "تعمیر";
 "homePage.repair.restart" = "راه‌اندازی دوباره";
 "harnessController.updating.the.agent" = "در حال به‌روزرسانی عامل";
 "homePage.start.anyway" = "با این حال اجرا کن";
 "homePage.start.anyway.title" = "عامل بدون نصب دوباره اجرا شود؟";
-"homePage.start.anyway.text" = "Dictator عامل را متوقف کرد چون برنامه‌اش پس از خواندن پیام‌های دیگران تغییر کرد. فقط وقتی اجرا کنید که مطمئنید کسی آن را دستکاری نکرده، مثلاً وقتی نصب دوباره ممکن نیست.";
+"homePage.start.anyway.text" = "Dictator عامل را متوقف کرد چون برنامه‌اش پس از خواندن پیام‌های دیگران تغییر کرد. فقط وقتی اجرا کنید که مطمئنید کسی آن را دستکاری نکرده، مثلاً وقتی بازسازی ماشین مجازی ممکن نیست.";
 "computerPage.saved.disks" = "دیسک‌های ذخیره‌شده";
 "computerPage.put.back" = "بازگرداندن";
 "computerPage.remove.disk" = "حذف";

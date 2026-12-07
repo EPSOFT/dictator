@@ -2090,26 +2090,60 @@ struct AgentRepair {
     let run: () -> Void
 }
 
+enum BlockedAgentAction: Equatable {
+    case startAnyway
+    case rebuild
+}
+
 extension HarnessController {
     var agentRepair: AgentRepair? {
-        guard agentUpdateStep == nil, !isBusy, let harness else {
+        guard agentUpdateStep == nil, !isBusy, harness != nil else {
             return nil
         }
-        if (try? harness.loadConfig())?.gatewayBlocked == true, let release = latestAgent ?? harness.desiredAgent {
-            return AgentRepair(title: L10n.tr("homePage.repair.reinstall")) { [weak self] in
-                self?.runAgentUpdate(to: release, trigger: .user)
-            }
+        guard HarnessController.offersRestart(blocked: gatewayBlocked, phase: phase, provisioned: isProvisioned, hasModelKey: hasModelKey) else {
+            return nil
         }
-        if phase == .failed, isProvisioned, hasModelKey {
-            return AgentRepair(title: L10n.tr("homePage.repair.restart")) { [weak self] in
-                self?.ensureRunning(restart: true)
-            }
+        return AgentRepair(title: L10n.tr("homePage.repair.restart")) { [weak self] in
+            self?.ensureRunning(restart: true)
         }
-        return nil
     }
 
-    var canStartBlockedAgent: Bool {
-        return agentUpdateStep == nil && (try? harness?.loadConfig())?.gatewayBlocked == true
+    var gatewayBlocked: Bool {
+        return (try? harness?.loadConfig())?.gatewayBlocked == true
+    }
+
+    var blockedAgentActions: [BlockedAgentAction] {
+        return HarnessController.blockedAgentActions(blocked: gatewayBlocked, running: isRunning, updating: agentUpdateStep != nil)
+    }
+
+    nonisolated static func blockedAgentActions(blocked: Bool, running: Bool, updating: Bool) -> [BlockedAgentAction] {
+        guard blocked, running, !updating else {
+            return []
+        }
+        return [.startAnyway, .rebuild]
+    }
+
+    nonisolated static func offersRestart(blocked: Bool, phase: HarnessPhase, provisioned: Bool, hasModelKey: Bool) -> Bool {
+        return !blocked && phase == .failed && provisioned && hasModelKey
+    }
+
+    func rebuildBlockedAgent() {
+        guard let harness else { return }
+        let rebuild: () -> Void = { [weak self] in
+            guard let self else { return }
+            self.provision(thenStart: self.paired)
+        }
+        guard harness.isRunning else {
+            rebuild()
+            return
+        }
+        harness.journal.log("guard", "rebuilding the VM the integrity check blocked; its disk is kept aside")
+        bootRetry?.cancel()
+        bootRetry = nil
+        restartAfterStop = false
+        stopWaiters.append(rebuild)
+        harness.stop()
+        refresh()
     }
 
     func startBlockedAgent() {
@@ -2129,9 +2163,6 @@ extension HarnessController {
     }
 
     var agentUpdateAvailable: HermesRelease? {
-        if (try? harness?.loadConfig())?.gatewayBlocked == true, let release = latestAgent ?? harness?.desiredAgent {
-            return release
-        }
         guard let latest = latestAgent, let target = latest.version, let installed = agentInstall?.version, installed < target else {
             return nil
         }

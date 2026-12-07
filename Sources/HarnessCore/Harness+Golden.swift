@@ -89,7 +89,7 @@ extension Harness {
         }
     }
 
-    private func saveGoldenSnapshot(fingerprint: String) throws {
+    func saveGoldenSnapshot(fingerprint: String) throws {
         try PluginStore().save(to: paths.plugins)
         try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion, "goldenBase": fingerprint]).write(to: paths.imageInfo, options: .atomic)
         try Harness.replace(paths.baseDisk, with: paths.disk)
@@ -99,6 +99,7 @@ extension Harness {
         }
         setPhase(idlePhase)
         journal.log("golden", "personalized clean snapshot ready")
+        liftGatewayBlockAfterRebuild(from: "the verified prebuilt base")
     }
 
     func goldenBoot(disk: URL, script: String, network: Bool = false, seed: Bool = false, directory: URL? = nil, timeout: TimeInterval, completion: @escaping (Result<[String], Error>) -> Void) {

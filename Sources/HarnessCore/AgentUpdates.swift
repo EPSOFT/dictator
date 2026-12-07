@@ -379,16 +379,10 @@ public protocol AgentUpdateDriver: AnyObject {
     func smokeTurn() -> Result<Void, HarnessFailure>
     func pause(_ seconds: TimeInterval)
     func log(_ text: String)
-    func installReplaced()
-    var reinstallsSameVersion: Bool { get }
 }
 
 extension AgentUpdateDriver {
     public var localizedBlocker: String? { blocker }
-
-    public func installReplaced() {}
-
-    public var reinstallsSameVersion: Bool { false }
 }
 
 public final class AgentUpdater {
@@ -438,7 +432,7 @@ public final class AgentUpdater {
         guard let before = probe() else {
             return aborted(CoreL10n.message("agentUpdate.reason.dictator.couldn.t.read.the.installed.version"))
         }
-        if let installed = before.version, installed >= targetVersion, !(driver.reinstallsSameVersion && installed == targetVersion) {
+        if let installed = before.version, installed >= targetVersion {
             return .upToDate(installed.description)
         }
         guard driver.hasRoom() else {
@@ -514,7 +508,6 @@ public final class AgentUpdater {
                 return (CoreL10n.message("agentUpdate.reason.the.update.command.exit", code), !AgentUpdater.setupExits.contains(code))
             }
             _ = driver.run(HermesInstaller.logMarkCommand, timeout: 30)
-            driver.installReplaced()
             return nil
         }
         return (CoreL10n.message("agentUpdate.reason.the.update.command.which.didn.t.finish.in", Int(AgentUpdater.updateTimeout / 60)), false)

@@ -1445,6 +1445,7 @@
 "agentUpdate.the.vm.is.being.set.up" = "ВМ настраивается";
 "agentUpdate.a.plugin.is.being.installed" = "идёт установка плагина";
 "agentUpdate.start.the.agent.first" = "сначала запустите агента";
+"agentUpdate.the.integrity.check.keeps.the.agent.off" = "проверка целостности держит агента выключенным; вместо этого пересоздайте ВМ";
 "agentUpdate.the.vm.is.still.running" = "ВМ ещё работает";
 "agentUpdate.copying.the.vm.disk.failed" = "не удалось скопировать диск ВМ (%1$@)";
 "agentUpdate.an.agent.update.was.interrupted" = "Обновление агента прервано";
@@ -2181,7 +2182,7 @@
 "telegramBotSecurity.button" = "Нажатие кнопки посторонним";
 "telegramBotSecurity.inline" = "Инлайн-запрос от постороннего";
 "telegramBotSecurity.more" = "остальное от него в ближайшие %1$@ мин. не записывается";
-"agentUpdate.gateway.blocked" = "Агент выключен: его программа изменилась после чтения чужих сообщений. Переустановите его в «Обновлениях».";
+"agentUpdate.gateway.blocked" = "Агент выключен: его программа изменилась после чтения чужих сообщений. Пересоздайте ВМ, чтобы запустить его с чистого диска.";
 "clientServer.updating.the.agent" = "Dictator сейчас обновляет агента. Сообщение сохранено, ответ придёт сразу после обновления.";
 "diskCopies.this.copy.is.already.gone" = "этой копии диска уже нет";
 "diskCopies.an.agent.update.is.using.this.copy" = "эту копию сейчас использует обновление агента";

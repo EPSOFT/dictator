@@ -1445,6 +1445,7 @@
 "agentUpdate.the.vm.is.being.set.up" = "la MV se está configurando";
 "agentUpdate.a.plugin.is.being.installed" = "se está instalando un plugin";
 "agentUpdate.start.the.agent.first" = "inicia primero el agente";
+"agentUpdate.the.integrity.check.keeps.the.agent.off" = "la comprobación de integridad mantiene apagado el agente; reconstruye la MV en su lugar";
 "agentUpdate.the.vm.is.still.running" = "la MV sigue en marcha";
 "agentUpdate.copying.the.vm.disk.failed" = "no se pudo copiar el disco de la MV (%1$@)";
 "agentUpdate.an.agent.update.was.interrupted" = "Se interrumpió la actualización del agente";
@@ -2181,7 +2182,7 @@
 "telegramBotSecurity.button" = "Pulsación de botón de otra persona";
 "telegramBotSecurity.inline" = "Solicitud inline de otra persona";
 "telegramBotSecurity.more" = "lo demás en los próximos %1$@ minutos no se registra";
-"agentUpdate.gateway.blocked" = "El agente está apagado: su programa cambió después de leer mensajes de otros. Reinstálalo en Actualizaciones.";
+"agentUpdate.gateway.blocked" = "El agente está apagado: su programa cambió después de leer mensajes de otros. Reconstruye la MV para iniciarlo desde un disco limpio.";
 "clientServer.updating.the.agent" = "Dictator está actualizando el agente. Tu mensaje está guardado y se responderá en cuanto termine la actualización.";
 "diskCopies.this.copy.is.already.gone" = "esta copia del disco ya no existe";
 "diskCopies.an.agent.update.is.using.this.copy" = "una actualización del agente está usando esta copia";

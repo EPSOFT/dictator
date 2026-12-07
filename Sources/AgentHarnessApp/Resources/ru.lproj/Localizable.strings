@@ -1306,12 +1306,11 @@
 "homePage.let.an.ai.agent.set.up.and.check" = "ИИ-агент может настроить и проверить Dictator";
 "telegramActivityPage.bot.ignored" = "Бот проигнорировал";
 "telegramActivityPage.remote.control.bot" = "Бот удалённого управления";
-"homePage.repair.reinstall" = "Починить";
 "homePage.repair.restart" = "Перезапустить";
 "harnessController.updating.the.agent" = "Обновляю агента";
 "homePage.start.anyway" = "Запустить всё равно";
 "homePage.start.anyway.title" = "Запустить агента без переустановки?";
-"homePage.start.anyway.text" = "Dictator остановил агента, потому что его программа изменилась после чтения чужих сообщений. Запускайте так, только если уверены, что её никто не подменял, например когда переустановка не получается.";
+"homePage.start.anyway.text" = "Dictator остановил агента, потому что его программа изменилась после чтения чужих сообщений. Запускайте так, только если уверены, что её никто не подменял, например когда ВМ не получается пересоздать.";
 "computerPage.saved.disks" = "Сохранённые диски";
 "computerPage.put.back" = "Вернуть";
 "computerPage.remove.disk" = "Удалить";

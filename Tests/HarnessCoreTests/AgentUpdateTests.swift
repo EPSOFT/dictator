@@ -96,12 +96,6 @@ private final class FakeUpdateDriver: AgentUpdateDriver {
 
     func log(_ text: String) {
     }
-
-    func installReplaced() {
-        events.append("replaced")
-    }
-
-    var reinstallsSameVersion = false
 }
 
 final class AgentUpdateTests: XCTestCase {
@@ -196,19 +190,86 @@ final class AgentUpdateTests: XCTestCase {
         let outcome = AgentUpdater(driver: driver).run(target: release) { steps.append($0) }
         XCTAssertEqual(outcome, .updated(from: "v0.22.6", to: "v0.22.7"))
         XCTAssertEqual(steps, [.waitingForIdle, .restorePoint, .updating, .restarting, .checking])
-        XCTAssertEqual(driver.events, ["stop", "clone", "start", "network", "update", "mark", "replaced", "stop", "start", "smoke"], "a gateway blocked by the integrity check opens once the new install is in place, before the restart and the test reply")
+        XCTAssertEqual(driver.events, ["stop", "clone", "start", "network", "update", "mark", "stop", "start", "smoke"])
     }
 
-    func testABlockedAgentOnTheTargetVersionIsReinstalledInsteadOfCalledUpToDate() {
+    func testAnAgentOnTheTargetVersionIsUpToDate() {
         let driver = FakeUpdateDriver()
         driver.installed = "v0.22.7"
         XCTAssertEqual(AgentUpdater(driver: driver).run(target: release), .upToDate("v0.22.7"))
-        let blocked = FakeUpdateDriver()
-        blocked.installed = "v0.22.7"
-        blocked.reinstallsSameVersion = true
-        _ = AgentUpdater(driver: blocked).run(target: release)
-        XCTAssertTrue(blocked.events.contains("update"), "a gateway blocked by the integrity check needs the reinstall even when the version already matches")
-        XCTAssertTrue(blocked.events.contains("replaced"))
+        XCTAssertFalse(driver.events.contains("update"))
+    }
+
+    func testAnUpdateNeverLiftsAnIntegrityBlock() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-update-\(UUID().uuidString)/AgentHarness", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let paths = HarnessPaths(root: root)
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.update-block.\(getpid())"))
+        harness.handlesSignals = false
+        var config = HarnessConfig.default
+        config.gatewayBlocked = true
+        try config.save(to: paths.config)
+        try FileManager.default.createDirectory(at: paths.baseDisk.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(repeating: 1, count: 16).write(to: paths.baseDisk)
+        for phase in [HarnessPhase.stopped, .starting, .failed, .ready] {
+            harness.setPhase(phase)
+            XCTAssertEqual(harness.updateBlocker, Harness.integrityBlocker, "an update or Repair would reinstall inside the guest the integrity check blocked and trust its word that it worked (\(phase.rawValue))")
+            XCTAssertEqual(harness.localizedUpdateBlocker, CoreL10n.tr("agentUpdate.the.integrity.check.keeps.the.agent.off"))
+        }
+        var touched = false
+        let driver = HarnessUpdateDriver(harness: harness, stop: {
+            touched = true
+            return .success(())
+        }, start: {
+            touched = true
+            return .success(())
+        })
+        XCTAssertEqual(AgentUpdater(driver: driver).run(target: release), .aborted(Harness.integrityBlocker))
+        XCTAssertFalse(touched, "the blocked VM is neither stopped nor started for an update")
+        harness.recordAgentUpdate(release)
+        XCTAssertTrue(try harness.loadConfig().gatewayBlocked, "only a rebuild from a clean image or Start Anyway lifts the block")
+    }
+
+    func testRebuildingTheComputerLiftsTheIntegrityBlockTheOldVMRaised() throws {
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("agent-update-\(UUID().uuidString)/AgentHarness", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
+        let paths = HarnessPaths(root: root)
+        let harness = try Harness(paths: paths, secrets: SecretStore(service: "org.telegram.agent-harness.tests.rebuild-block.\(getpid())"))
+        harness.handlesSignals = false
+        try HarnessConfig.default.save(to: paths.config)
+        try FileManager.default.createDirectory(at: paths.vm, withIntermediateDirectories: true)
+        func lifts() throws -> Int {
+            harness.journal.flush()
+            return try String(contentsOf: paths.journal, encoding: .utf8).components(separatedBy: "[guard] the integrity block is lifted").count - 1
+        }
+
+        harness.handleGuestHealth(GuestGuardian.gatewayStaysOff + ": the Hermes install changed after the agent read others' messages")
+        XCTAssertTrue(try harness.loadConfig().gatewayBlocked, "the old guest's guardian raises the block")
+        harness.handleGuestHealth(GuestScripts.provisionSucceeded)
+        harness.setPhase(.stopped)
+        XCTAssertTrue(try harness.loadConfig().gatewayBlocked, "nothing the guest says and no stop lifts it")
+
+        try Data(repeating: 7, count: 4096).write(to: paths.disk)
+        try harness.saveProvisionedSnapshot(installed: [], pending: [])
+        XCTAssertFalse(try harness.loadConfig().gatewayBlocked, "Rebuild VM saved a clean snapshot from the checked Debian image, so Home offers Start instead of only Start anyway and Repair")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: paths.baseDisk.path))
+        XCTAssertEqual(try lifts(), 1, "the journal says why the block went away")
+        let log = try String(contentsOf: paths.journal, encoding: .utf8)
+        XCTAssertTrue(log.contains("rebuilt from the checked Debian image and saved as a clean snapshot"))
+
+        try Data(repeating: 8, count: 4096).write(to: paths.disk)
+        try harness.saveProvisionedSnapshot(installed: [], pending: [])
+        XCTAssertEqual(try lifts(), 1, "a rebuild without a block says nothing about one")
+
+        _ = try harness.changeConfig { config in
+            config.gatewayBlocked = true
+        }
+        try Data(repeating: 9, count: 4096).write(to: paths.disk)
+        try harness.saveGoldenSnapshot(fingerprint: String(repeating: "a", count: 64))
+        XCTAssertFalse(try harness.loadConfig().gatewayBlocked, "a setup from the verified prebuilt base starts clean too")
+        XCTAssertEqual(try lifts(), 2)
     }
 
     func testAFailedCheckPutsTheOldDiskBack() {

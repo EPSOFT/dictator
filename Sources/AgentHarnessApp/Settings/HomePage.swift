@@ -308,12 +308,9 @@ enum HomeSettingsPage {
         if controller.stopping || controller.agentUpdateStep != nil {
             return .group([.spinner, .text(controller.phaseTitle)])
         }
-        if controller.canStartBlockedAgent {
-            var buttons: [SettingsAccessory] = [.button(L10n.tr("homePage.start.anyway"), destructive: false, enabled: true, { controller.startBlockedAgent() })]
-            if let repair = controller.agentRepair {
-                buttons.append(.primary(repair.title, enabled: true, { repair.run() }))
-            }
-            return .group(buttons)
+        let blocked = controller.blockedAgentActions
+        if !blocked.isEmpty {
+            return .group(blocked.map { blockedAction($0, controller) })
         }
         if controller.isRunning && controller.phase != .provisioning && controller.phase != .installingPlugin {
             return .button(L10n.tr("computerPage.stop"), destructive: false, enabled: true, { controller.stop() })
@@ -322,6 +319,16 @@ enum HomeSettingsPage {
             return .primary(L10n.tr("dictationPage.set.up"), enabled: !controller.isBusy, { controller.provision(thenStart: true) })
         }
         return .primary(L10n.tr("desktopView.start"), enabled: controller.canStart, { controller.start() })
+    }
+
+    @MainActor
+    private static func blockedAction(_ action: BlockedAgentAction, _ controller: HarnessController) -> SettingsAccessory {
+        switch action {
+        case .startAnyway:
+            return .button(L10n.tr("homePage.start.anyway"), destructive: false, enabled: true, { controller.startBlockedAgent() })
+        case .rebuild:
+            return .primary(L10n.tr("computerPage.rebuild.vm"), enabled: true, { controller.rebuildBlockedAgent() })
+        }
     }
 
     @MainActor
@@ -612,10 +619,9 @@ enum HomeSettingsPage {
             .button(L10n.tr("computerPage.activity"), destructive: false, enabled: true, { open(.activity, nil) }),
             .button(L10n.tr("homePage.dismiss"), destructive: false, enabled: true, { SettingsDust.arm(); controller.dismissIncident(nil) })
         ]
-        if unresolved, controller.canStartBlockedAgent {
-            accessories.append(.button(L10n.tr("homePage.start.anyway"), destructive: false, enabled: true, { controller.startBlockedAgent() }))
-        }
-        if unresolved, let repair = controller.agentRepair {
+        let blocked = unresolved ? controller.blockedAgentActions : []
+        accessories += blocked.map { blockedAction($0, controller) }
+        if unresolved, blocked.isEmpty, let repair = controller.agentRepair {
             accessories.append(.primary(repair.title, enabled: true, { repair.run() }))
         }
         let count = controller.incidents.count

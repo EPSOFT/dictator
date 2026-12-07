@@ -3,6 +3,7 @@ import Foundation
 extension Harness {
     public static let restorePointLifetime: TimeInterval = 24 * 60 * 60
     public static let updateRoomBytes: Int64 = 2 * 1024 * 1024 * 1024
+    static let integrityBlocker = "the integrity check keeps the agent off; rebuild the VM instead"
 
     public var agentInstall: AgentInstall? {
         stateLock.lock()
@@ -23,14 +24,15 @@ extension Harness {
         guard paths.isProvisioned else {
             return "set up the VM first"
         }
+        if (try? loadConfig())?.gatewayBlocked == true {
+            return Harness.integrityBlocker
+        }
         switch phase {
         case .provisioning:
             return "the VM is being set up"
         case .installingPlugin:
             return "a plugin is being installed"
         case .ready:
-            return nil
-        case .failed where (try? loadConfig())?.gatewayBlocked == true:
             return nil
         default:
             return "start the agent first"
@@ -46,6 +48,7 @@ extension Harness {
         case "the VM is being set up": return CoreL10n.tr("agentUpdate.the.vm.is.being.set.up")
         case "a plugin is being installed": return CoreL10n.tr("agentUpdate.a.plugin.is.being.installed")
         case "start the agent first": return CoreL10n.tr("agentUpdate.start.the.agent.first")
+        case Harness.integrityBlocker: return CoreL10n.tr("agentUpdate.the.integrity.check.keeps.the.agent.off")
         default: return updateBlocker
         }
     }
@@ -71,11 +74,7 @@ extension Harness {
     }
 
     public func recordAgentUpdate(_ release: HermesRelease) {
-        if case let .failure(error) = runIntegrity("unblock_gateway", input: nil) {
-            journal.log("guard", "couldn't clear the gateway block after the agent update: \(error.message)")
-        }
         try? changeConfig { config in
-            config.gatewayBlocked = false
             config.agentVersion = release.tag
             config.agentCommit = release.commit ?? ""
             if let failed = AgentVersion(config.agentFailedVersion), let version = release.version, version < failed {
@@ -276,19 +275,6 @@ public final class HarnessUpdateDriver: AgentUpdateDriver {
 
     public var isIdle: Bool {
         return harness.isIdle
-    }
-
-    public var reinstallsSameVersion: Bool {
-        return (try? harness.loadConfig())?.gatewayBlocked == true
-    }
-
-    public func installReplaced() {
-        guard (try? harness.loadConfig())?.gatewayBlocked == true else {
-            return
-        }
-        if case let .failure(error) = harness.runIntegrity("unblock_gateway", input: nil) {
-            harness.journal.log("guard", "couldn't clear the gateway block after Hermes was reinstalled: \(error.message)")
-        }
     }
 
     public func hasRoom() -> Bool {

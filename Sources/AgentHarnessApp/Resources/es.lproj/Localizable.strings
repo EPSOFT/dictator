@@ -1306,12 +1306,11 @@
 "homePage.let.an.ai.agent.set.up.and.check" = "Deja que un agente de IA configure y revise Dictator";
 "telegramActivityPage.bot.ignored" = "Ignorado por el bot";
 "telegramActivityPage.remote.control.bot" = "Bot de control remoto";
-"homePage.repair.reinstall" = "Reparar";
 "homePage.repair.restart" = "Reiniciar";
 "harnessController.updating.the.agent" = "Actualizando el agente";
 "homePage.start.anyway" = "Iniciar de todos modos";
 "homePage.start.anyway.title" = "¿Iniciar el agente sin reinstalarlo?";
-"homePage.start.anyway.text" = "Dictator detuvo el agente porque su programa cambió después de leer mensajes de otros. Inícialo así solo si sabes que nadie lo alteró, por ejemplo cuando la reinstalación no funciona.";
+"homePage.start.anyway.text" = "Dictator detuvo el agente porque su programa cambió después de leer mensajes de otros. Inícialo así solo si sabes que nadie lo alteró, por ejemplo cuando no se puede reconstruir la MV.";
 "computerPage.saved.disks" = "Discos guardados";
 "computerPage.put.back" = "Restaurar";
 "computerPage.remove.disk" = "Eliminar";

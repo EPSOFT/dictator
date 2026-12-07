@@ -1445,6 +1445,7 @@
 "agentUpdate.the.vm.is.being.set.up" = "ماشین مجازی در حال راه‌اندازی است";
 "agentUpdate.a.plugin.is.being.installed" = "افزونه‌ای در حال نصب است";
 "agentUpdate.start.the.agent.first" = "ابتدا عامل را اجرا کنید";
+"agentUpdate.the.integrity.check.keeps.the.agent.off" = "بررسی یکپارچگی عامل را خاموش نگه می‌دارد؛ به‌جای آن ماشین مجازی را بازسازی کنید";
 "agentUpdate.the.vm.is.still.running" = "ماشین مجازی هنوز در حال اجراست";
 "agentUpdate.copying.the.vm.disk.failed" = "کپی دیسک ماشین مجازی ممکن نشد (%1$@)";
 "agentUpdate.an.agent.update.was.interrupted" = "به‌روزرسانی عامل قطع شد";
@@ -2181,7 +2182,7 @@
 "telegramBotSecurity.button" = "فشردن دکمه توسط فردی دیگر";
 "telegramBotSecurity.inline" = "درخواست درون‌خطی از فردی دیگر";
 "telegramBotSecurity.more" = "بقیهٔ پیام‌های او تا %1$@ دقیقهٔ بعد ثبت نمی‌شود";
-"agentUpdate.gateway.blocked" = "عامل خاموش است: برنامهٔ آن پس از خواندن پیام‌های دیگران تغییر کرد. آن را در به‌روزرسانی‌ها دوباره نصب کنید.";
+"agentUpdate.gateway.blocked" = "عامل خاموش است: برنامهٔ آن پس از خواندن پیام‌های دیگران تغییر کرد. ماشین مجازی را بازسازی کنید تا از یک دیسک تمیز شروع شود.";
 "clientServer.updating.the.agent" = "Dictator در حال به‌روزرسانی عامل است. پیام شما ذخیره شد و پس از پایان به‌روزرسانی پاسخ داده می‌شود.";
 "diskCopies.this.copy.is.already.gone" = "این نسخهٔ دیسک دیگر وجود ندارد";
 "diskCopies.an.agent.update.is.using.this.copy" = "به‌روزرسانی عامل در حال استفاده از این نسخه است";

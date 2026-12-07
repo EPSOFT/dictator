@@ -1454,6 +1454,7 @@
 "agentUpdate.the.vm.is.being.set.up" = "the VM is being set up";
 "agentUpdate.a.plugin.is.being.installed" = "a plugin is being installed";
 "agentUpdate.start.the.agent.first" = "start the agent first";
+"agentUpdate.the.integrity.check.keeps.the.agent.off" = "the integrity check keeps the agent off; rebuild the VM instead";
 "agentUpdate.the.vm.is.still.running" = "the VM is still running";
 "agentUpdate.copying.the.vm.disk.failed" = "copying the VM disk failed (%1$@)";
 "agentUpdate.an.agent.update.was.interrupted" = "An agent update was interrupted";
@@ -2191,7 +2192,7 @@
 "telegramBotSecurity.button" = "Button press from someone else";
 "telegramBotSecurity.inline" = "Inline request from someone else";
 "telegramBotSecurity.more" = "more from them in the next %1$@ minutes isn't logged";
-"agentUpdate.gateway.blocked" = "The agent is off: its program changed after it read other people's messages. Reinstall it in Updates.";
+"agentUpdate.gateway.blocked" = "The agent is off: its program changed after it read other people's messages. Rebuild the VM to start it from a clean disk.";
 "clientServer.updating.the.agent" = "Dictator is updating the agent right now. Your message is saved and answered as soon as the update is done.";
 "diskCopies.this.copy.is.already.gone" = "this disk copy is already gone";
 "diskCopies.an.agent.update.is.using.this.copy" = "an agent update is using this copy right now";
