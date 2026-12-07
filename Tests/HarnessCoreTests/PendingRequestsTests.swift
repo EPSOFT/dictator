@@ -654,6 +654,26 @@ final class StateFileTests: XCTestCase {
         XCTAssertEqual(kept.count, 3, "each unreadable file is kept aside instead of being overwritten by the next save: \(kept)")
     }
 
+    func testTwoUnreadableVersionsInTheSameSecondAreBothKept() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent("state-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let url = directory.appendingPathComponent("pending-requests.json")
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let versions = [Data("[first interrupted write".utf8), Data("[second interrupted write".utf8)]
+
+        for data in versions {
+            try data.write(to: url, options: .atomic)
+            XCTAssertNil(StateFile.load([String].self, from: url, now: now))
+            XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        }
+
+        let backups = try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("pending-requests.unreadable-") }
+        XCTAssertEqual(backups.count, versions.count)
+        XCTAssertEqual(Set(try backups.map { try Data(contentsOf: $0) }), Set(versions))
+    }
+
     func testAMissingStateFileJustStartsEmpty() {
         XCTAssertNil(StateFile.load([String].self, from: URL(fileURLWithPath: "/nonexistent/\(UUID().uuidString).json")))
     }

@@ -1,7 +1,7 @@
 import Foundation
 
 enum StateFile {
-    static func load<T: Decodable>(_ type: T.Type, from url: URL?, dates: Bool = false, journal: Journal? = nil) -> T? {
+    static func load<T: Decodable>(_ type: T.Type, from url: URL?, dates: Bool = false, journal: Journal? = nil, now: Date = Date()) -> T? {
         guard let url, let data = try? Data(contentsOf: url), !data.isEmpty else {
             return nil
         }
@@ -12,9 +12,13 @@ enum StateFile {
         do {
             return try decoder.decode(T.self, from: data)
         } catch {
-            let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date().timeIntervalSince1970)).\(url.pathExtension)")
-            try? FileManager.default.moveItem(at: url, to: aside)
-            journal?.log("state", "\(url.lastPathComponent) couldn't be read, so it starts empty; the old file is kept as \(aside.lastPathComponent)")
+            let aside = url.deletingPathExtension().appendingPathExtension("unreadable-\(Int(now.timeIntervalSince1970))-\(UUID().uuidString).\(url.pathExtension)")
+            do {
+                try FileManager.default.moveItem(at: url, to: aside)
+                journal?.log("state", "\(url.lastPathComponent) couldn't be read, so it starts empty; the old file is kept as \(aside.lastPathComponent)")
+            } catch {
+                journal?.log("state", "\(url.lastPathComponent) couldn't be read and couldn't be moved aside: \(error.localizedDescription)")
+            }
             return nil
         }
     }
