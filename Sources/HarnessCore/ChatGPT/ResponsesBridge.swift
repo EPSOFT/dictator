@@ -241,7 +241,24 @@ public final class ResponsesStreamTranslator {
     private var started = false
     private var finished = false
     private var id = "chatcmpl-harness"
+    private struct TextPart: Hashable {
+        let itemID: String
+        let index: Int
+
+        init?(_ event: [String: Any]) {
+            guard let itemID = event["item_id"] as? String, let index = event["content_index"] as? Int else {
+                return nil
+            }
+            self.itemID = itemID
+            self.index = index
+        }
+    }
+
     private var text = ""
+    private var textParts: [TextPart: String] = [:]
+    private var lastTextPart: TextPart?
+    private var lastTextOutputIndex: Int?
+    private var hasUnidentifiedText = false
     private var calls: [(itemId: String, callId: String, name: String, arguments: String)] = []
     private var finishReason: String?
     private var usage: [String: Any]?
@@ -366,7 +383,7 @@ public final class ResponsesStreamTranslator {
                 checkedAt = produced
                 loopHits = ResponsesStreamTranslator.repeats(recent) || ResponsesStreamTranslator.echoes(recent) ? loopHits + 1 : 0
             }
-            if produced > outputLimit || loopHits >= ResponsesStreamTranslator.loopChecks {
+            if capped || produced > outputLimit || loopHits >= ResponsesStreamTranslator.loopChecks {
                 looping = loopHits >= ResponsesStreamTranslator.loopChecks
                 capped = true
                 if finishReason == nil {
@@ -430,6 +447,16 @@ public final class ResponsesStreamTranslator {
         return emissions
     }
 
+    private func emitText(_ delta: String, part: TextPart?, outputIndex: Int?) -> [Emission] {
+        lastTextPart = part
+        lastTextOutputIndex = outputIndex
+        text += delta
+        produced += delta.utf8.count
+        lastOutput = "text"
+        remember(delta)
+        return streaming ? startIfNeeded() + [.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["content": delta], finish: nil)))] : []
+    }
+
     private func handle(block: Data) -> [Emission] {
         let lines = String(decoding: block, as: UTF8.self).split(whereSeparator: \.isNewline)
         let payload = lines.filter { $0.hasPrefix("data:") }.map { $0.dropFirst(5).trimmingCharacters(in: .whitespaces) }.joined()
@@ -451,11 +478,46 @@ public final class ResponsesStreamTranslator {
             guard let delta = event["delta"] as? String, !delta.isEmpty else {
                 return []
             }
-            text += delta
-            produced += delta.utf8.count
-            lastOutput = "text"
-            remember(delta)
-            return streaming ? startIfNeeded() + [.chunk(ResponsesStreamTranslator.sse(chunk(delta: ["content": delta], finish: nil)))] : []
+            let part = TextPart(event)
+            if let part {
+                textParts[part, default: ""] += delta
+            } else {
+                hasUnidentifiedText = true
+            }
+            return emitText(delta, part: part, outputIndex: event["output_index"] as? Int)
+        case "response.output_text.done":
+            guard finishReason == nil, failure == nil, !hasUnidentifiedText,
+                  let part = TextPart(event), let full = event["text"] as? String else {
+                return []
+            }
+            let outputIndex = event["output_index"] as? Int
+            let sent = textParts[part, default: ""].utf8
+            guard sent.isEmpty || lastTextPart == part else {
+                return []
+            }
+            if let outputIndex, let lastTextOutputIndex, let lastTextPart,
+               (outputIndex, part.index) < (lastTextOutputIndex, lastTextPart.index) {
+                return []
+            }
+            guard full.utf8.count > sent.count, full.utf8.starts(with: sent) else {
+                return []
+            }
+            let missing = full.utf8.dropFirst(sent.count)
+            let remaining = max(0, max(0, outputLimit) - produced)
+            var suffix = missing
+            if missing.count > remaining {
+                capped = true
+                finishReason = "length"
+                suffix = missing.prefix(remaining)
+                while !suffix.isEmpty, String(bytes: suffix, encoding: .utf8) == nil {
+                    suffix = suffix.dropLast()
+                }
+            }
+            guard !suffix.isEmpty else {
+                return []
+            }
+            textParts[part] = full
+            return emitText(String(decoding: suffix, as: UTF8.self), part: part, outputIndex: outputIndex)
         case "response.output_item.added":
             guard let item = event["item"] as? [String: Any], item["type"] as? String == "function_call" else {
                 return []

@@ -268,6 +268,80 @@ final class ResponsesBridgeTests: XCTestCase {
         XCTAssertTrue(text.hasSuffix("data: [DONE]\n\n"))
     }
 
+    func testFinalizedTextRecoversOnlyMissingText() throws {
+        let complete = "Café à Paris"
+        let decomposed = "Cafe\u{301} à Paris"
+        let cases: [(label: String, received: String, final: String, expected: String)] = [
+            ("all text received", complete, complete, complete),
+            ("prefix received", "Café ", complete, complete),
+            ("no deltas", "", complete, complete),
+            ("split combining character", "Cafe", decomposed, decomposed),
+            ("inconsistent final text", "Goodbye", complete, "Goodbye"),
+        ]
+
+        for (label, received, final, expected) in cases {
+            var events = Data()
+            if !received.isEmpty {
+                events += Self.event(["type": "response.output_text.delta", "item_id": "msg_1", "content_index": 0, "delta": received])
+            }
+            let done = Self.event(["type": "response.output_text.done", "item_id": "msg_1", "content_index": 0, "text": final])
+            events += done + done
+            events += Self.event(["type": "response.completed", "response": ["status": "completed"]])
+            try assertTranslatedText(events, equals: expected, label: label)
+        }
+    }
+
+    func testFinalizedTextIsTrackedPerItemAndContentPart() throws {
+        var events = Self.event(["type": "response.output_text.delta", "item_id": "msg_1", "content_index": 0, "delta": "One"])
+        events += Self.event(["type": "response.output_text.done", "item_id": "msg_1", "content_index": 0, "text": "One "])
+        events += Self.event(["type": "response.output_text.delta", "item_id": "msg_1", "content_index": 1, "delta": "Two "])
+        events += Self.event(["type": "response.output_text.done", "item_id": "msg_1", "content_index": 1, "text": "Two "])
+        events += Self.event(["type": "response.output_text.done", "item_id": "msg_2", "content_index": 0, "text": "Three"])
+        events += Self.event(["type": "response.completed", "response": ["status": "completed"]])
+        try assertTranslatedText(events, equals: "One Two Three", label: "different items and content parts")
+    }
+
+    func testFinalizedTextDoesNotAppendEarlierPartsAfterLaterText() throws {
+        var events = Self.event(["type": "response.output_text.delta", "item_id": "msg_1", "output_index": 1, "content_index": 0, "delta": "One"])
+        events += Self.event(["type": "response.output_text.delta", "item_id": "msg_1", "output_index": 1, "content_index": 1, "delta": "Two"])
+        events += Self.event(["type": "response.output_text.done", "item_id": "msg_1", "output_index": 1, "content_index": 0, "text": "One plus"])
+        events += Self.event(["type": "response.output_text.done", "item_id": "msg_0", "output_index": 0, "content_index": 0, "text": "Earlier"])
+        events += Self.event(["type": "response.completed", "response": ["status": "completed"]])
+        try assertTranslatedText(events, equals: "OneTwo", label: "late final text")
+    }
+
+    func testFinalizedTextRespectsOutputLimitOnCompleteAndPendingEvents() throws {
+        let delta = Self.event(["type": "response.output_text.delta", "item_id": "msg_1", "content_index": 0, "delta": "Hi"])
+        let done = Self.event(["type": "response.output_text.done", "item_id": "msg_1", "content_index": 0, "text": "Hi 🌟!"])
+        let completed = Self.event(["type": "response.completed", "response": ["status": "completed"]])
+        try assertTranslatedText(delta + done + completed, equals: "Hi ", label: "complete event", outputLimit: 6, finishReason: "length")
+        try assertTranslatedText(delta + done.dropLast(2), equals: "Hi ", label: "pending event", outputLimit: 6, finishReason: "length")
+    }
+
+    private func assertTranslatedText(_ events: Data, equals expected: String, label: String, outputLimit: Int = 256_000,
+                                      finishReason: String = "stop") throws {
+        for streaming in [true, false] {
+            let translator = ResponsesStreamTranslator(streaming: streaming, model: "m", outputLimit: outputLimit)
+            translator.head(status: 200)
+            let emissions = translator.feed(events) + translator.finish()
+            let replies: [[String: Any]]
+            if streaming {
+                replies = Self.chunks(emissions)
+            } else {
+                guard emissions.count == 1, case let .respond(status, body)? = emissions.first else {
+                    return XCTFail("expected one completion")
+                }
+                XCTAssertEqual(status, 200)
+                replies = [try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])]
+            }
+            let choices = replies.compactMap { ($0["choices"] as? [[String: Any]])?.first }
+            let text = choices.compactMap { ($0[streaming ? "delta" : "message"] as? [String: Any])?["content"] as? String }.joined()
+            XCTAssertEqual(Array(text.utf8), Array(expected.utf8), "\(label), streaming=\(streaming)")
+            XCTAssertEqual(choices.last?["finish_reason"] as? String, finishReason)
+            XCTAssertEqual(translator.capped, finishReason == "length")
+        }
+    }
+
     func testIncompleteResponsesKeepTheirFinishReason() throws {
         for (reason, finishReason) in [("content_filter", "content_filter"), ("max_output_tokens", "length")] {
             let incomplete = Self.event([
