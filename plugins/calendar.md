@@ -46,7 +46,7 @@ text = urllib.request.urlopen(url.replace("webcal://", "https://"), timeout=30).
 text = re.sub(r"\r?\n[ \t]", "", text)
 local = dt.datetime.now().astimezone().tzinfo
 def parse(name, value):
-    if "VALUE=DATE" in name and len(value) == 8:
+    if len(value) == 8 and value.isdigit():
         return dt.datetime.strptime(value, "%Y%m%d").replace(tzinfo=local), True
     if value.endswith("Z"):
         return dt.datetime.strptime(value, "%Y%m%dT%H%M%SZ").replace(tzinfo=dt.timezone.utc).astimezone(local), False
@@ -79,7 +79,9 @@ def occurrences(event, window_start, window_end):
             yield event
         return
     step *= int(rule.get("INTERVAL", "1"))
-    until = parse("", rule["UNTIL"])[0] if "UNTIL" in rule else window_end
+    until, until_date = parse("", rule["UNTIL"]) if "UNTIL" in rule else (window_end, False)
+    if until_date:
+        until += dt.timedelta(days=1) - dt.timedelta(seconds=1)
     count = int(rule.get("COUNT", "100000"))
     start, length, n = event["start"], event["end"] - event["start"], 0
     while start < min(window_end, until + dt.timedelta(seconds=1)) and n < count:
