@@ -1452,6 +1452,10 @@
 "agentUpdate.dictator.put.the.agent.back.the.way.it" = "Dictator відновив стан агента до оновлення. Спроба оновлення повториться пізніше.";
 "agentUpdate.the.restore.point.is.missing" = "точка відновлення відсутня";
 "agentUpdate.putting.the.vm.disk.back.failed" = "не вдалося відновити диск ВМ (%1$@)";
+"agentUpdate.pendingRecovery" = "Відновлення Hermes ще не завершено. Запустіть агента знову, щоб відновити диск.";
+"agentUpdate.couldNotRecordRecovery" = "не вдалося записати позначку відновлення Hermes (%1$@)";
+"agentUpdate.couldNotRemoveRecoveryMarker" = "не вдалося видалити позначку відновлення %1$@ (%2$@)";
+"agentUpdate.reason.toRecordCompletedUpdate" = "записати завершення оновлення (%1$@)";
 "agentUpdate.the.agent.isn.t.answering.health" = "агент не відповідає на /health";
 "agentUpdate.the.reply.had.no.session.id" = "у відповіді немає ID сеансу";
 "agentUpdate.the.reply.was" = "відповідь: «%1$@»";

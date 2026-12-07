@@ -1452,6 +1452,10 @@
 "agentUpdate.dictator.put.the.agent.back.the.way.it" = "Dictator عامل را به وضعیت پیش از به‌روزرسانی برگرداند. بعداً دوباره برای به‌روزرسانی تلاش می‌شود.";
 "agentUpdate.the.restore.point.is.missing" = "نقطهٔ بازیابی موجود نیست";
 "agentUpdate.putting.the.vm.disk.back.failed" = "بازگرداندن دیسک ماشین مجازی ممکن نشد (%1$@)";
+"agentUpdate.pendingRecovery" = "بازیابی هرمس در انتظار است. برای بازیابی دیسک، عامل را دوباره راه‌اندازی کنید.";
+"agentUpdate.couldNotRecordRecovery" = "ثبت بازیابی هرمس ممکن نشد (%1$@)";
+"agentUpdate.couldNotRemoveRecoveryMarker" = "حذف نشانگر بازیابی %1$@ ممکن نشد (%2$@)";
+"agentUpdate.reason.toRecordCompletedUpdate" = "در ثبت تکمیل به‌روزرسانی (%1$@)";
 "agentUpdate.the.agent.isn.t.answering.health" = "عامل به /health پاسخ نمی‌دهد";
 "agentUpdate.the.reply.had.no.session.id" = "پاسخ شناسهٔ نشست نداشت";
 "agentUpdate.the.reply.was" = "پاسخ «%1$@» بود";

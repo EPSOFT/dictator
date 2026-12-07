@@ -1452,6 +1452,10 @@
 "agentUpdate.dictator.put.the.agent.back.the.way.it" = "Dictator restauró el agente al estado anterior. Se reintentará la actualización más tarde.";
 "agentUpdate.the.restore.point.is.missing" = "falta el punto de restauración";
 "agentUpdate.putting.the.vm.disk.back.failed" = "no se pudo restaurar el disco de la MV (%1$@)";
+"agentUpdate.pendingRecovery" = "La recuperación de Hermes está pendiente. Inicia el agente de nuevo para restaurar su disco.";
+"agentUpdate.couldNotRecordRecovery" = "no se pudo registrar la recuperación de Hermes (%1$@)";
+"agentUpdate.couldNotRemoveRecoveryMarker" = "no se pudo eliminar el marcador de recuperación %1$@ (%2$@)";
+"agentUpdate.reason.toRecordCompletedUpdate" = "al registrar la actualización completada (%1$@)";
 "agentUpdate.the.agent.isn.t.answering.health" = "el agente no responde a /health";
 "agentUpdate.the.reply.had.no.session.id" = "la respuesta no tiene ID de sesión";
 "agentUpdate.the.reply.was" = "la respuesta fue «%1$@»";

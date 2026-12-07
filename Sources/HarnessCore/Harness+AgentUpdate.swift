@@ -1,9 +1,15 @@
 import Foundation
+import Darwin
 
 extension Harness {
     public static let restorePointLifetime: TimeInterval = 24 * 60 * 60
     public static let updateRoomBytes: Int64 = 2 * 1024 * 1024 * 1024
     static let integrityBlocker = "the integrity check keeps the agent off; rebuild the VM instead"
+    static let pendingRecoveryBlocker = "Hermes recovery is pending. Start the agent again to restore its disk."
+
+    var hasPendingUpdateRecovery: Bool {
+        return FileManager.default.fileExists(atPath: paths.updateInProgress.path)
+    }
 
     public var agentInstall: AgentInstall? {
         stateLock.lock()
@@ -27,6 +33,9 @@ extension Harness {
         if (try? loadConfig())?.gatewayBlocked == true {
             return Harness.integrityBlocker
         }
+        if hasPendingUpdateRecovery {
+            return Harness.pendingRecoveryBlocker
+        }
         switch phase {
         case .provisioning:
             return "the VM is being set up"
@@ -49,6 +58,7 @@ extension Harness {
         case "a plugin is being installed": return CoreL10n.tr("agentUpdate.a.plugin.is.being.installed")
         case "start the agent first": return CoreL10n.tr("agentUpdate.start.the.agent.first")
         case Harness.integrityBlocker: return CoreL10n.tr("agentUpdate.the.integrity.check.keeps.the.agent.off")
+        case Harness.pendingRecoveryBlocker: return CoreL10n.tr("agentUpdate.pendingRecovery")
         default: return updateBlocker
         }
     }
@@ -140,49 +150,111 @@ extension Harness {
         guard !isRunning else {
             return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.vm.is.still.running")))
         }
+        guard !hasPendingUpdateRecovery else {
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.pendingRecovery")))
+        }
         let target = paths.diskBeforeUpdate
-        try? FileManager.default.removeItem(at: target)
-        let status = copyfile(paths.disk.path, target.path, nil, copyfile_flags_t(COPYFILE_ALL | COPYFILE_CLONE | COPYFILE_DATA_SPARSE))
-        guard status == 0, Harness.logicalSize(target) == Harness.logicalSize(paths.disk) else {
-            let reason = String(cString: strerror(errno))
-            try? FileManager.default.removeItem(at: target)
-            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.copying.the.vm.disk.failed", reason)))
+        if case let .failure(error) = replaceUpdateDisk(from: paths.disk, at: target) {
+            return .failure(error)
         }
         let made = Date()
         try? FileManager.default.setAttributes([.creationDate: made, .modificationDate: made], ofItemAtPath: target.path)
-        try? Data().write(to: paths.updateInProgress)
-        journal.log("update", "restore point made (\(paths.diskBeforeUpdate.lastPathComponent))")
+        let marker = paths.updateInProgress.appendingPathExtension("tmp")
+        defer { unlink(marker.path) }
+        do {
+            try Data([1]).write(to: marker, options: .atomic)
+        } catch {
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.couldNotRecordRecovery", error.localizedDescription)))
+        }
+        let markerError = publishUpdateMarker(marker)
+        guard markerError == 0 else {
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.couldNotRecordRecovery", String(cString: strerror(markerError)))))
+        }
+        journal.log("update", "restore point made (\(target.lastPathComponent))")
         return .success(())
     }
 
-    func recoverInterruptedUpdate() {
-        guard FileManager.default.fileExists(atPath: paths.updateInProgress.path), !isRunningUpdate else {
-            return
+    func publishUpdateMarker(_ marker: URL, exclusiveRename: (String, String) -> Int32 = { renamex_np($0, $1, UInt32(RENAME_EXCL)) }) -> Int32 {
+        let target = paths.updateInProgress.path
+        if exclusiveRename(marker.path, target) == 0 {
+            return 0
         }
-        try? FileManager.default.removeItem(at: paths.updateInProgress)
-        guard hasUpdateRestorePoint else {
-            return
+        let exclusiveRenameError = errno
+        guard exclusiveRenameError == ENOTSUP else {
+            return exclusiveRenameError
         }
-        switch restoreUpdateRestorePoint() {
+        var existing = stat()
+        if lstat(target, &existing) == 0 {
+            return EEXIST
+        }
+        guard errno == ENOENT else {
+            return errno
+        }
+        return rename(marker.path, target) == 0 ? 0 : errno
+    }
+
+    @discardableResult
+    func recoverInterruptedUpdate() -> Result<Void, HarnessFailure> {
+        guard hasPendingUpdateRecovery, !isRunningUpdate else {
+            return .success(())
+        }
+        if !hasUpdateRestorePoint, hasLegacyRecoveryWithWorkingDisk() {
+            return finishAgentUpdate()
+        }
+        let result = restoreUpdateRestorePoint()
+        switch result {
         case .success:
             journal.log("update", "an agent update was cut off (Dictator quit or the Mac lost power); the agent's disk from before it is back")
             incidents.report(CoreL10n.tr("agentUpdate.an.agent.update.was.interrupted"), CoreL10n.tr("agentUpdate.dictator.put.the.agent.back.the.way.it"))
         case let .failure(error):
             journal.log("update", "an agent update was cut off and the disk from before it couldn't be put back: \(error.message)")
         }
+        return result
+    }
+
+    private func hasLegacyRecoveryWithWorkingDisk() -> Bool {
+        var marker = stat()
+        var disk = stat()
+        return lstat(paths.updateInProgress.path, &marker) == 0
+            && (marker.st_mode & S_IFMT) == S_IFREG && marker.st_size == 0
+            && lstat(paths.disk.path, &disk) == 0 && (disk.st_mode & S_IFMT) == S_IFREG
     }
 
     public func restoreUpdateRestorePoint() -> Result<Void, HarnessFailure> {
         guard !isRunning else {
             return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.vm.is.still.running")))
         }
-        guard FileManager.default.fileExists(atPath: paths.diskBeforeUpdate.path) else {
+        guard hasUpdateRestorePoint else {
             return .failure(HarnessFailure(CoreL10n.message("agentUpdate.the.restore.point.is.missing")))
         }
-        guard rename(paths.diskBeforeUpdate.path, paths.disk.path) == 0 else {
+        if case let .failure(error) = replaceUpdateDisk(from: paths.diskBeforeUpdate, at: paths.disk) {
+            return .failure(error)
+        }
+        if case let .failure(error) = removeUpdateMarker(paths.runningMarker) {
+            return .failure(error)
+        }
+        if case let .failure(error) = finishAgentUpdate() {
+            return .failure(error)
+        }
+        try? FileManager.default.removeItem(at: paths.diskBeforeUpdate)
+        journal.log("update", "the VM disk from before the update is back")
+        return .success(())
+    }
+
+    private func replaceUpdateDisk(from source: URL, at target: URL) -> Result<Void, HarnessFailure> {
+        let temporary = target.appendingPathExtension("update-tmp")
+        defer { unlink(temporary.path) }
+        if unlink(temporary.path) != 0, errno != ENOENT {
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.copying.the.vm.disk.failed", String(cString: strerror(errno)))))
+        }
+        let status = copyfile(source.path, temporary.path, nil, copyfile_flags_t(COPYFILE_ALL | COPYFILE_CLONE | COPYFILE_DATA_SPARSE))
+        guard status == 0, Harness.logicalSize(temporary) == Harness.logicalSize(source) else {
+            let reason = status == 0 ? String(cString: strerror(EIO)) : String(cString: strerror(errno))
+            return .failure(HarnessFailure(CoreL10n.message("agentUpdate.copying.the.vm.disk.failed", reason)))
+        }
+        guard rename(temporary.path, target.path) == 0 else {
             return .failure(HarnessFailure(CoreL10n.message("agentUpdate.putting.the.vm.disk.back.failed", String(cString: strerror(errno)))))
         }
-        journal.log("update", "the VM disk from before the update is back")
         return .success(())
     }
 
@@ -191,7 +263,8 @@ extension Harness {
     }
 
     func settleUpdateRestorePoint(realTurn: Bool, now: Date = Date()) {
-        guard !isRunningUpdate, let attributes = try? FileManager.default.attributesOfItem(atPath: paths.diskBeforeUpdate.path) else {
+        guard !isRunningUpdate, !hasPendingUpdateRecovery,
+              let attributes = try? FileManager.default.attributesOfItem(atPath: paths.diskBeforeUpdate.path) else {
             return
         }
         let created = attributes[.creationDate] as? Date ?? now
@@ -224,11 +297,28 @@ extension Harness {
         updateRunning = false
         stateLock.unlock()
         integrity.resumeAfterMaintenance()
-        updateSettled()
     }
 
-    public func updateSettled() {
-        try? FileManager.default.removeItem(at: paths.updateInProgress)
+    func finishPendingRecoveryAfterRebuild() throws {
+        guard hasPendingUpdateRecovery else {
+            return
+        }
+        if hasUpdateRestorePoint {
+            Harness.markKept(paths.diskBeforeUpdate, now: Date())
+        }
+        try finishAgentUpdate().get()
+        journal.log("update", "pending Hermes recovery ended after a clean VM snapshot was saved")
+    }
+
+    public func finishAgentUpdate() -> Result<Void, HarnessFailure> {
+        return removeUpdateMarker(paths.updateInProgress)
+    }
+
+    private func removeUpdateMarker(_ url: URL) -> Result<Void, HarnessFailure> {
+        if unlink(url.path) == 0 || errno == ENOENT {
+            return .success(())
+        }
+        return .failure(HarnessFailure(CoreL10n.message("agentUpdate.couldNotRemoveRecoveryMarker", url.lastPathComponent, String(cString: strerror(errno)))))
     }
 
     public func smokeTurn() -> Result<Void, HarnessFailure> {
@@ -295,6 +385,10 @@ public final class HarnessUpdateDriver: AgentUpdateDriver {
 
     public func restoreRestorePoint() -> Result<Void, HarnessFailure> {
         return harness.restoreUpdateRestorePoint()
+    }
+
+    public func finishUpdate() -> Result<Void, HarnessFailure> {
+        return harness.finishAgentUpdate()
     }
 
     public func run(_ command: String, timeout: Int) -> Result<VMCommandResult, HarnessFailure> {

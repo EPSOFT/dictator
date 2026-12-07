@@ -131,6 +131,7 @@ extension Harness {
             try? store.save(to: paths.plugins)
         }
         try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion]).write(to: paths.imageInfo)
+        try finishPendingRecoveryAfterRebuild()
         journal.log("provision", "done; base snapshot saved\(installed.isEmpty ? "" : " with \(ListFormatter.localizedString(byJoining: installed.map(\.name)))")\(pending.isEmpty ? "" : "; \(ListFormatter.localizedString(byJoining: pending)) install before the agent starts")")
         liftGatewayBlockAfterRebuild(from: "the checked Debian image")
     }
@@ -294,7 +295,11 @@ extension Harness {
             completion(.failure(HarnessFailure(CoreL10n.Message(english: problem, localized: paths.localizedStorageProblem ?? problem))))
             return
         }
-        recoverInterruptedUpdate()
+        if case let .failure(error) = recoverInterruptedUpdate() {
+            setPhase(.failed, error.localizedMessage)
+            completion(.failure(error))
+            return
+        }
         settleUpdateRestorePoint(realTurn: false)
         settleDiskCopies()
         if fresh {

@@ -6,6 +6,7 @@ private final class FakeUpdateDriver: AgentUpdateDriver {
     var busyPolls = 0
     var room = true
     var cloneFails = false
+    var finishFails = false
     var updateExit = "0"
     var smokeFails = false
     var installed = "v0.22.6"
@@ -49,6 +50,11 @@ private final class FakeUpdateDriver: AgentUpdateDriver {
         events.append("restore")
         updated = false
         return .success(())
+    }
+
+    func finishUpdate() -> Result<Void, HarnessFailure> {
+        events.append("finish")
+        return finishFails ? .failure(HarnessFailure("marker could not be cleared")) : .success(())
     }
 
     func run(_ command: String, timeout: Int) -> Result<VMCommandResult, HarnessFailure> {
@@ -190,7 +196,19 @@ final class AgentUpdateTests: XCTestCase {
         let outcome = AgentUpdater(driver: driver).run(target: release) { steps.append($0) }
         XCTAssertEqual(outcome, .updated(from: "v0.22.6", to: "v0.22.7"))
         XCTAssertEqual(steps, [.waitingForIdle, .restorePoint, .updating, .restarting, .checking])
-        XCTAssertEqual(driver.events, ["stop", "clone", "start", "network", "update", "mark", "stop", "start", "smoke"])
+        XCTAssertEqual(driver.events, ["stop", "clone", "start", "network", "update", "mark", "stop", "start", "smoke", "finish"])
+    }
+
+    func testAnUpdateWhoseCompletionCannotBeRecordedRollsBack() {
+        let driver = FakeUpdateDriver()
+        driver.finishFails = true
+        let outcome = AgentUpdater(driver: driver).run(target: release)
+        guard case let .rolledBack(_, _, kept, blamesRelease) = outcome else {
+            return XCTFail("an uncommitted update must roll back: \(outcome)")
+        }
+        XCTAssertEqual(kept, driver.installed)
+        XCTAssertFalse(blamesRelease)
+        XCTAssertEqual(Array(driver.events.suffix(5)), ["finish", "stop", "restore", "start", "smoke"])
     }
 
     func testAnAgentOnTheTargetVersionIsUpToDate() {
@@ -525,17 +543,20 @@ final class AgentUpdateTests: XCTestCase {
         XCTAssertFalse(harness.hasUpdateRestorePoint)
 
         XCTAssertNoThrow(try harness.makeUpdateRestorePoint().get())
+        XCTAssertNoThrow(try harness.finishAgentUpdate().get())
         harness.settleUpdateRestorePoint(realTurn: false)
         XCTAssertTrue(harness.hasUpdateRestorePoint, "a fresh restore point is kept")
         harness.settleUpdateRestorePoint(realTurn: false, now: Date().addingTimeInterval(Harness.restorePointLifetime + 60))
         XCTAssertFalse(harness.hasUpdateRestorePoint, "a day old restore point is removed")
         XCTAssertNoThrow(try harness.makeUpdateRestorePoint().get())
+        XCTAssertNoThrow(try harness.finishAgentUpdate().get())
         harness.settleUpdateRestorePoint(realTurn: true)
         XCTAssertFalse(harness.hasUpdateRestorePoint, "the first real answer removes it")
 
         let tenDaysAgo = Date().addingTimeInterval(-10 * 86_400)
         try FileManager.default.setAttributes([.creationDate: tenDaysAgo], ofItemAtPath: paths.disk.path)
         XCTAssertNoThrow(try harness.makeUpdateRestorePoint().get())
+        XCTAssertNoThrow(try harness.finishAgentUpdate().get())
         harness.settleUpdateRestorePoint(realTurn: false)
         XCTAssertTrue(harness.hasUpdateRestorePoint, "a copy of an old disk is still a fresh restore point, not one to delete minutes later")
 
@@ -555,6 +576,7 @@ final class AgentUpdateTests: XCTestCase {
         try Data(repeating: 5, count: 8192).write(to: paths.disk)
         harness.recoverInterruptedUpdate()
         XCTAssertEqual(try Data(contentsOf: paths.disk), Data(repeating: 5, count: 8192), "an update that is still running isn't undone by its own restart")
+        XCTAssertNoThrow(try harness.finishAgentUpdate().get())
         harness.endUpdate()
         XCTAssertFalse(FileManager.default.fileExists(atPath: paths.updateInProgress.path), "a finished update leaves no marker")
     }

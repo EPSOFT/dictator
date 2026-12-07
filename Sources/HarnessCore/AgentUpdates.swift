@@ -375,6 +375,7 @@ public protocol AgentUpdateDriver: AnyObject {
     func startVM() -> Result<Void, HarnessFailure>
     func makeRestorePoint() -> Result<Void, HarnessFailure>
     func restoreRestorePoint() -> Result<Void, HarnessFailure>
+    func finishUpdate() -> Result<Void, HarnessFailure>
     func run(_ command: String, timeout: Int) -> Result<VMCommandResult, HarnessFailure>
     func smokeTurn() -> Result<Void, HarnessFailure>
     func pause(_ seconds: TimeInterval)
@@ -464,6 +465,9 @@ public final class AgentUpdater {
         progress(.checking)
         if let failure = check(target: targetVersion, before: before) {
             return rollBack(failed: target.tag, check: failure, kept: before.label, blamesRelease: true, progress: progress)
+        }
+        if case let .failure(error) = driver.finishUpdate() {
+            return rollBack(failed: target.tag, check: CoreL10n.message("agentUpdate.reason.toRecordCompletedUpdate", error.localizedText), kept: before.label, blamesRelease: false, progress: progress)
         }
         driver.log("Hermes \(before.label) → \(targetVersion) passed every check")
         return .updated(from: before.label, to: targetVersion.description)

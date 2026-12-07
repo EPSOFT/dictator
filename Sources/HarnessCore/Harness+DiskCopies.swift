@@ -53,7 +53,7 @@ extension Harness {
             case .beforeReset:
                 removesAt = kept.addingTimeInterval(resetCopyLifetime)
             case .beforeUpdate:
-                removesAt = kept.addingTimeInterval(restorePointLifetime)
+                removesAt = FileManager.default.fileExists(atPath: paths.updateInProgress.path) ? nil : kept.addingTimeInterval(restorePointLifetime)
             case .other:
                 removesAt = nil
             }
@@ -93,7 +93,7 @@ extension Harness {
         guard let copy = diskCopies().first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) else {
             return .failure(HarnessFailure(CoreL10n.message("diskCopies.this.copy.is.already.gone")))
         }
-        if copy.kind == .beforeUpdate, isRunningUpdate {
+        if copy.kind == .beforeUpdate, isRunningUpdate || hasPendingUpdateRecovery {
             return .failure(HarnessFailure(CoreL10n.message("diskCopies.an.agent.update.is.using.this.copy")))
         }
         do {
@@ -109,7 +109,7 @@ extension Harness {
         guard !isRunning else {
             return .failure(HarnessFailure(CoreL10n.message("diskCopies.stop.the.agent.before.putting.a.disk.back")))
         }
-        guard !isRunningUpdate else {
+        guard !isRunningUpdate, !hasPendingUpdateRecovery else {
             return .failure(HarnessFailure(CoreL10n.message("diskCopies.an.agent.update.is.using.this.copy")))
         }
         guard let copy = diskCopies().first(where: { $0.url.standardizedFileURL == url.standardizedFileURL }) else {

@@ -1461,6 +1461,10 @@
 "agentUpdate.dictator.put.the.agent.back.the.way.it" = "Dictator put the agent back the way it was before the update. The update is tried again later.";
 "agentUpdate.the.restore.point.is.missing" = "the restore point is missing";
 "agentUpdate.putting.the.vm.disk.back.failed" = "putting the VM disk back failed (%1$@)";
+"agentUpdate.pendingRecovery" = "Hermes recovery is pending. Start the agent again to restore its disk.";
+"agentUpdate.couldNotRecordRecovery" = "couldn't record Hermes recovery (%1$@)";
+"agentUpdate.couldNotRemoveRecoveryMarker" = "couldn't remove recovery marker %1$@ (%2$@)";
+"agentUpdate.reason.toRecordCompletedUpdate" = "to record the completed update (%1$@)";
 "agentUpdate.the.agent.isn.t.answering.health" = "the agent isn't answering /health";
 "agentUpdate.the.reply.had.no.session.id" = "the reply had no session id";
 "agentUpdate.the.reply.was" = "the reply was \"%1$@\"";

@@ -1452,6 +1452,10 @@
 "agentUpdate.dictator.put.the.agent.back.the.way.it" = "Dictator ha ripristinato l’agente allo stato precedente. L’aggiornamento sarà riprovato più tardi.";
 "agentUpdate.the.restore.point.is.missing" = "manca il punto di ripristino";
 "agentUpdate.putting.the.vm.disk.back.failed" = "impossibile ripristinare il disco della VM (%1$@)";
+"agentUpdate.pendingRecovery" = "Il ripristino di Hermes è in sospeso. Avvia nuovamente l’agente per ripristinare il disco.";
+"agentUpdate.couldNotRecordRecovery" = "impossibile registrare il ripristino di Hermes (%1$@)";
+"agentUpdate.couldNotRemoveRecoveryMarker" = "impossibile rimuovere il marcatore di ripristino %1$@ (%2$@)";
+"agentUpdate.reason.toRecordCompletedUpdate" = "a registrare il completamento dell’aggiornamento (%1$@)";
 "agentUpdate.the.agent.isn.t.answering.health" = "l’agente non risponde a /health";
 "agentUpdate.the.reply.had.no.session.id" = "la risposta non ha un ID sessione";
 "agentUpdate.the.reply.was" = "la risposta era «%1$@»";

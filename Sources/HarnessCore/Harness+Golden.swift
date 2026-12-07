@@ -93,6 +93,7 @@ extension Harness {
         try PluginStore().save(to: paths.plugins)
         try JSONSerialization.data(withJSONObject: ["version": GuestScripts.imageVersion, "goldenBase": fingerprint]).write(to: paths.imageInfo, options: .atomic)
         try Harness.replace(paths.baseDisk, with: paths.disk)
+        try finishPendingRecoveryAfterRebuild()
         updateSetup {
             $0.finish(.boot)
             $0.begin(.start, CoreL10n.tr("golden.settings"))
