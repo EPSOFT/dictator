@@ -989,7 +989,7 @@ public final class ProxyServer {
                 writer.respondJSON(status: 400, ["error": ["message": "request body is not a json object", "type": "harness_policy"]])
                 return
             }
-            let translated = ResponsesBridge.request(fromChat: chat, options: responseOptions)
+            let translated = ResponsesBridge.request(fromChat: chat, options: responseOptions, chatGPTSignIn: true)
             upstream = URLRequest(url: URL(string: base + "/responses")!)
             upstream.httpMethod = "POST"
             upstream.setValue("application/json", forHTTPHeaderField: "Content-Type")

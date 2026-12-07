@@ -123,6 +123,21 @@ final class ChatGPTSocketTests: XCTestCase {
         XCTAssertTrue("\(sent["input"] ?? "")".contains("ping again"))
     }
 
+    func testChatGPTSignInPreservesInlineContextOverWebSocket() throws {
+        server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
+        setenv("AGENT_HARNESS_CHATGPT_BASE", "http://127.0.0.1:\(server.port)/v1", 1)
+        let body = #"{"model":"gpt-6.1-sol","stream":true,"messages":[{"role":"system","content":"Be brief."},{"role":"user","content":"First turn"},{"role":"system","content":"Continue with this context."},{"role":"user","content":"Next turn"}]}"#
+        let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
+        XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"), result.body)
+        XCTAssertTrue(result.body.contains("pong") && result.body.hasSuffix("data: [DONE]\n\n"), result.body)
+        let sent = try XCTUnwrap(server.requests.last)
+        XCTAssertEqual(sent["type"] as? String, "response.create")
+        XCTAssertEqual(sent["instructions"] as? String, "Be brief.")
+        let input = try XCTUnwrap(sent["input"] as? [[String: Any]])
+        XCTAssertEqual(input.compactMap { $0["role"] as? String }, ["user", "developer", "user"])
+        XCTAssertEqual((input.dropFirst().first?["content"] as? [[String: String]])?.first?["text"], "Continue with this context.")
+    }
+
     func testAConnectionTheServerClosedIsReplacedWithoutGivingUpOnWebSockets() throws {
         server = try FakeResponsesServer { _ in ChatGPTSocketTests.answer("pong") }
         server.closeAfterAnswer = true

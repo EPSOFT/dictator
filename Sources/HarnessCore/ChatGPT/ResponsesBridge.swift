@@ -4,7 +4,7 @@ import Foundation
 public enum ResponsesBridge {
     public static let toolNamespace = "harness"
 
-    public static func request(fromChat chat: [String: Any], options: [String: Any] = [:]) -> [String: Any] {
+    public static func request(fromChat chat: [String: Any], options: [String: Any] = [:], chatGPTSignIn: Bool = false) -> [String: Any] {
         var instructions: String?
         var input: [[String: Any]] = []
         for message in chat["messages"] as? [[String: Any]] ?? [] {
@@ -16,7 +16,7 @@ public enum ResponsesBridge {
                 if instructions == nil && input.isEmpty {
                     instructions = text
                 } else {
-                    input.append(["type": "message", "role": role, "content": [["type": "input_text", "text": text]]])
+                    input.append(["type": "message", "role": chatGPTSignIn ? "developer" : role, "content": [["type": "input_text", "text": text]]])
                 }
             case "assistant":
                 let text = plainText(message["content"])

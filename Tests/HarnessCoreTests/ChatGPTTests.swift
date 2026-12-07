@@ -78,6 +78,32 @@ final class ResponsesBridgeTests: XCTestCase {
         XCTAssertEqual((input.first?["content"] as? [[String: String]])?.first?["text"], "next context")
     }
 
+    func testChatGPTSignInPreservesInlineInstructionsAsDeveloperMessages() throws {
+        let marker = #"<folded-history ref="01234567890123456789" label="Earlier assistant message" />"#
+        let messages: [[String: Any]] = [
+            ["role": "system", "content": "Stable instructions"],
+            ["role": "system", "content": "Turn-specific context"],
+            ["role": "user", "content": "Find the note"],
+            ["role": "assistant", "tool_calls": [["id": "call_1", "function": ["name": "read", "arguments": "{}"]]]],
+            ["role": "tool", "tool_call_id": "call_1", "content": "Tool result"],
+            ["role": "system", "content": marker],
+            ["role": "developer", "content": "Existing developer instructions"],
+            ["role": "user", "content": "Continue"],
+        ]
+        let chat: [String: Any] = ["model": "m", "messages": messages]
+        let standard = ResponsesBridge.request(fromChat: chat)
+        let signedIn = ResponsesBridge.request(fromChat: chat, chatGPTSignIn: true)
+        XCTAssertEqual(signedIn["instructions"] as? String, "Stable instructions")
+        XCTAssertEqual(signedIn["prompt_cache_key"] as? String, standard["prompt_cache_key"] as? String)
+        let input = try XCTUnwrap(signedIn["input"] as? [[String: Any]])
+        var expected = try XCTUnwrap(standard["input"] as? [[String: Any]])
+        XCTAssertEqual(expected.compactMap { $0["role"] as? String }, ["system", "user", "system", "developer", "user"])
+        for index in expected.indices where expected[index]["role"] as? String == "system" {
+            expected[index]["role"] = "developer"
+        }
+        XCTAssertEqual(input as NSArray, expected as NSArray)
+    }
+
     func testJSONResponseFormatMovesToText() {
         let request = ResponsesBridge.request(fromChat: ["model": "m", "messages": [["role": "user", "content": "hi"]], "response_format": ["type": "json_schema", "json_schema": ["name": "card", "schema": ["type": "object"]]]])
         let format = (request["text"] as? [String: Any])?["format"] as? [String: Any]
@@ -886,6 +912,28 @@ final class ChatGPTProxyTests: XCTestCase {
         let key = try XCTUnwrap(sent["prompt_cache_key"] as? String)
         XCTAssertEqual(upstream.value(forHTTPHeaderField: "session_id"), key, "the session header keeps a conversation on the server that holds its cached prefix")
         XCTAssertEqual(upstream.value(forHTTPHeaderField: "conversation_id"), key)
+    }
+
+    func testChatGPTSignInDoesNotSendInlineSystemRolesOverHTTP() throws {
+        StubProtocol.respond = { _ in
+            let body = StubProtocol.bodies.last ?? Data()
+            let sent = (try? JSONSerialization.jsonObject(with: body)) as? [String: Any]
+            let input = sent?["input"] as? [[String: Any]] ?? []
+            if input.contains(where: { $0["role"] as? String == "system" }) {
+                return (400, ["Content-Type": "application/json"], Data(#"{"detail":"System messages are not allowed"}"#.utf8))
+            }
+            return (200, ["Content-Type": "text/event-stream"], ResponsesBridgeTests.toolCallStream)
+        }
+        let body = #"{"model":"gpt-6.1-sol","stream":true,"messages":[{"role":"system","content":"Be brief."},{"role":"user","content":"First turn"},{"role":"system","content":"Continue with this context."},{"role":"user","content":"Next turn"}]}"#
+        let result = exchange("POST /llm/v1/chat/completions HTTP/1.1\r\nAuthorization: Bearer vm-placeholder\r\nContent-Type: application/json\r\nContent-Length: \(body.utf8.count)\r\n\r\n\(body)", serve: makeProxy().serve)
+        XCTAssertTrue(result.head.hasPrefix("HTTP/1.1 200"), result.body)
+        XCTAssertTrue(result.body.hasSuffix("data: [DONE]\n\n"), result.body)
+        let data = try XCTUnwrap(StubProtocol.bodies.last)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(sent["instructions"] as? String, "Be brief.")
+        let input = try XCTUnwrap(sent["input"] as? [[String: Any]])
+        XCTAssertEqual(input.compactMap { $0["role"] as? String }, ["user", "developer", "user"])
+        XCTAssertEqual((input.dropFirst().first?["content"] as? [[String: String]])?.first?["text"], "Continue with this context.")
     }
 
     func testChatGPTsRetryAfterReachesTheAgent() {
