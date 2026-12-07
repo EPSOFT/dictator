@@ -106,6 +106,26 @@ extension Harness {
         }
     }
 
+    public func rememberAnswer(_ confirmation: MacConfirmation, allowed: Bool) {
+        if MacMCPServers.remembers(confirmation.script) {
+            let saved = allowed ? macMCP.alwaysAllow(confirmation) : macMCP.neverAllow(confirmation)
+            if saved || allowed {
+                return
+            }
+        }
+        rememberedAnswers.remember(confirmation, allowed: allowed)
+    }
+
+    func moveRememberedToolRefusalsToPlugins() {
+        for entry in rememberedAnswers.all where !entry.allowed && entry.script.hasPrefix("mcp:") {
+            let confirmation = MacConfirmation(script: entry.script, title: entry.title, text: "")
+            guard confirmation.memoryKey == entry.key, macMCP.neverAllow(confirmation) else {
+                continue
+            }
+            try? rememberedAnswers.forget(entry.key)
+        }
+    }
+
     public func rememberedAnswer(_ confirmation: MacConfirmation) -> Bool? {
         guard let allowed = rememberedAnswers.answer(for: confirmation) else {
             return nil

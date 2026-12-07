@@ -47,7 +47,7 @@ final class CallerAttributionTests: XCTestCase {
 
         func turnedOff(origin: String?, privileged: Bool = true) -> Bool {
             let reply = notify(origin: origin, privileged: privileged)
-            return !reply.ok && reply.error.contains("started by an incoming message")
+            return !reply.ok && (reply.error.contains("started by an incoming message") || reply.error.contains("couldn't tell which conversation made this"))
         }
 
         func program(window: String, known: Bool = true, live: Bool = false, liveWindows: [String]? = nil) -> String {
@@ -474,7 +474,7 @@ print("queued and bounded")
         XCTAssertEqual(rig.link.activeCaller(tool: "create_hook", wait: 0, resolve: { $0 }), ActiveCaller(session: "owner-chat", chat: "owner-chat"))
         let reply = rig.post("/harness/tasks/create_hook", body: #"{"name":"Fixture","prompt":"Review"}"#)
         XCTAssertEqual(reply.json["ok"] as? Bool, false)
-        XCTAssertTrue((reply.json["error"] as? String)?.contains("started by an incoming message") == true)
+        XCTAssertTrue((reply.json["error"] as? String)?.contains("couldn't tell which conversation made this tasks/create_hook call") == true, "a call Dictator can't trace is refused without blaming the owner's chat")
         XCTAssertTrue(rig.turnedOff(origin: nil, privileged: false))
         XCTAssertEqual(tasks.count, 0)
         XCTAssertEqual(rig.notified.count, 1)
@@ -1365,7 +1365,8 @@ print("clean spawns kept and windowed helpers killed")
         guardian.turnEnded("hook-1-5550001")
         let refused = guardian.check(session: InjectionGuard.unattributed, chat: nil, service: "mac", tool: "show_notification", body: body)
         XCTAssertEqual(refused?.body["ok"] as? Bool, false)
-        XCTAssertTrue((refused?.body["error"] as? String ?? "").contains("started by an incoming message"))
+        XCTAssertTrue((refused?.body["error"] as? String ?? "").contains("couldn't tell which conversation made this mac/show_notification call"))
+        XCTAssertFalse((refused?.body["error"] as? String ?? "").contains("started by an incoming message"), "the call wasn't traced to an incoming message, so the agent isn't told it was")
         XCTAssertNotNil(guardian.check(session: InjectionGuard.unattributed, chat: nil, service: "tasks", tool: "create_hook", body: Data("{}".utf8)))
         XCTAssertNil(guardian.check(session: InjectionGuard.unattributed, chat: nil, service: "tasks", tool: "list_hooks", body: Data("{}".utf8)), "reading stays open")
         XCTAssertNil(guardian.check(session: "owner-chat", chat: "owner-chat", service: "mac", tool: "show_notification", body: body), "an attributed owner chat is unaffected")

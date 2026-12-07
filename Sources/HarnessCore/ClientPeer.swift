@@ -190,13 +190,13 @@ public enum ClientPeer {
             return verdict
         }
         lock.unlock()
-        var verdict = ClientPeerVerdict.stranger
         var code: SecCode?
-        if SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributeAudit: tokenData] as CFDictionary, [], &code) == errSecSuccess, let code {
-            let released = satisfies(code, developerIDRequirement)
-            let signed = satisfies(code, identity)
-            verdict = ClientPeer.verdict(signed: signed, current: signed && satisfies(code, requirement), released: released, signing: released ? signing(code) : nil, setupTool: !signed && satisfies(code, setupRequirement))
+        guard SecCodeCopyGuestWithAttributes(nil, [kSecGuestAttributeAudit: tokenData] as CFDictionary, [], &code) == errSecSuccess, let code else {
+            return .stranger
         }
+        let released = satisfies(code, developerIDRequirement)
+        let signed = satisfies(code, identity)
+        let verdict = ClientPeer.verdict(signed: signed, current: signed && satisfies(code, requirement), released: released, signing: released ? signing(code) : nil, setupTool: !signed && satisfies(code, setupRequirement))
         lock.lock()
         if verdicts.count > 64 {
             verdicts.removeAll()

@@ -133,7 +133,8 @@ Dictator loads the bundled Telegram action catalog and derives its MCP schemas o
     already returned `awaiting_approval` by then; Telegram runs the request and tells the agent when the user answers.
   - Every Mac confirmation except the Accessibility prompt and a combined guard card has an **Always** checkbox. Allow
     with it ticked answers yes from then on, Don't Allow answers no (`RememberedAnswers`, `remembered-answers.json`;
-    MCP tools and Claude Code keep their own allow rule). The answer is keyed by the confirmation's kind and title, or by
+    MCP tools keep both answers as the tool's Allow or Never rule in Plugins, where the user sees and changes them, and
+    an older remembered no for an MCP tool moves there at launch; Claude Code keeps its own allow rule). The answer is keyed by the confirmation's kind and title, or by
     the host or exact address for guard web and network asks, and it is applied before any card goes to Telegram, the
     bot or the Mac. In Lockdown Mode a remembered allow is set aside and Dictator asks. Settings → Mac lists the
     remembered answers with Forget. An answer disappears after Dictator saves the change. If saving fails, the

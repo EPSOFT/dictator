@@ -280,11 +280,7 @@ final class HarnessController {
             guard choice.always else {
                 return choice.allowed
             }
-            if choice.allowed, MacMCPServers.remembers(confirmation.script) {
-                harness?.macMCP.alwaysAllow(confirmation)
-            } else {
-                harness?.rememberedAnswers.remember(confirmation, allowed: choice.allowed)
-            }
+            harness?.rememberAnswer(confirmation, allowed: choice.allowed)
             return choice.allowed
         }
         harness?.onCredentialsChanged = { [weak self] in

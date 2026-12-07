@@ -967,7 +967,7 @@ public final class MacMCPServers {
         let rule = server.rule(for: tool)
         if rule == "deny" {
             journal.log("mcp", "\(server.id).\(tool) denied by the user's rule")
-            return .failure(HarnessFailure("the user doesn't allow \(server.name) → \(tool)"))
+            return .failure(HarnessFailure(MacMCPServers.neverMessage(server: server, tool: tool)))
         }
         if MacMCPServers.needsAccessibility(server, tool: tool), !hasAccessibility() {
             accessibilityLock.lock()
@@ -1058,6 +1058,15 @@ public final class MacMCPServers {
             journal.log("claude", "the user chose not to be asked before each task")
             return true
         }
+        return setToolRule("allow", for: confirmation)
+    }
+
+    @discardableResult
+    public func neverAllow(_ confirmation: MacConfirmation) -> Bool {
+        return setToolRule("deny", for: confirmation)
+    }
+
+    private func setToolRule(_ rule: String, for confirmation: MacConfirmation) -> Bool {
         guard confirmation.script.hasPrefix("mcp:") else {
             return false
         }
@@ -1067,9 +1076,13 @@ public final class MacMCPServers {
         }
         let tool = String(target[target.index(after: dot)...])
         let previous = server
-        server.rules[tool] = "allow"
-        journal.log("mcp", "\(server.id).\(tool) always allowed by the user")
+        server.rules[tool] = rule
+        journal.log("mcp", "\(server.id).\(tool) \(rule == "deny" ? "set to Never" : "always allowed") by the user")
         return (try? save(server, ifCurrent: { $0 == previous }).get()) != nil
+    }
+
+    public static func neverMessage(server: MacMCPServer, tool: String) -> String {
+        return "\(server.name) → \(tool) is set to Never by the user, so it was refused without asking. Don't retry it; tell the user they can change it in Dictator → Plugins → \(server.name), where each tool is set to Allow, Ask or Never."
     }
 
     public func fetchFile(_ path: String) -> Result<[String: Any], HarnessFailure> {

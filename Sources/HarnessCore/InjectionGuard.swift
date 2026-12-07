@@ -1427,6 +1427,10 @@ public final class InjectionGuard: @unchecked Sendable {
         return "\(what) wasn't asked about: an earlier approval in this conversation was left unanswered or declined, so nothing more is asked until the user writes again. This is not a refusal of this request. Do what you can without it, then tell the user in one line what you want to do so they can approve it after they reply."
     }
 
+    static func untraced(_ what: String) -> String {
+        return "Dictator couldn't tell which conversation made this \(what) call while text from an incoming message may still be at work, so it is turned off for this call to keep the user's data safe. This is not the user's refusal and not one of their settings. Do without it, then tell the user in one line what you wanted to do and that Dictator couldn't confirm the request came from their own chat."
+    }
+
     static func unanswered(_ tool: String) -> String {
         return "\(tool) was not allowed this time (no answer from the user). Don't retry it now. read_file and search_files still work for reading files, so answer that way or from what you already have if you can; only if that's impossible, tell the user in one line what you wanted to do with \(tool), so they can approve it after they reply. A missed prompt is not a refusal: when the user asks you to try again, try once more."
     }
@@ -1627,6 +1631,10 @@ public final class InjectionGuard: @unchecked Sendable {
             log("\(session ?? "?") may be answered in a chat others read, so \(service)/\(tool) was refused")
             return .fail("This answer may be posted in a chat other people read, so only reading Telegram, the web and attached media is allowed here; \(service)/\(tool) is turned off.")
         }
+        if session == ProxyServer.unidentifiedCaller, !InjectionGuard.othersMayUse(service: service, tool: tool) {
+            log("a call Dictator couldn't trace to a conversation came while an incoming message may still be at work, so \(service)/\(tool) was refused")
+            return .fail(InjectionGuard.untraced("\(service)/\(tool)"))
+        }
         if InjectionGuard.triggeredByOthers(session), !InjectionGuard.othersMayUse(service: service, tool: tool) {
             log("\(session ?? "?") was started by an incoming message, so \(service)/\(tool) was refused")
             return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
@@ -1634,7 +1642,7 @@ public final class InjectionGuard: @unchecked Sendable {
         if session == InjectionGuard.unattributed, !InjectionGuard.othersMayUse(service: service, tool: tool),
            ToolCallScope.current?.windowlessTaint ?? couldBeUntrustedToolCaller() {
             log("a call Dictator couldn't tie to a conversation came while an incoming message may still be at work, so \(service)/\(tool) was refused")
-            return .fail("This conversation was started by an incoming message, so \(service)/\(tool) is turned off here to keep the user's data safe. Do without it and report what you found; the user can do it from their own chat.")
+            return .fail(InjectionGuard.untraced("\(service)/\(tool)"))
         }
         if isGuest(session), !InjectionGuard.publicMayUse(service: service, tool: tool) {
             log("\(session ?? "?") answers in a chat others read, so \(service)/\(tool) was refused")

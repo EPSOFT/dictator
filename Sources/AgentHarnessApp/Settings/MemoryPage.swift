@@ -133,16 +133,26 @@ enum MemorySettingsPage {
     }
 
     @MainActor
+    private static func deepBackgroundInstall(_ controller: HarnessController) -> BackgroundInstall? {
+        guard !controller.deepMemoryInstalled else { return nil }
+        return controller.backgroundInstalls.first { $0.id == HarnessPlugins.memoryId }
+    }
+
+    @MainActor
     private static func deepAccessoryKey(_ controller: HarnessController) -> String {
-        if controller.installingPlugin == HarnessPlugins.memoryId || controller.waitingToInstall == HarnessPlugins.memoryId { return "spinner" }
+        if controller.installingPlugin == HarnessPlugins.memoryId || controller.waitingToInstall == HarnessPlugins.memoryId || deepBackgroundInstall(controller)?.isActive == true { return "spinner" }
+        if deepBackgroundInstall(controller)?.failure != nil { return "retry" }
         if !controller.deepMemoryInstalled { return "install.\(controller.installingPlugin == nil && controller.isProvisioned)" }
         return "toggle.\(!controller.deepPaused)"
     }
 
     @MainActor
     private static func deepAccessory(_ controller: HarnessController) -> SettingsAccessory {
-        if controller.installingPlugin == HarnessPlugins.memoryId || controller.waitingToInstall == HarnessPlugins.memoryId {
+        if controller.installingPlugin == HarnessPlugins.memoryId || controller.waitingToInstall == HarnessPlugins.memoryId || deepBackgroundInstall(controller)?.isActive == true {
             return .spinner
+        }
+        if deepBackgroundInstall(controller)?.failure != nil {
+            return .button(L10n.tr("homePage.try.again"), destructive: false, enabled: true, { controller.retryBackgroundInstalls() })
         }
         if !controller.deepMemoryInstalled {
             return .button(L10n.tr("computerPage.install"), destructive: false, enabled: controller.installingPlugin == nil && controller.isProvisioned, { controller.setDeepMemory(true) })
@@ -157,6 +167,13 @@ enum MemorySettingsPage {
         }
         if controller.waitingToInstall == HarnessPlugins.memoryId {
             return L10n.tr("memoryPage.installs.as.soon.as.the.agent.finishes.what")
+        }
+        if let install = deepBackgroundInstall(controller) {
+            if let failure = install.failure {
+                let reason = CoreL10n.diagnostic(failure)
+                return reason.prefix(1).uppercased() + reason.dropFirst()
+            }
+            return L10n.tr("memoryPage.installing", L10n.argument(install.detail))
         }
         guard controller.deepMemoryInstalled else {
             return L10n.tr("memoryPage.not.installed.a.memory.engine.hindsight.in.the")

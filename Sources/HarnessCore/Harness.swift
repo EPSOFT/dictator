@@ -311,6 +311,7 @@ public final class Harness {
         macCalendar = MacCalendarTools(store: calendarStore, enabledAt: { [weak self] in self?.integrations.macCalendarConnection }, confirm: { [weak self] in self?.confirmMacScript($0) ?? false })
         macMCP = MacMCPServers(url: paths.root.appendingPathComponent("mcp.json"), journal: journal, tokens: MCPTokenStore(secrets: secrets))
         macMCP.addBuiltIns()
+        moveRememberedToolRefusalsToPlugins()
         macMCP.caller = { [weak self] in
             guard let self else {
                 return nil
