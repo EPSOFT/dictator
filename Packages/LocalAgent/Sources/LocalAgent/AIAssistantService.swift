@@ -100,6 +100,7 @@ public final class AIAssistantService {
     private let enabledPromise: ValuePromise<Bool>
     private var timer: SwiftSignalKit.Timer?
     private var pairingPresented = false
+    private let decliningPairing = Atomic<Int>(value: 0)
     private let makeClient: () -> LocalAgentClient
     private let passcodeGate: LocalAgentPasscodeGate
     private let defaults: UserDefaults
@@ -111,6 +112,7 @@ public final class AIAssistantService {
     private var modelInfoForced = true
 
     public var onPairingRequested: (() -> Void)?
+    public var presentPairingRequest: (() -> Bool)?
     public var relaunchHarness: (() -> Void)?
     public static let relaunchInterval: TimeInterval = 60
     public static let healthyUptime: TimeInterval = 20
@@ -215,6 +217,31 @@ public final class AIAssistantService {
         queue.async { [weak self] in
             self?.modelInfoForced = true
             self?.poll()
+        }
+    }
+
+    public func refreshPairingPrompt(force: Bool = false) {
+        if force && decliningPairing.with({ $0 == 0 }) {
+            pairingPresented = false
+            presentPendingPairingIfNeeded()
+        }
+        refresh()
+    }
+
+    private func presentPendingPairingIfNeeded() {
+        guard decliningPairing.with({ $0 == 0 }), let status = currentConnection.status, status.pairingRequested && !status.paired else {
+            return
+        }
+        guard !pairingPresented else {
+            return
+        }
+        if let present = presentPairingRequest {
+            if present() {
+                pairingPresented = true
+            }
+        } else if let handler = onPairingRequested {
+            pairingPresented = true
+            handler()
         }
     }
 
@@ -391,13 +418,12 @@ public final class AIAssistantService {
                     self.isEnabled = enabled
                 }
                 if status.pairingRequested && !status.paired {
-                    if !self.pairingPresented {
-                        self.pairingPresented = true
-                        self.onPairingRequested?()
-                    }
+                    self.presentPendingPairingIfNeeded()
                 } else {
                     self.pairingPresented = false
                 }
+            } else {
+                self.pairingPresented = false
             }
         }
     }
@@ -446,8 +472,11 @@ public final class AIAssistantService {
     }
 
     public func declinePairing() -> Signal<Void, LocalAgentError> {
+        _ = decliningPairing.modify { $0 + 1 }
         return perform { $0.declinePairing() } |> afterNext { [weak self] _ in
             self?.refresh()
+        } |> afterDisposed { [weak self] in
+            _ = self?.decliningPairing.modify { max(0, $0 - 1) }
         }
     }
 

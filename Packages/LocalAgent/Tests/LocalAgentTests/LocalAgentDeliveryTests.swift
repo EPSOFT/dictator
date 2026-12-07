@@ -44,7 +44,7 @@ func readMockHTTPRequest(from fd: Int32) -> String {
     return String(decoding: data, as: UTF8.self)
 }
 
-private final class ScriptedAgentServer {
+final class ScriptedAgentServer {
     enum Step {
         case close
         case drop

@@ -78,6 +78,8 @@ public final class Harness {
     private var clientServers: [ClientServer] = []
     private let clientServersLock = NSLock()
     private var controlGeneration = 0
+    private var sharedControlStarted = false
+    private var sharedControlDesired = false
     private var signalSources: [DispatchSourceSignal] = []
     public var handlesSignals = true
     public var confirmMacScript: (MacConfirmation) -> Bool = { _ in false }
@@ -1204,37 +1206,60 @@ public final class Harness {
         })
         clientServersLock.lock()
         clientServers.append(server)
+        sharedControlDesired = shareWithSandboxedTelegram
+        sharedControlStarted = false
+        clientServersLock.unlock()
+        if shareWithSandboxedTelegram {
+            ensureSandboxedControlServer()
+        }
+    }
+
+    public func ensureSandboxedControlServer() {
+        guard let shared = paths.sandboxedTelegramSocket else { return }
+        clientServersLock.lock()
+        guard sharedControlDesired, !sharedControlStarted, let primary = clientServers.first else {
+            clientServersLock.unlock()
+            return
+        }
+        sharedControlStarted = true
         let generation = controlGeneration
         clientServersLock.unlock()
-        if shareWithSandboxedTelegram, let shared = paths.sandboxedTelegramSocket {
-            let sharedServer = ClientServer(socketURL: shared, hooks: hooks, journal: journal, broker: broker, uploads: uploads, tasks: tasks, automations: automations, agents: agents, integrations: integrations, memory: memory, deepMemory: deepMemory, appUsage: appUsage, groups: groups, liveTurns: server.liveTurns)
-            sharedServer.transfer = broker.transfer
-            sharedServer.appHooks = appHooks
-            sharedServer.loops = loops
-            sharedServer.toolLearning = toolLearning
-            sharedServer.phrasebook = phrasebook
-            sharedServer.goals = goals
-            sharedServer.updates = updates
-            sharedServer.assets = telegramAssets
-            let journal = self.journal
-            let permissions = paths.telegramPermissions
-            let permissionsMirror = paths.sandboxedTelegramPermissions
-            DispatchQueue.global(qos: .utility).async { [weak self] in
-                if permissionsMirror != nil, !TelegramPermissions.mirror(from: permissions, to: permissionsMirror) {
-                    journal.log("client", "the Telegram rules couldn't be shared with the sandboxed Telegram build")
-                }
-                do {
-                    try sharedServer.start()
-                } catch {
-                    journal.log("client", "no socket for the sandboxed Telegram build (\(error)); it needs Dictator signed with a provisioning profile for the \(HarnessPaths.telegramAppGroup) app group")
-                    return
-                }
-                guard let self, self.keepSharedServer(sharedServer, generation: generation) else {
-                    sharedServer.stop()
-                    return
-                }
+        let sharedServer = ClientServer(socketURL: shared, hooks: primary.hooks, journal: journal, broker: broker, uploads: uploads, tasks: tasks, automations: automations, agents: agents, integrations: integrations, memory: memory, deepMemory: deepMemory, appUsage: appUsage, groups: groups, liveTurns: primary.liveTurns)
+        sharedServer.transfer = broker.transfer
+        sharedServer.appHooks = appHooks
+        sharedServer.loops = loops
+        sharedServer.toolLearning = toolLearning
+        sharedServer.phrasebook = phrasebook
+        sharedServer.goals = goals
+        sharedServer.updates = updates
+        sharedServer.assets = telegramAssets
+        let journal = self.journal
+        let permissions = paths.telegramPermissions
+        let permissionsMirror = paths.sandboxedTelegramPermissions
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            if permissionsMirror != nil, !TelegramPermissions.mirror(from: permissions, to: permissionsMirror) {
+                journal.log("client", "the Telegram rules couldn't be shared with the sandboxed Telegram build")
+            }
+            do {
+                try sharedServer.start()
+            } catch {
+                journal.log("client", "no socket for the sandboxed Telegram build (\(error)); it needs Dictator signed with a provisioning profile for the \(HarnessPaths.telegramAppGroup) app group")
+                self?.clearSharedControlAttempt(generation: generation)
+                return
+            }
+            guard let self, self.keepSharedServer(sharedServer, generation: generation) else {
+                sharedServer.stop()
+                return
             }
         }
+    }
+
+    private func clearSharedControlAttempt(generation: Int) {
+        clientServersLock.lock()
+        if generation == controlGeneration {
+            sharedControlStarted = false
+        }
+        clientServersLock.unlock()
     }
 
     private func keepSharedServer(_ server: ClientServer, generation: Int) -> Bool {
@@ -1323,6 +1348,8 @@ public final class Harness {
         let servers = clientServers
         clientServers = []
         controlGeneration += 1
+        sharedControlStarted = false
+        sharedControlDesired = false
         clientServersLock.unlock()
         servers.forEach { $0.stop() }
         stopSealing()

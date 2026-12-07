@@ -672,6 +672,7 @@ final class HarnessController {
             rehearsal.connect()
             return
         }
+        harness?.ensureSandboxedControlServer()
         harness?.pairingRequested = true
         message = nil
         refresh()
@@ -684,6 +685,11 @@ final class HarnessController {
             bringTelegramForward()
             return
         }
+        activateRunningTelegram(app)
+    }
+
+    private func activateRunningTelegram(_ app: NSRunningApplication) {
+        let pid = app.processIdentifier
         guard let url = app.bundleURL else {
             app.activate()
             return
@@ -698,9 +704,13 @@ final class HarnessController {
     }
 
     private func bringTelegramForward() {
+        if let pid = harness?.telegramProcess, let app = NSRunningApplication(processIdentifier: pid), !app.isTerminated {
+            activateRunningTelegram(app)
+            return
+        }
         let running = TelegramApps.allBundleIdentifiers.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0) }.filter { !$0.isTerminated }
-        if let app = running.first {
-            app.activate()
+        if let app = running.first(where: { $0.bundleURL.flatMap { TelegramApps.app(at: $0)?.isHarness } == true }) ?? running.first {
+            activateRunningTelegram(app)
             return
         }
         Task.detached(priority: .userInitiated) {

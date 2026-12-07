@@ -426,6 +426,115 @@ final class AIAssistantConnectionTests: LocalAgentTestCase {
         XCTAssertTrue(service.isEnabled)
     }
 
+    func testPairingRequestRecoversAfterLateHandlerBlockedPresentationDisconnectAndActivation() {
+        let defaults = UserDefaults(suiteName: "ai-assistant-tests-\(UUID().uuidString)")!
+        let service = AIAssistantService(defaults: defaults)
+        let waiting = AIAssistantConnection.connected(LocalAgentStatus(paired: false, pairingRequested: true))
+        service.apply(waiting)
+        drainMain()
+
+        var allowPresentation = false
+        var attempts = 0
+        var presented = 0
+        service.presentPairingRequest = {
+            attempts += 1
+            guard allowPresentation else { return false }
+            presented += 1
+            return true
+        }
+        service.refreshPairingPrompt(force: true)
+        XCTAssertEqual(attempts, 1, "refreshing after installing the handler checks an already pending pairing request")
+        XCTAssertEqual(presented, 0)
+
+        allowPresentation = true
+        service.apply(waiting)
+        drainMain()
+        XCTAssertEqual(attempts, 2, "a blocked presentation does not latch pairingPresented")
+        XCTAssertEqual(presented, 1)
+
+        service.apply(waiting)
+        drainMain()
+        XCTAssertEqual(presented, 1, "already presented pairing does not duplicate on polls")
+
+        service.apply(.notRunning)
+        drainMain()
+        service.apply(waiting)
+        drainMain()
+        XCTAssertEqual(presented, 2, "disconnecting resets pairingPresented for the next connection")
+
+        service.refreshPairingPrompt(force: true)
+        drainMain()
+        XCTAssertEqual(presented, 3, "app activation or deep link forces re-presentation while pairing is pending")
+    }
+
+    func testEndToEndUnixSocketPairingFlowRecoversAndCompletes() {
+        let server = ScriptedAgentServer("pairing-e2e")
+        defer { server.stop() }
+        let waitingBody = #"{"phase":"stopped","ready":false,"paired":false,"pairingRequested":true,"lockdown":false}"#
+        let pairedBody = #"{"phase":"ready","ready":true,"paired":true,"pairingRequested":false,"lockdown":false}"#
+        server.serve([
+            .answer(200, waitingBody),
+            .answer(200, waitingBody),
+            .answer(200, #"{"ok":true}"#),
+            .answer(200, pairedBody),
+            .answer(200, pairedBody),
+        ])
+
+        let defaults = UserDefaults(suiteName: "ai-assistant-socket-tests-\(UUID().uuidString)")!
+        let gate = LocalAgentPasscodeGate(locked: false)
+        let service = AIAssistantService(defaults: defaults, passcodeGate: gate, makeClient: {
+            LocalAgentClient(socketPath: server.path, requirement: nil)
+        })
+        defer { service.stop() }
+
+        var unlocked = false
+        var attempts = 0
+        var presented = 0
+        let firstAttempt = expectation(description: "blocked attempt while locked")
+        let unlockedPresent = expectation(description: "presented after unlock")
+        service.presentPairingRequest = {
+            attempts += 1
+            if !unlocked {
+                firstAttempt.fulfill()
+                return false
+            }
+            presented += 1
+            if presented == 1 {
+                unlockedPresent.fulfill()
+            }
+            return true
+        }
+
+        service.refresh()
+        wait(for: [firstAttempt], timeout: 5)
+        XCTAssertEqual(presented, 0)
+
+        unlocked = true
+        service.refreshPairingPrompt(force: true)
+        wait(for: [unlockedPresent], timeout: 5)
+        XCTAssertEqual(presented, 1)
+
+        let pairDone = expectation(description: "pair over unix socket")
+        var pairError: LocalAgentError?
+        let disposable = service.pair().start(next: { _ in
+            pairDone.fulfill()
+        }, error: { error in
+            pairError = error
+            pairDone.fulfill()
+        })
+        defer { disposable.dispose() }
+        wait(for: [pairDone], timeout: 5)
+        XCTAssertNil(pairError)
+
+        let deadline = Date().addingTimeInterval(3)
+        while service.currentConnection.status?.paired != true && Date() < deadline {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertEqual(service.currentConnection.status?.paired, true)
+        XCTAssertEqual(service.currentConnection.status?.pairingRequested, false)
+        XCTAssertTrue(server.requests.contains(where: { $0.contains("POST /v1/pair ") }))
+    }
+
     private func drainMain() {
         let done = expectation(description: "main")
         DispatchQueue.main.async { done.fulfill() }
