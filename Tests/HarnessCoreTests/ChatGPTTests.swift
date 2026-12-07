@@ -242,6 +242,37 @@ final class ResponsesBridgeTests: XCTestCase {
         XCTAssertTrue(text.hasSuffix("data: [DONE]\n\n"))
     }
 
+    func testIncompleteResponsesKeepTheirFinishReason() throws {
+        for (reason, finishReason) in [("content_filter", "content_filter"), ("max_output_tokens", "length")] {
+            let incomplete = Self.event([
+                "type": "response.incomplete",
+                "response": ["status": "incomplete", "incomplete_details": ["reason": reason]],
+            ])
+
+            let streaming = ResponsesStreamTranslator(streaming: true, model: "m")
+            streaming.head(status: 200)
+            let emissions = streaming.feed(incomplete) + streaming.finish()
+            let terminal = try XCTUnwrap(Self.chunks(emissions).last)
+            let streamedChoice = try XCTUnwrap((terminal["choices"] as? [[String: Any]])?.first)
+            XCTAssertEqual(streamedChoice["finish_reason"] as? String, finishReason, reason)
+            guard case let .chunk(done)? = emissions.last else {
+                return XCTFail("expected the end of the stream")
+            }
+            XCTAssertEqual(String(decoding: done, as: UTF8.self), "data: [DONE]\n\n")
+
+            let buffered = ResponsesStreamTranslator(streaming: false, model: "m")
+            buffered.head(status: 200)
+            _ = buffered.feed(incomplete)
+            guard case let .respond(status, body)? = buffered.finish().last else {
+                return XCTFail("expected a completion response")
+            }
+            XCTAssertEqual(status, 200)
+            let response = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+            let bufferedChoice = try XCTUnwrap((response["choices"] as? [[String: Any]])?.first)
+            XCTAssertEqual(bufferedChoice["finish_reason"] as? String, finishReason, reason)
+        }
+    }
+
     func testStreamWithoutCompletionIsAFailure() {
         let translator = ResponsesStreamTranslator(streaming: false, model: "m")
         translator.head(status: 200)

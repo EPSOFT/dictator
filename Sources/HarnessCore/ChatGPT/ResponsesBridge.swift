@@ -523,7 +523,8 @@ public final class ResponsesStreamTranslator {
                 reasoningTokens = ((usage["output_tokens_details"] as? [String: Any])?["reasoning_tokens"] as? NSNumber)?.intValue ?? 0
             }
             if event["type"] as? String == "response.incomplete" || response["status"] as? String == "incomplete" {
-                finishReason = "length"
+                let details = response["incomplete_details"] as? [String: Any]
+                finishReason = (details?["reason"] as? String) == "content_filter" ? "content_filter" : "length"
             } else {
                 finishReason = calls.isEmpty ? "stop" : "tool_calls"
             }
