@@ -83,8 +83,7 @@ final class GuestNameLookupTests: XCTestCase {
     }
 
     func testTheVMsResolverAsksTheRelayStubFirstAndKeepsTheNATServersAsFallback() {
-        XCTAssertTrue(GuestGuardian.resolverScript.contains("set -- \(GuestNameLookup.systemResolver) \"$@\""))
-        XCTAssertTrue(GuestGuardian.resolverScript.contains("if [ -f /etc/systemd/system/harness-egress.service ]"))
+        XCTAssertTrue(GuestGuardian.resolverScript.contains("set -- \(GuestNameLookup.systemResolver) $upstream"), "a VM without the relay is refused at once on the stub and asks the NAT servers next")
         XCTAssertTrue(EgressGuest.relay.contains("SYSTEM_DNS = \"\(GuestNameLookup.systemResolver)\""))
         XCTAssertFalse(EgressGuest.relay.contains("{{SYSTEM_USERS}}"))
         XCTAssertFalse(EgressGuest.relay.contains("\"hermes\", "), "the agent's lookups always go through the guarded port")
