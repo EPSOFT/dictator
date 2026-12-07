@@ -1186,9 +1186,12 @@ if __name__ == "__main__":
     done
     [ -n "$upstream" ] || exit 1
     set -- $upstream
+    if [ -f /etc/systemd/system/harness-egress.service ]; then
+      set -- \(GuestNameLookup.systemResolver) "$@"
+    fi
     printf 'nameserver %s\\n' "$@" > /etc/resolv.conf.harness
     mv -f /etc/resolv.conf.harness /etc/resolv.conf
-    echo "guardian: DNS servers: $*. The egress relay checks the agent's lookups" | /usr/local/bin/harness-log
+    echo "guardian: DNS servers: $*. The egress relay checks the agent's lookups and asks the Mac's resolver first" | /usr/local/bin/harness-log
     """
 
     static let installResolver = """

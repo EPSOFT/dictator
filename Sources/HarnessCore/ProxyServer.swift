@@ -77,6 +77,9 @@ public final class ProxyServer {
     private let agents: CustomAgents?
     private let integrations: Integrations?
     private let connectionQueue = DispatchQueue(label: "agent-harness.proxy", attributes: .concurrent)
+    public var resolvesGuestNames: Bool
+    var guestNames = GuestNameLookup()
+    private var guestNamesSeen = false
     private let harnessLock = NSLock()
     private var harnessCalls = 0
     public var onGuestEvent: ((String) -> Void)?
@@ -218,6 +221,7 @@ public final class ProxyServer {
 
     public init(config: HarnessConfig, llmKey: String?, agentAPIKey: String, journal: Journal, usageURL: URL?, broker: ActionBroker? = nil, macScripts: MacScriptBroker? = nil, secrets: SecretVault? = nil, tasks: BackgroundTasks? = nil, widgets: WidgetLibrary? = nil, widgetRunner: ActionBroker? = nil, uploads: UploadStore? = nil, automations: Automations? = nil, agents: CustomAgents? = nil, integrations: Integrations? = nil, missions: Missions? = nil, timers: ChatTimers? = nil, appHooks: AppHooks? = nil, groups: AgentGroups? = nil) {
         self.config = config
+        self.resolvesGuestNames = config.internet
         self.automations = automations
         self.agents = agents
         self.integrations = integrations
@@ -413,7 +417,7 @@ public final class ProxyServer {
     public func handle(_ request: HTTPRequest, writer: SocketWriter) {
         let path = request.path
         if path.hasPrefix("/harness/") {
-            let light = (request.method != "POST" && path != "/harness/widgets/next") || path == "/harness/log"
+            let light = (request.method != "POST" && path != "/harness/widgets/next") || path == "/harness/log" || path == GuestNameLookup.route
             if !light {
                 guard enterHarness() else {
                     journal.log("proxy", "busy: \(ProxyServer.maxHarnessCalls) tool calls already waiting; refused \(request.method) \(path)")
@@ -440,6 +444,29 @@ public final class ProxyServer {
             journal.log("proxy", "blocked unknown route \(request.method) \(path)")
             writer.respondJSON(status: 404, ["error": "unknown route"])
         }
+    }
+
+    private func resolveGuestName(_ request: HTTPRequest, writer: SocketWriter) {
+        guard resolvesGuestNames else {
+            writer.respondJSON(status: 403, ["error": "the VM has no internet access"])
+            return
+        }
+        guard let object = (try? JSONSerialization.jsonObject(with: request.body)) as? [String: Any], let name = (object["name"] as? String).flatMap(GuestNameLookup.acceptable) else {
+            writer.respondJSON(status: 400, ["error": "expected {\"name\": a public host name}"])
+            return
+        }
+        guard let addresses = guestNames.addresses(of: name) else {
+            writer.respondJSON(status: 503, ["error": "the Mac didn't answer in time"])
+            return
+        }
+        harnessLock.lock()
+        let first = !guestNamesSeen
+        guestNamesSeen = true
+        harnessLock.unlock()
+        if first {
+            journal.log("egress", "the VM looks up host names through the Mac's own resolver, not the NAT network's DNS")
+        }
+        writer.respondJSON(status: 200, ["addresses": addresses])
     }
 
     public static let originPrefix = "HARNESS-ORIGIN "
@@ -494,7 +521,7 @@ public final class ProxyServer {
         return (strictest, nil)
     }
 
-    static let rootOnly: Set<String> = ["/harness/egress", "/harness/guardian/next", "/harness/guardian/result", "/harness/guardian/claim"]
+    static let rootOnly: Set<String> = ["/harness/egress", GuestNameLookup.route, "/harness/guardian/next", "/harness/guardian/result", "/harness/guardian/claim"]
     private var rootSeen = Set<String>()
 
     private func handleHarness(_ request: HTTPRequest, writer: SocketWriter) {
@@ -504,7 +531,7 @@ public final class ProxyServer {
                 writer.respondJSON(status: 403, ["error": "only Dictator's root services may call this"])
                 return
             }
-            let who = request.path == "/harness/egress" ? "egress relay" : "guardian"
+            let who = request.path == "/harness/egress" || request.path == GuestNameLookup.route ? "egress relay" : "guardian"
             harnessLock.lock()
             let first = rootSeen.insert(who).inserted
             harnessLock.unlock()
@@ -665,6 +692,8 @@ public final class ProxyServer {
             }
             let allow = tools.guardian?.egress(host: host, port: (object["port"] as? NSNumber)?.intValue ?? 443, dns: object["dns"] as? Bool ?? false, running: tools.running(), process: ProxyServer.egressProcess(object["process"])) ?? true
             writer.respondJSON(status: 200, ["allow": allow])
+        case ("POST", GuestNameLookup.route):
+            resolveGuestName(request, writer: writer)
         case ("GET", "/harness/guardian/next"):
             guard let guardianRunner else {
                 writer.respondJSON(status: 403, ["error": "not the guardian"])

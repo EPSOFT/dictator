@@ -22,7 +22,8 @@ public enum EgressGuest {
     """
 
     public static var relay: String {
-        return relaySource.replacingOccurrences(of: "{{TRANSPORT}}", with: GuestGuardian.transport).replacingOccurrences(of: "{{TAINT}}", with: GuestGuardian.taint)
+        let systemUsers = "(" + networkedSystemUsers.filter { $0 != "hermes" }.map { "\"\($0)\", " }.joined() + ")"
+        return relaySource.replacingOccurrences(of: "{{TRANSPORT}}", with: GuestGuardian.transport).replacingOccurrences(of: "{{TAINT}}", with: GuestGuardian.taint).replacingOccurrences(of: "{{SYSTEM_DNS}}", with: GuestNameLookup.systemResolver).replacingOccurrences(of: "{{SYSTEM_USERS}}", with: systemUsers)
     }
 
     public static let relaySource = #"""
@@ -42,6 +43,12 @@ import time
 
 RELAY_PORT = 3129
 DNS_PORT = 5353
+SYSTEM_DNS = "{{SYSTEM_DNS}}"
+SYSTEM_USERS = {{SYSTEM_USERS}}
+LOOKUP_TYPES = {1: socket.AF_INET, 28: socket.AF_INET6}
+LOOKUP_WAIT = 3.5
+FORWARD_WAIT = 1.5
+MAX_RECORDS = 8
 SO_ORIGINAL_DST = 80
 NAMES = {}
 NAMES_LOCK = threading.Lock()
@@ -426,9 +433,9 @@ def remember(name, answer):
         pass
 
 
-def refused(packet):
+def refused(packet, code=5):
     flags = struct.unpack(">H", packet[2:4])[0]
-    return packet[:2] + struct.pack(">H", (flags | 0x8000) & 0xFFF0 | 5) + packet[4:6] + b"\x00\x00\x00\x00\x00\x00" + packet[12:question(packet)[1]]
+    return packet[:2] + struct.pack(">H", (flags | 0x8000) & 0xFFF0 | code) + packet[4:6] + b"\x00\x00\x00\x00\x00\x00" + packet[12:question(packet)[1]]
 
 
 def upstream_resolver():
@@ -436,11 +443,71 @@ def upstream_resolver():
         try:
             for line in open(path):
                 parts = line.split()
-                if len(parts) >= 2 and parts[0] == "nameserver" and ":" not in parts[1]:
+                if len(parts) >= 2 and parts[0] == "nameserver" and ":" not in parts[1] and not parts[1].startswith("127."):
                     return parts[1]
         except OSError:
             continue
-    return "127.0.0.53"
+    return None
+
+
+def query_type(packet):
+    name, end = question(packet)
+    if not name or end > len(packet):
+        return None
+    kind, klass = struct.unpack(">HH", packet[end - 4:end])
+    return kind if klass == 1 else None
+
+
+def mac_addresses(name):
+    try:
+        status, data = privileged("POST", "/harness/resolve", json.dumps({"name": name}).encode(), timeout=LOOKUP_WAIT)
+        if status != 200:
+            return None
+        found = json.loads(data.decode() or "{}").get("addresses")
+    except Exception:
+        return None
+    if not isinstance(found, list):
+        return None
+    return [entry for entry in found if isinstance(entry, str)]
+
+
+def synthesized(packet, kind, addresses):
+    records = []
+    for text in addresses:
+        try:
+            records.append(socket.inet_pton(LOOKUP_TYPES[kind], text))
+        except (OSError, ValueError):
+            continue
+    records = records[:MAX_RECORDS]
+    flags = struct.unpack(">H", packet[2:4])[0]
+    header = packet[:2] + struct.pack(">HHHHH", 0x8000 | (flags & 0x7900) | 0x0080, 1, len(records), 0, 0)
+    body = b"".join(b"\xc0\x0c" + struct.pack(">HHIH", kind, 1, 60, len(rdata)) + rdata for rdata in records)
+    return header + packet[12:question(packet)[1]] + body
+
+
+def forwarded(packet):
+    upstream = upstream_resolver()
+    if not upstream:
+        return None
+    forward = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    forward.settimeout(FORWARD_WAIT)
+    try:
+        forward.sendto(packet, (upstream, 53))
+        reply, _ = forward.recvfrom(65535)
+        return reply
+    except OSError:
+        return None
+    finally:
+        forward.close()
+
+
+def resolve(packet, name):
+    kind = query_type(packet)
+    if kind in LOOKUP_TYPES:
+        found = mac_addresses(name)
+        if found:
+            return synthesized(packet, kind, found)
+    return forwarded(packet)
 
 
 def answer(server, packet, client):
@@ -451,31 +518,79 @@ def answer(server, packet, client):
     if not decide(name, 53, dns=True, who=process("udp", client)):
         server.sendto(refused(packet), client)
         return
-    forward = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    forward.settimeout(4)
+    reply = resolve(packet, name)
+    if reply is None:
+        server.sendto(refused(packet, 2), client)
+        return
+    remember(name, reply)
+    server.sendto(reply, client)
+
+
+def socket_owner(kind, address, port):
+    wanted = hex_endpoint(address, port)
+    for name in (kind, kind + "6"):
+        try:
+            with open("/proc/net/" + name) as handle:
+                next(handle)
+                for line in handle:
+                    parts = line.split()
+                    if len(parts) > 9 and parts[1] in wanted:
+                        return int(parts[7])
+        except (OSError, StopIteration, ValueError):
+            continue
+    return None
+
+
+def system_uids():
+    found = {0}
     try:
-        forward.sendto(packet, (upstream_resolver(), 53))
-        reply, _ = forward.recvfrom(65535)
-        if name:
-            remember(name, reply)
-        server.sendto(reply, client)
-    except OSError:
+        import pwd
+        for user in SYSTEM_USERS:
+            try:
+                found.add(pwd.getpwnam(user).pw_uid)
+            except KeyError:
+                continue
+    except ImportError:
         pass
-    finally:
-        forward.close()
+    found.discard(HERMES)
+    return found
 
 
-def dns():
+def answer_system(server, packet, client):
+    owner = socket_owner("udp", client[0], client[1])
+    if owner is None or owner == HERMES or owner not in system_uids():
+        server.sendto(refuse(packet), client)
+        return
+    name = acceptable(packet)
+    reply = resolve(packet, name) if name else forwarded(packet)
+    if reply is None:
+        reply = refused(packet, 2) if name else refuse(packet)
+    server.sendto(reply, client)
+
+
+def serve_dns(address, port, handler):
     server = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    server.bind(("127.0.0.1", DNS_PORT))
+    server.bind((address, port))
     while True:
         packet, client = server.recvfrom(65535)
         if len(packet) > 12:
-            threading.Thread(target=answer, args=(server, packet, client), daemon=True).start()
+            threading.Thread(target=handler, args=(server, packet, client), daemon=True).start()
+
+
+def dns():
+    serve_dns("127.0.0.1", DNS_PORT, answer)
+
+
+def system_dns():
+    try:
+        serve_dns(SYSTEM_DNS, 53, answer_system)
+    except OSError as error:
+        log("the VM's own name lookups use the NAT network's DNS: %s" % error)
 
 
 if __name__ == "__main__":
     threading.Thread(target=dns, daemon=True).start()
+    threading.Thread(target=system_dns, daemon=True).start()
     log("guarding the agent's connections")
     relay()
 """#

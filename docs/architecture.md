@@ -175,6 +175,12 @@ for line endings, and decodes each complete line once before routing notificatio
 - Internet access is on by default: the VM gets a NAT network device so the agent can browse and download. Turn it off
   in Agent Harness → Model → Internet access, or with `agent-harness config set internet off`; the VM then has no
   network device at all. Changing it restarts the VM.
+- Host names are looked up on the Mac, not by the NAT network's DNS proxy, which VPNs and DNS filters often break. The
+  egress relay serves DNS inside the VM: the agent's lookups on 127.0.0.1:5353 after the guard allows the name, and the
+  system's (root and the networked system users in `/etc/resolv.conf`) on `127.0.0.153`. It asks the Mac over a
+  reserved vsock port (`/harness/resolve`, root only, refused while internet access is off), which answers with the
+  Mac's own resolver and never returns loopback or link-local addresses. Other record types, and names the Mac can't
+  resolve, still go to the NAT server. Dictator itself never changes the Mac's network settings, DNS or firewall.
 - Either way, the host's channels are vsock ports only: the proxy (8080) for model calls, logs, tools and actions, and
   the agent API (8642) that only the host can open. The real model key never enters the VM, even with internet on.
 - The VM holds a placeholder model key. The host adds the real OpenRouter key from the Keychain.
