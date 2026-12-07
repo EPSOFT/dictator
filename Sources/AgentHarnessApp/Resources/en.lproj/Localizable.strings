@@ -614,7 +614,7 @@
 "modelPage.remove.652" = "Remove %1$@?";
 "modelPage.reports.go.to.telegram.as.the.agent.writes" = "Reports go to Telegram as the agent writes them.";
 "modelPage.review.background.reports" = "Review background reports";
-"modelPage.risky.commands.wait.for.approval.and.time.out" = "Risky commands wait for approval and time out after 5 minutes.";
+"modelPage.risky.commands.wait.for.approval.and.time.out" = "Risky commands ask you in Telegram or on the Mac first; one you don't answer isn't run.";
 "modelPage.run.commands.without.asking" = "Run commands without asking";
 "modelPage.same.as.main.model" = "Same as main model";
 "modelPage.search.models" = "Search models";

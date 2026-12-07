@@ -675,6 +675,9 @@ extension Harness {
             link.toolEnded = { [weak integrity] _, _, id in
                 integrity?.persistDone(callId: id)
             }
+            link.approvalRequested = { [weak self] key, approval in
+                self?.commandApproval(key: key, approval) ?? "deny"
+            }
             integrity.helpers = { [weak self] in
                 ((try? self?.loadConfig())?.vmServers ?? []).map { [$0.command] + $0.args }
             }

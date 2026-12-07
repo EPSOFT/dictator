@@ -305,6 +305,7 @@ final class FakeHermes {
     var hangs: ((HTTPRequest) -> Bool)?
     var hangTool: ((HTTPRequest) -> String)?
     var breaksOff: ((HTTPRequest) -> DispatchSemaphore?)?
+    var events: ((HTTPRequest) -> String)?
 
     var requests: [HTTPRequest] {
         lock.lock()
@@ -366,6 +367,9 @@ final class FakeHermes {
                 let cut = breaksOff?(request)
                 writer.writeHead(status: 200, headers: [("Content-Type", "text/event-stream"), ("X-Hermes-Session-Id", session)], contentLength: cut == nil ? nil : 1 << 20)
                 writer.write(Data("event: hermes.tool.progress\ndata: {\"tool\":\"terminal\"}\n\n".utf8))
+                if let events {
+                    writer.write(Data(events(request).utf8))
+                }
                 if let cut {
                     cut.wait()
                     return

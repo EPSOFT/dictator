@@ -614,7 +614,7 @@
 "modelPage.remove.652" = "Rimuovere %1$@?";
 "modelPage.reports.go.to.telegram.as.the.agent.writes" = "I resoconti arrivano a Telegram come li scrive l’agente.";
 "modelPage.review.background.reports" = "Verifica resoconti in background";
-"modelPage.risky.commands.wait.for.approval.and.time.out" = "I comandi rischiosi attendono conferma e scadono dopo 5 minuti.";
+"modelPage.risky.commands.wait.for.approval.and.time.out" = "I comandi rischiosi ti chiedono prima conferma in Telegram o sul Mac; se non rispondi, non vengono eseguiti.";
 "modelPage.run.commands.without.asking" = "Esegui comandi senza chiedere";
 "modelPage.same.as.main.model" = "Come il modello principale";
 "modelPage.search.models" = "Cerca modelli";

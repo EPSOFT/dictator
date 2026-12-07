@@ -614,7 +614,7 @@
 "modelPage.remove.652" = "Удалить %1$@?";
 "modelPage.reports.go.to.telegram.as.the.agent.writes" = "Отчёты приходят в Telegram в том виде, как их написал агент.";
 "modelPage.review.background.reports" = "Проверять фоновые отчёты";
-"modelPage.risky.commands.wait.for.approval.and.time.out" = "Опасные команды ждут подтверждения до 5 минут.";
+"modelPage.risky.commands.wait.for.approval.and.time.out" = "Опасные команды сначала спрашивают вас в Telegram или на Mac; без ответа команда не выполняется.";
 "modelPage.run.commands.without.asking" = "Выполнять команды без вопросов";
 "modelPage.same.as.main.model" = "Как основная модель";
 "modelPage.search.models" = "Поиск моделей";

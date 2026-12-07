@@ -110,6 +110,15 @@ Never let the agent:
 - reach secret chats or service notifications;
 - approve its own confirmation.
 
+With "Run commands without asking" off (`autoApprove`, always off in Lockdown), Hermes holds risky terminal commands
+for approval. Its API server can't send that prompt anywhere itself, so it puts an `approval.request` event in the
+streamed turn. `AgentLink` takes it out of the stream (it never reaches the activity feed) and hands it to
+`Harness.commandApproval`, which asks the user: the Telegram bot in place for a bot conversation, otherwise a card in
+the Telegram chat that asked, otherwise an alert on the Mac. The answer goes back to `POST /v1/runs/<run>/approval`
+(`once`, `session`/`always` for Always Allow outside Lockdown, or `deny`). A card nobody answers denies the command,
+and a conversation started by an incoming message or an evaluation chat is denied without asking. Tests:
+`AgentApprovalTests`.
+
 ## Telegram actions
 
 A call travels like this: Hermes calls `mcp__telegram__<action>`; `harness_mcp.py telegram` in the VM posts the

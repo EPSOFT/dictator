@@ -2417,3 +2417,5 @@
 "modelConnection.invalidContext" = "Introduce un número entero positivo de tokens.";
 "agentLink.historyMarker.retrying" = "El modelo devolvió una marca interna del historial. Reintentando…";
 "agentLink.historyMarker.repeated" = "El modelo volvió a devolver una marca interna del historial. Inténtalo de nuevo.";
+"agentApproval.title" = "¿Ejecutar este comando en el ordenador del agente?";
+"agentApproval.text" = "El agente quiere ejecutar un comando que necesita tu confirmación:\n\n%1$@\n\n%2$@\nSi no respondes, el comando no se ejecuta.";

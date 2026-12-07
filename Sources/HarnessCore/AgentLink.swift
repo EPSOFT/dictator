@@ -125,6 +125,9 @@ public final class AgentLink {
     private var running: [String: Int32] = [:]
     public var toolStarted: ((_ key: String?, _ tool: String, _ id: String) -> Void)?
     public var toolEnded: ((_ key: String?, _ tool: String, _ id: String) -> Void)?
+    public var approvalRequested: ((_ key: String?, _ approval: AgentApproval) -> String)?
+    private var approvalsAsked: [String] = []
+    static let approvalAnswerTimeout = 10
     public static var workingChanged: (() -> Void)?
     private static let workLock = NSLock()
     private static var workCount = 0
@@ -277,6 +280,24 @@ public final class AgentLink {
             close(held)
         }
         journal.log("agent", "chat \(key): asked Hermes to stop the run as soon as it was named (\(status.map(String.init) ?? "no answer"))")
+    }
+
+    func ask(_ approval: AgentApproval, key: String?) {
+        lock.lock()
+        let asked = approval.runId + "/" + approval.requestId
+        guard !approvalsAsked.contains(asked) else {
+            lock.unlock()
+            return
+        }
+        approvalsAsked = Array((approvalsAsked + [asked]).suffix(64))
+        let handler = approvalRequested
+        lock.unlock()
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let choice = handler?(key, approval) ?? "deny"
+            guard let self else { return }
+            let status = try? self.send(method: "POST", path: "/v1/runs/\(approval.runId)/approval", headers: [], body: approval.answerBody(choice: choice), timeout: AgentLink.approvalAnswerTimeout).status
+            self.journal.log("agent", "chat \(key ?? "?"): answered Hermes' approval request with \(choice) (\(status.map(String.init) ?? "no answer"))")
+        }
     }
 
     private func stopRun(_ id: String) -> Int? {
@@ -1125,6 +1146,10 @@ public final class AgentLink {
             onProgress(progress)
         } }
         let watched: ([String: Any]) -> Void = { [weak self] progress in
+            if let approval = AgentApproval(progress: progress) {
+                self?.ask(approval, key: cancelKey ?? headers.first { $0.0 == "X-Hermes-Session-Key" }?.1)
+                return
+            }
             if progress["type"] as? String == "tool", let status = progress["status"] as? String {
                 if AgentLink.endedToolStatuses.contains(status) {
                     self?.toolEnded?(cancelKey, progress["tool"] as? String ?? "", progress["id"] as? String ?? "")
@@ -1482,6 +1507,8 @@ final class SSEReply {
                 return nil
             }
             return ["type": "status", "kind": object["kind"] as? String ?? "", "text": String(text.prefix(160))]
+        case "approval.request":
+            return AgentApproval.event(object)
         default:
             return nil
         }

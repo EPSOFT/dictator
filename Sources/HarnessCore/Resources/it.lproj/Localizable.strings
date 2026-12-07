@@ -2417,3 +2417,5 @@
 "modelConnection.invalidContext" = "Inserisci un numero intero positivo di token.";
 "agentLink.historyMarker.retrying" = "Il modello ha restituito un marcatore interno della cronologia. Nuovo tentativo in corso…";
 "agentLink.historyMarker.repeated" = "Il modello ha restituito un altro marcatore interno della cronologia. Riprova.";
+"agentApproval.title" = "Eseguire questo comando nel computer dell'agente?";
+"agentApproval.text" = "L'agente vuole eseguire un comando che richiede la tua conferma:\n\n%1$@\n\n%2$@\nSe non rispondi, il comando non viene eseguito.";

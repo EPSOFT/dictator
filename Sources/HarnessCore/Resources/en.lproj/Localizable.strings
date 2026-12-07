@@ -2417,3 +2417,5 @@
 "modelConnection.invalidContext" = "Enter a positive whole number of tokens.";
 "agentLink.historyMarker.retrying" = "The model returned an internal history marker. Retrying…";
 "agentLink.historyMarker.repeated" = "The model returned another internal history marker. Please try again.";
+"agentApproval.title" = "Run this command in the agent's computer?";
+"agentApproval.text" = "The agent wants to run a command that needs your approval:\n\n%1$@\n\n%2$@\nIf you don't answer, the command is not run.";

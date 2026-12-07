@@ -614,7 +614,7 @@
 "modelPage.remove.652" = "%1$@ حذف شود؟";
 "modelPage.reports.go.to.telegram.as.the.agent.writes" = "گزارش‌ها همان‌طور که عامل می‌نویسد به Telegram ارسال می‌شوند.";
 "modelPage.review.background.reports" = "بازبینی گزارش‌های پس‌زمینه";
-"modelPage.risky.commands.wait.for.approval.and.time.out" = "فرمان‌های پرخطر منتظر تأیید می‌مانند و پس از ۵ دقیقه منقضی می‌شوند.";
+"modelPage.risky.commands.wait.for.approval.and.time.out" = "فرمان‌های پرخطر نخست در تلگرام یا روی Mac از شما می‌پرسند؛ اگر پاسخ ندهید، اجرا نمی‌شوند.";
 "modelPage.run.commands.without.asking" = "اجرای فرمان‌ها بدون پرسش";
 "modelPage.same.as.main.model" = "همان مدل اصلی";
 "modelPage.search.models" = "جستجوی مدل‌ها";
