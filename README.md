@@ -17,3 +17,7 @@ The model key never enters the VM: the app's proxy adds it.
 - [Diagnostics, crash reports and tests](docs/support.md): What to collect for a bug report, where crash reports go, and how to run the tests.
 - [Building UI with Loom](docs/building-ui.md): add-ons, Telegram's own screens, widgets and games, and where to find the Loom docs.
 - [Contributing](CONTRIBUTING.md): where things live, how a Telegram action is wired, the protocol, localization.
+
+## License
+
+Dictator is available under the [MIT License](LICENSE). Bundled third-party components keep their own licenses (`third-party/`, `App/Licenses/`).
