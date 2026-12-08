@@ -25,12 +25,13 @@ jobs:
         run: .\Windows\publish.ps1
 
       - name: Publish GitHub release
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release create $env:GITHUB_REF_NAME `
-            .\Windows\artifacts\win-x64\Dictator.Windows.exe `
-            .\Windows\artifacts\win-arm64\Dictator.Windows.exe `
-            --title "Dictator $env:GITHUB_REF_NAME" `
-            --generate-notes
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: Dictator ${{ github.ref_name }}
+          generate_release_notes: true
+          fail_on_unmatched_files: true
+          files: |
+            Windows/artifacts/win-x64/Dictator.Windows.exe
+            Windows/artifacts/win-arm64/Dictator.Windows.exe
+          token: ${{ github.token }}
