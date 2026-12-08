@@ -3,6 +3,8 @@ bin/
 .swiftpm/
 .DS_Store
 __pycache__/
+/Windows/artifacts/
+/Windows/Dictator.Windows/obj/
 /AGENT-GROUPS.md
 /APP-HOOKS.md
 /APP-INVENTORY.md

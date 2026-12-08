@@ -1,0 +1,84 @@
+<Window x:Class="Dictator.Windows.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Dictator for Windows (Preview)"
+        Width="760"
+        Height="820"
+        MinWidth="620"
+        MinHeight="680"
+        WindowStartupLocation="CenterScreen">
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <Grid Margin="24">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <StackPanel Grid.Row="0" Margin="0,0,0,18">
+                <TextBlock Text="Dictator for Windows" FontSize="26" FontWeight="SemiBold" />
+                <TextBlock Text="Windows desktop bridge for Telegram and an OpenAI-compatible agent"
+                           Margin="0,5,0,0"
+                           Foreground="DimGray"
+                           TextWrapping="Wrap" />
+            </StackPanel>
+
+            <TextBlock Grid.Row="1" Text="Telegram bot token (from @BotFather)" FontWeight="SemiBold" />
+            <PasswordBox x:Name="BotTokenBox" Grid.Row="2" />
+
+            <TextBlock Grid.Row="3" Text="Your Telegram user ID (private chat only)" FontWeight="SemiBold" />
+            <TextBox x:Name="OwnerIdBox" Grid.Row="4" />
+
+            <TextBlock Grid.Row="5" Text="OpenAI-compatible Chat Completions URL" FontWeight="SemiBold" />
+            <TextBox x:Name="EndpointBox"
+                     Grid.Row="6"
+                     Text="http://127.0.0.1:1234/v1/chat/completions" />
+
+            <Grid Grid.Row="7">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                    <TextBlock Text="Model name" FontWeight="SemiBold" />
+                    <TextBox x:Name="ModelBox" Text="local-model" />
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="8,0,0,0">
+                    <TextBlock Text="API key (optional for local servers)" FontWeight="SemiBold" />
+                    <PasswordBox x:Name="ApiKeyBox" />
+                </StackPanel>
+            </Grid>
+
+            <StackPanel Grid.Row="8" Orientation="Horizontal" Margin="0,0,0,12">
+                <Button x:Name="StartButton" Content="Start" Click="StartButton_Click" />
+                <Button x:Name="StopButton" Content="Stop" IsEnabled="False" Click="StopButton_Click" />
+                <TextBlock x:Name="StatusText"
+                           VerticalAlignment="Center"
+                           Margin="8,0,0,0"
+                           Text="Stopped"
+                           Foreground="DimGray" />
+            </StackPanel>
+
+            <GroupBox Grid.Row="9" Header="Activity" Padding="8">
+                <TextBox x:Name="ActivityBox"
+                         IsReadOnly="True"
+                         AcceptsReturn="True"
+                         TextWrapping="Wrap"
+                         VerticalScrollBarVisibility="Auto"
+                         HorizontalScrollBarVisibility="Disabled"
+                         FontFamily="Consolas"
+                         FontSize="12"
+                         Margin="0"
+                         Padding="8"
+                         MinHeight="160" />
+            </GroupBox>
+        </Grid>
+    </ScrollViewer>
+</Window>

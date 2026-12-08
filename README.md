@@ -4,6 +4,10 @@ Dictator (`Dictator.app`; the command line tool is `agent-harness`) runs an AI a
 
 The model key never enters the VM: the app's proxy adds it.
 
+## Windows preview
+
+An experimental, separate Windows desktop bridge is available in [`Windows/`](Windows/README.md). Created and adapted for Windows by Ehsan Paydar (EPSoft, [epsoft.ir](https://epsoft.ir)), it connects a Telegram bot to an OpenAI-compatible endpoint and can target Windows x64 and ARM64. It does not yet port the macOS app, its isolated VM, Telegram's native AI Assistant integration, or Mac-only features. This is an independent community implementation, not an official release or endorsement by Telegram Messenger.
+
 ## Start here
 
 1. Build and run it inside a telegrammacos checkout: `./build.sh`, then open `bin/Dictator.app` ([setup](docs/setup.md)).

@@ -1,0 +1,36 @@
+name: Windows releases
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Build Windows releases
+        shell: pwsh
+        run: .\Windows\publish.ps1
+
+      - name: Publish GitHub release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create $env:GITHUB_REF_NAME `
+            .\Windows\artifacts\win-x64\Dictator.Windows.exe `
+            .\Windows\artifacts\win-arm64\Dictator.Windows.exe `
+            --title "Dictator $env:GITHUB_REF_NAME" `
+            --generate-notes
