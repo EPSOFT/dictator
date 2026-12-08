@@ -24,6 +24,13 @@ jobs:
         shell: pwsh
         run: .\Windows\publish.ps1
 
+      - name: Prepare architecture-specific release assets
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path .\Windows\artifacts\release | Out-Null
+          Copy-Item .\Windows\artifacts\win-x64\Dictator.Windows.exe .\Windows\artifacts\release\Dictator.Windows-win-x64.exe
+          Copy-Item .\Windows\artifacts\win-arm64\Dictator.Windows.exe .\Windows\artifacts\release\Dictator.Windows-win-arm64.exe
+
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
@@ -32,6 +39,6 @@ jobs:
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            Windows/artifacts/win-x64/Dictator.Windows.exe
-            Windows/artifacts/win-arm64/Dictator.Windows.exe
+            Windows/artifacts/release/Dictator.Windows-win-x64.exe
+            Windows/artifacts/release/Dictator.Windows-win-arm64.exe
           token: ${{ github.token }}
