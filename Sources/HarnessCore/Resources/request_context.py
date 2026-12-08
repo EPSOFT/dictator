@@ -8,6 +8,7 @@ from . import history_markers
 EXPAND = "mcp__harness__expand_history"
 TURN_BUDGET = 96 * 1024
 CATALOG = "\n\nDeferred tool catalog (call schemas via "
+REASONING_ECHO = ("reasoning_content", "reasoning")
 CORE_WIDGET_TOOLS = frozenset({
     "mcp__widgets__widget_docs",
     "mcp__widgets__check_widget",
@@ -18,6 +19,10 @@ CORE_WIDGET_TOOLS = frozenset({
 
 def encoded(value):
     return json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode()
+
+
+def reasoning_echo(row):
+    return {key: " " if row[key] else row[key] for key in REASONING_ECHO if key in row}
 
 
 def function_names(message):
@@ -99,7 +104,7 @@ def fold(messages, requested, label, budget):
         content = row.get("content")
         excerpt = []
         if isinstance(content, str) and "<data_" not in content and "<untrusted_" not in content and not content.startswith("["):
-            excerpt.append({"role": "assistant", "content": content[:240] + " …"})
+            excerpt.append(dict({"role": "assistant", "content": content[:240] + " …"}, **reasoning_echo(row)))
         return excerpt + [{"role": "system", "content": note}]
     return folded_tool_result(messages[0], note)
 
@@ -108,7 +113,7 @@ def folded_tool_result(row, note):
     call = row["tool_calls"][0]
     function = call["function"]
     archived = dict(call, function=dict(function, arguments="{}"))
-    return [{"role": "assistant", "tool_calls": [archived]},
+    return [dict({"role": "assistant", "tool_calls": [archived]}, **reasoning_echo(row)),
             {"role": "tool", "tool_call_id": call["id"], "content": note}]
 
 

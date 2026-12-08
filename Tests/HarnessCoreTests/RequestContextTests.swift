@@ -118,6 +118,22 @@ final class RequestContextTests: XCTestCase {
         XCTAssertEqual(compact[6]["content"] as? String, original)
     }
 
+    func testFoldedBatchKeepsTheReasoningEcho() throws {
+        let call: [String: Any] = ["id": "a", "function": ["name": "read_file", "arguments": "{}"]]
+        let rows: [[String: Any]] = [
+            ["role": "user", "content": "read"],
+            ["role": "assistant", "tool_calls": [call], "reasoning_content": String(repeating: "t", count: 900)],
+            ["role": "tool", "content": "data", "tool_call_id": "a"],
+            ["role": "assistant", "content": "done"]
+        ]
+        var request: [String: Any] = ["messages": rows, "dictator_fold_batches": [[1, 2, "restore group a"]]]
+        LLMRequestJSON.project(&request)
+        let messages = try XCTUnwrap(request["messages"] as? [[String: Any]])
+        XCTAssertEqual(messages[1]["reasoning_content"] as? String, " ")
+        XCTAssertNil(messages[1]["reasoning"])
+        XCTAssertEqual(messages[2]["content"] as? String, "restore group a")
+    }
+
     func testHistoryReceipt() {
         let handler = HarnessToolHandler(controls: HarnessControls(), journal: Journal(url: nil))
         let ref = "1234567890abcdef1234"

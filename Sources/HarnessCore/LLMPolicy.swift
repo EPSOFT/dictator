@@ -19,8 +19,12 @@ enum LLMRequestJSON {
             guard var call = calls.first, let id = call["id"] as? String, var function = call["function"] as? [String: Any] else { continue }
             function["arguments"] = "{}"
             call["function"] = function
+            var folded: [String: Any] = ["role": "assistant", "tool_calls": [call]]
+            for key in ["reasoning_content", "reasoning"] {
+                if let thought = messages[start][key] as? String { folded[key] = thought.isEmpty ? thought : " " }
+            }
             messages.replaceSubrange(span, with: [
-                ["role": "assistant", "tool_calls": [call]],
+                folded,
                 ["role": "tool", "tool_call_id": id, "content": stub]
             ])
         }

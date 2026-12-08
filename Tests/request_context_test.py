@@ -177,6 +177,26 @@ class ProjectionTests(unittest.TestCase):
         self.assertEqual(project(chat(broken))["messages"], broken)
         self.assertNotIn("extra_body", project(chat(broken)))
 
+    def test_folded_rows_keep_the_reasoning_echo(self):
+        first = {"role": "user", "content": "research"}
+        thought = {"role": "assistant", "content": None, "reasoning_content": "T" * 3000,
+                   "tool_calls": [call("read_file", {"path": "/tmp/a"}, "a")]}
+        output = {"role": "tool", "content": "A" * 5000, "tool_call_id": "a"}
+        answer = {"role": "assistant", "content": "S" * 3000, "reasoning": "U" * 500}
+        rows = [first, thought, output, answer, {"role": "user", "content": "next"}]
+        projected = project(chat(rows))["messages"]
+        folded = next(row for row in projected if row.get("tool_calls"))
+        self.assertEqual(folded["tool_calls"][0]["function"]["arguments"], "{}")
+        self.assertEqual(folded["reasoning_content"], " ")
+        excerpt = next(row for row in projected if row["role"] == "assistant" and not row.get("tool_calls"))
+        self.assertTrue(excerpt["content"].endswith(" …"))
+        self.assertEqual(excerpt["reasoning"], " ")
+        self.assertNotIn("reasoning_content", excerpt)
+        plain = dict(thought)
+        del plain["reasoning_content"]
+        bare = next(row for row in project(chat([first, plain, output, answer, rows[-1]]))["messages"] if row.get("tool_calls"))
+        self.assertNotIn("reasoning_content", bare)
+
     def test_current_turn_keeps_lookups_until_the_turn_budget(self):
         first = {"role": "user", "content": "build a panel with my unread messages"}
         lookups = []
