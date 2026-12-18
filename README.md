@@ -3,7 +3,7 @@
 Dictator (`Dictator.app`; the command line tool is `agent-harness`) runs an AI agent ([Hermes Agent](https://github.com/NousResearch/hermes-agent)) in an isolated Linux VM on your Mac and connects it to Telegram for macOS, where it is the **AI Assistant** chat. It reads and acts in Telegram within the permissions you set, builds add-ons, widgets and screen changes with Loom, and controls the Mac only when you allow it.
   
 The model key never enters the VM: the app's proxy adds it.
-
+  
 ## Windows preview. 
   
 An experimental, separate Windows desktop bridge is available in [`Windows/`](Windows/README.md). Created and adapted for Windows by Ehsan Paydar (EPSoft, [epsoft.ir](https://epsoft.ir)), it connects a Telegram bot to an OpenAI-compatible endpoint and can target Windows x64 and ARM64. It does not yet port the macOS app, its isolated VM, Telegram's native AI Assistant integration, or Mac-only features. This is an independent community implementation, not an official release or endorsement by Telegram Messenger.
