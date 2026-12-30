@@ -1,5 +1,5 @@
 # Dictator
-
+   
 Dictator (`Dictator.app`; the command line tool is `agent-harness`) runs an AI agent ([Hermes Agent](https://github.com/NousResearch/hermes-agent)) in an isolated Linux VM on your Mac and connects it to Telegram for macOS, where it is the **AI Assistant** chat. It reads and acts in Telegram within the permissions you set, builds add-ons, widgets and screen changes with Loom, and controls the Mac only when you allow it.
     
 The model key never enters the VM: the app's proxy adds it.   
